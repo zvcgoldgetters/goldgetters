@@ -16,6 +16,8 @@ Supported legacy states and behavior:
 - guest-list visibility rules
 - invitation, response, moderator, and cancellation emails
 
+Guest counts for additional attendees are out of scope because the club did not use that Drupal feature. Existing source records must still be preserved.
+
 The legacy module did not implement scheduled reminders. Its cron integration mainly associated email invitations with accounts created later.
 
 ## Payload model
@@ -42,7 +44,6 @@ One response record represents one invitee for one RSVP event. It stores:
 - player or external guest email
 - response state
 - comment
-- guest count
 - invited, received, and response timestamps
 - stable Drupal invitation identifiers
 - secure revocable invitation token metadata
@@ -68,7 +69,6 @@ Players have a member area showing their upcoming and past invitations. For each
 - see their current response
 - change between yes, no, maybe, and no response when allowed
 - add or change a private comment
-- change the number of guests they bring
 - open the same response screen through a secure email link
 
 ## Organizer experience
@@ -79,7 +79,7 @@ Organizers and authorized delegates have an RSVP administration view for each ev
 - yes, maybe, no, and unanswered groups
 - invitation sent/received status
 - response timestamps
-- guest totals and remaining capacity
+- remaining capacity
 - private response comments
 - controls to add or remove invitees
 - review, send, resend, cancel, and reschedule actions
