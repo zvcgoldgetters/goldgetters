@@ -2929,4 +2929,74 @@ describe('Payload migrations', () => {
     },
     migrationTestTimeout,
   );
+
+  it(
+    'creates, rolls back, and reapplies matches_events and matches_rels tables',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-match-events-migration-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const matchEventsMigration = migrations.find(
+        ({ name }) => name === '20261129_130724_match_events_and_appearances',
+      );
+
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+
+        await payload.db.migrate({
+          migrations: migrationBatch(0),
+        });
+
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const drizzleDb = (
+          payload.db as unknown as {
+            drizzle: SqliteDrizzleClient;
+          }
+        ).drizzle;
+
+        const listTables = async () =>
+          (
+            await drizzleDb.all<{ name: string }>(
+              sql`SELECT \`name\` FROM \`sqlite_master\`
+                WHERE \`type\` = 'table' AND \`name\` IN ('matches_events', 'matches_rels')
+                ORDER BY \`name\`;`,
+            )
+          ).map((row) => row.name);
+
+        expect(await listTables()).toEqual(['matches_events', 'matches_rels']);
+
+        if (!matchEventsMigration) {
+          throw new Error('Missing match_events_and_appearances migration');
+        }
+
+        await matchEventsMigration.down({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+        expect(await listTables()).toEqual([]);
+
+        await matchEventsMigration.up({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+        expect(await listTables()).toEqual(['matches_events', 'matches_rels']);
+
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
 });

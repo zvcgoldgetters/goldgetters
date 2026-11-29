@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLocalReq, getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { deriveStatisticsFromMatches } from '../lib/statistics';
 import { userRoles, type UserRole } from './access/roles';
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -2597,6 +2598,280 @@ describe('Payload Local API access and data contracts', () => {
         overrideAccess: false,
         user: administrator,
       });
+    },
+    integrationTestTimeout,
+  );
+
+  it(
+    'enforces RBAC, validation, and statistics derivation for match appearances and events',
+    async () => {
+      const { payload, users } = await payloadState;
+      const { director, editor, member, treasurer } = users;
+      const teamManager = users['team-manager'];
+
+      const firstPlayer = await payload.create({
+        collection: 'players',
+        data: { name: 'Match Event Scorer', status: 'active' },
+        overrideAccess: false,
+        user: director,
+      });
+      const secondPlayer = await payload.create({
+        collection: 'players',
+        data: { name: 'Match Event Assister', status: 'active' },
+        overrideAccess: false,
+        user: director,
+      });
+
+      const readOnlyRoles = [director, treasurer, editor, member];
+      await readOnlyRoles.reduce(async (previous, roleUser) => {
+        await previous;
+        await expect(
+          payload.create({
+            collection: 'matches',
+            data: {
+              appearances: [firstPlayer.id],
+              date: testTimestamp,
+              events: [
+                {
+                  eventType: 'goal',
+                  ownGoal: 'none',
+                  player: firstPlayer.id,
+                },
+              ],
+              title: 'Denied Match Create',
+            },
+            overrideAccess: false,
+            user: roleUser,
+          }),
+        ).rejects.toThrow();
+      }, Promise.resolve());
+
+      await expect(
+        payload.create({
+          collection: 'matches',
+          data: {
+            appearances: [firstPlayer.id, firstPlayer.id],
+            date: testTimestamp,
+            title: 'Duplicate Appearances Match',
+          },
+          overrideAccess: false,
+          user: teamManager,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        payload.create({
+          collection: 'matches',
+          data: {
+            date: testTimestamp,
+            events: [
+              {
+                assistPlayer: secondPlayer.id,
+                eventType: 'yellow-card',
+                ownGoal: 'none',
+                player: firstPlayer.id,
+              },
+            ],
+            title: 'Invalid Card Assist Match',
+          },
+          overrideAccess: false,
+          user: teamManager,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        payload.create({
+          collection: 'matches',
+          data: {
+            date: testTimestamp,
+            events: [
+              {
+                eventType: 'yellow-card',
+                ownGoal: 'goldgetters',
+                player: firstPlayer.id,
+              },
+            ],
+            title: 'Invalid Card Own Goal Match',
+          },
+          overrideAccess: false,
+          user: teamManager,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        payload.create({
+          collection: 'matches',
+          data: {
+            date: testTimestamp,
+            events: [
+              {
+                assistPlayer: secondPlayer.id,
+                eventType: 'goal',
+                ownGoal: 'goldgetters',
+                player: firstPlayer.id,
+              },
+            ],
+            title: 'Invalid Goldgetters Own Goal Assist Match',
+          },
+          overrideAccess: false,
+          user: teamManager,
+        }),
+      ).rejects.toThrow();
+
+      await expect(
+        payload.create({
+          collection: 'matches',
+          data: {
+            date: testTimestamp,
+            events: [
+              {
+                assistPlayer: firstPlayer.id,
+                eventType: 'goal',
+                ownGoal: 'none',
+                player: firstPlayer.id,
+              },
+            ],
+            title: 'Invalid Self Assist Match',
+          },
+          overrideAccess: false,
+          user: teamManager,
+        }),
+      ).rejects.toThrow();
+
+      const goalMinute = 14;
+      const match = await payload.create({
+        collection: 'matches',
+        data: {
+          appearances: [firstPlayer.id, secondPlayer.id],
+          date: testTimestamp,
+          events: [
+            {
+              assistPlayer: secondPlayer.id,
+              eventType: 'goal',
+              minute: goalMinute,
+              ownGoal: 'none',
+              player: firstPlayer.id,
+            },
+            {
+              assistPlayer: secondPlayer.id,
+              eventType: 'goal',
+              ownGoal: 'none',
+              player: null,
+            },
+            {
+              eventType: 'goal',
+              ownGoal: 'goldgetters',
+              player: firstPlayer.id,
+            },
+            {
+              assistPlayer: secondPlayer.id,
+              eventType: 'goal',
+              ownGoal: 'opponent',
+              player: null,
+            },
+          ],
+          title: 'Match Events & Appearances Test Match',
+        },
+        depth: 0,
+        overrideAccess: false,
+        user: teamManager,
+      });
+
+      expect(match.appearances).toEqual([firstPlayer.id, secondPlayer.id]);
+      expect(match.events).toHaveLength(4);
+
+      const updatedMatch = await payload.update({
+        collection: 'matches',
+        data: { homeScore: 3 },
+        depth: 0,
+        id: match.id,
+        overrideAccess: false,
+        user: teamManager,
+      });
+      expect(updatedMatch.homeScore).toBe(3);
+
+      const stats = deriveStatisticsFromMatches([updatedMatch]);
+      expect(stats.players.get(firstPlayer.id)).toEqual({
+        appearances: 1,
+        assists: 0,
+        goals: 1,
+        ownGoals: 1,
+        redCards: 0,
+        yellowCards: 0,
+      });
+      expect(stats.players.get(secondPlayer.id)).toEqual({
+        appearances: 1,
+        assists: 3,
+        goals: 0,
+        ownGoals: 0,
+        redCards: 0,
+        yellowCards: 0,
+      });
+      expect(stats.team).toEqual({
+        assists: 3,
+        goals: 2,
+        ownGoalsAgainst: 1,
+        ownGoalsFor: 1,
+        redCards: 0,
+        totalGoalsFor: 3,
+        yellowCards: 0,
+      });
+
+      await readOnlyRoles.reduce(async (previous, roleUser) => {
+        await previous;
+        const foundMatch = await payload.findByID({
+          collection: 'matches',
+          depth: 0,
+          id: match.id,
+          overrideAccess: false,
+          user: roleUser,
+        });
+        expect(foundMatch.appearances).toEqual([
+          firstPlayer.id,
+          secondPlayer.id,
+        ]);
+        expect(foundMatch.events).toHaveLength(4);
+
+        await expect(
+          payload.update({
+            collection: 'matches',
+            data: { homeScore: 9 },
+            id: match.id,
+            overrideAccess: false,
+            user: roleUser,
+          }),
+        ).rejects.toThrow();
+
+        await expect(
+          payload.delete({
+            collection: 'matches',
+            id: match.id,
+            overrideAccess: false,
+            user: roleUser,
+          }),
+        ).rejects.toThrow();
+      }, Promise.resolve());
+
+      await Promise.all([
+        payload.delete({
+          collection: 'matches',
+          id: match.id,
+          overrideAccess: false,
+          user: teamManager,
+        }),
+        payload.delete({
+          collection: 'players',
+          id: firstPlayer.id,
+          overrideAccess: false,
+          user: director,
+        }),
+        payload.delete({
+          collection: 'players',
+          id: secondPlayer.id,
+          overrideAccess: false,
+          user: director,
+        }),
+      ]);
     },
     integrationTestTimeout,
   );
