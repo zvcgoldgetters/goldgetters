@@ -10,6 +10,7 @@ import * as migration_20261127_135702_editorial_immutable_owner from './20261127
 import * as migration_20261127_170000_users_roles_json_column from './20261127_170000_users_roles_json_column';
 import * as migration_20261127_182949_remove_domain_source_fields from './20261127_182949_remove_domain_source_fields';
 import * as migration_20261128_114500_source_records_composite_unique from './20261128_114500_source_records_composite_unique';
+import * as migration_20261129_130724_match_events_and_appearances from './20261129_130724_match_events_and_appearances';
 
 export const migrations = [
   {
@@ -71,5 +72,10 @@ export const migrations = [
     up: migration_20261128_114500_source_records_composite_unique.up,
     down: migration_20261128_114500_source_records_composite_unique.down,
     name: '20261128_114500_source_records_composite_unique',
+  },
+  {
+    up: migration_20261129_130724_match_events_and_appearances.up,
+    down: migration_20261129_130724_match_events_and_appearances.down,
+    name: '20261129_130724_match_events_and_appearances',
   },
 ];

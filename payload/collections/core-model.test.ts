@@ -83,10 +83,26 @@ function collectionFieldNames(collection: (typeof collections)[number]) {
   return fieldNames(collection.fields);
 }
 
+function findFieldInFields(
+  fields: readonly Field[],
+  name: string,
+): Field | undefined {
+  return fields.reduce<Field | undefined>((found, field) => {
+    if (found) {
+      return found;
+    }
+    if ('name' in field && field.name === name) {
+      return field;
+    }
+    if (field.type === 'row') {
+      return findFieldInFields(field.fields, name);
+    }
+    return undefined;
+  }, undefined);
+}
+
 function findField(collection: (typeof collections)[number], name: string) {
-  return collection.fields.find(
-    (field) => 'name' in field && field.name === name,
-  );
+  return findFieldInFields(collection.fields, name);
 }
 
 function reqForUser(
@@ -478,7 +494,19 @@ describe('core Payload domain model', () => {
     const expectedFields = new Map([
       [Players, ['name', 'user', 'team', 'status', 'shirtNumber']],
       [Teams, ['name', 'slug', 'league', 'players', 'contactEmail']],
-      [Matches, ['title', 'date', 'season', 'league', 'homeTeam', 'awayTeam']],
+      [
+        Matches,
+        [
+          'title',
+          'date',
+          'season',
+          'league',
+          'homeTeam',
+          'awayTeam',
+          'appearances',
+          'events',
+        ],
+      ],
       [TeamEvents, ['title', 'date', 'type', 'team', 'venue']],
       [News, ['title', 'slug', 'body', 'author', 'image', 'publishedAt']],
       [
@@ -513,6 +541,142 @@ describe('core Payload domain model', () => {
       type: 'select',
       options: ['planned', 'confirmed', 'cancelled', 'paid'],
     });
+    const appearancesField = findField(Matches, 'appearances');
+    expect(appearancesField).toMatchObject({
+      type: 'relationship',
+      relationTo: 'players',
+      hasMany: true,
+    });
+
+    const eventsField = findField(Matches, 'events');
+    expect(eventsField).toMatchObject({
+      type: 'array',
+    });
+    const eventFields =
+      eventsField && eventsField.type === 'array' ? eventsField.fields : [];
+    expect(fieldNames(eventFields)).toEqual([
+      'eventType',
+      'ownGoal',
+      'minute',
+      'player',
+      'assistPlayer',
+      'notes',
+    ]);
+    expect(findFieldInFields(eventFields, 'eventType')).toMatchObject({
+      type: 'select',
+      required: true,
+      defaultValue: 'goal',
+      options: [
+        { label: 'Goal', value: 'goal' },
+        { label: 'Yellow card', value: 'yellow-card' },
+        { label: 'Red card', value: 'red-card' },
+      ],
+    });
+    expect(findFieldInFields(eventFields, 'ownGoal')).toMatchObject({
+      type: 'select',
+      required: true,
+      defaultValue: 'none',
+      options: [
+        { label: 'None', value: 'none' },
+        { label: 'Goldgetters', value: 'goldgetters' },
+        { label: 'Opponent', value: 'opponent' },
+      ],
+    });
+  });
+
+  it('validates match appearances and embedded match-event assists and own goals', () => {
+    const appearancesField = findField(Matches, 'appearances');
+    const appearancesValidate =
+      appearancesField && 'validate' in appearancesField
+        ? (appearancesField.validate as (value: unknown) => unknown)
+        : undefined;
+
+    const eventsField = findField(Matches, 'events');
+    const eventFields =
+      eventsField && eventsField.type === 'array' ? eventsField.fields : [];
+    const assistField = findFieldInFields(eventFields, 'assistPlayer');
+    const ownGoalField = findFieldInFields(eventFields, 'ownGoal');
+    const assistValidate =
+      assistField && 'validate' in assistField
+        ? (assistField.validate as (
+            value: unknown,
+            options: { siblingData?: Record<string, unknown> },
+          ) => unknown)
+        : undefined;
+    const ownGoalValidate =
+      ownGoalField && 'validate' in ownGoalField
+        ? (ownGoalField.validate as (
+            value: unknown,
+            options: { siblingData?: Record<string, unknown> },
+          ) => unknown)
+        : undefined;
+
+    const scorerId = 1;
+    const assisterId = 2;
+
+    expect(appearancesValidate).toBeTypeOf('function');
+    expect(assistValidate).toBeTypeOf('function');
+    expect(ownGoalValidate).toBeTypeOf('function');
+
+    expect(appearancesValidate?.([scorerId, assisterId])).toBe(true);
+    expect(appearancesValidate?.([scorerId, scorerId])).toBe(
+      'A player cannot appear more than once in the same match.',
+    );
+
+    expect(
+      assistValidate?.(assisterId, {
+        siblingData: { eventType: 'goal', ownGoal: 'none', player: scorerId },
+      }),
+    ).toBe(true);
+    expect(
+      assistValidate?.(assisterId, {
+        siblingData: { eventType: 'goal', ownGoal: 'none', player: null },
+      }),
+    ).toBe(true);
+    expect(
+      assistValidate?.(assisterId, {
+        siblingData: { eventType: 'goal', ownGoal: 'opponent', player: null },
+      }),
+    ).toBe(true);
+    expect(
+      assistValidate?.(assisterId, {
+        siblingData: {
+          eventType: 'yellow-card',
+          ownGoal: 'none',
+          player: scorerId,
+        },
+      }),
+    ).toBe('Assists can only be recorded for goals or opponent own goals.');
+    expect(
+      assistValidate?.(assisterId, {
+        siblingData: {
+          eventType: 'goal',
+          ownGoal: 'goldgetters',
+          player: scorerId,
+        },
+      }),
+    ).toBe('Assists can only be recorded for goals or opponent own goals.');
+    expect(
+      assistValidate?.(scorerId, {
+        siblingData: { eventType: 'goal', ownGoal: 'none', player: scorerId },
+      }),
+    ).toBe('A player cannot assist their own goal.');
+
+    expect(
+      ownGoalValidate?.('goldgetters', {
+        siblingData: { eventType: 'goal' },
+      }),
+    ).toBe(true);
+    expect(
+      ownGoalValidate?.('none', {
+        siblingData: { eventType: 'yellow-card' },
+      }),
+    ).toBe(true);
+    expect(
+      ownGoalValidate?.('opponent', {
+        siblingData: { eventType: 'red-card' },
+      }),
+    ).toBe('Own goal can only be set on goal events.');
   });
 
   it('uses Payload slug fields with the correct source field', () => {

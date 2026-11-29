@@ -18,6 +18,7 @@ describe('Payload schema setup', () => {
       '20261127_170000_users_roles_json_column',
       '20261127_182949_remove_domain_source_fields',
       '20261128_114500_source_records_composite_unique',
+      '20261129_130724_match_events_and_appearances',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
