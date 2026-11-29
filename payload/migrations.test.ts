@@ -781,7 +781,12 @@ describe('Payload migrations', () => {
         );
 
         await payload.db.migrate({
-          migrations: migrationBatch(removeSourceFieldsIndex),
+          migrations: migrationBatch(
+            removeSourceFieldsIndex,
+            migrations.findIndex(
+              ({ name }) => name === '20261129_153216_rsvp_and_team_events',
+            ),
+          ),
         });
 
         const columnNames = async (tableName: string): Promise<string[]> => {
@@ -2990,6 +2995,343 @@ describe('Payload migrations', () => {
           req: {} as never,
         });
         expect(await listTables()).toEqual(['matches_events', 'matches_rels']);
+
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
+
+  it(
+    'stops before converting an unmatched team event and retains it',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-rsvp-migration-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const rsvpMigrationIndex = migrations.findIndex(
+        ({ name }) => name === '20261129_153216_rsvp_and_team_events',
+      );
+      const rsvpMigration =
+        rsvpMigrationIndex === -1 ? undefined : migrations[rsvpMigrationIndex];
+
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+
+        if (!rsvpMigration || rsvpMigrationIndex < 1) {
+          throw new Error('Missing rsvp_and_team_events migration');
+        }
+
+        await payload.db.migrate({
+          migrations: migrationBatch(0, rsvpMigrationIndex),
+        });
+
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const drizzleDb = (
+          payload.db as unknown as {
+            drizzle: SqliteDrizzleClient;
+          }
+        ).drizzle;
+
+        const [existingEvent] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`team_events\` (\`title\`, \`date\`, \`type\`) VALUES
+            ('Pre-RSVP Training', '2026-09-01T19:00:00.000Z', 'training')
+            RETURNING \`id\`;`,
+        );
+
+        const before = await drizzleDb.all(
+          sql`SELECT * FROM "team_events" WHERE "id" = ${existingEvent.id};`,
+        );
+        await expect(
+          rsvpMigration.up({
+            db: drizzleDb as never,
+            payload,
+            req: {} as never,
+          }),
+        ).rejects.toThrow('requiring reconciliation');
+        expect(
+          await drizzleDb.all(
+            sql`SELECT * FROM "team_events" WHERE "id" = ${existingEvent.id};`,
+          ),
+        ).toEqual(before);
+        expect(
+          await drizzleDb.all(
+            sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'rsvp_events';`,
+          ),
+        ).toEqual([]);
+
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
+
+  it(
+    'retains populated RSVP event IDs and response links when direct conversion stops',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-direct-rsvp-guard-'),
+      );
+      vi.stubEnv('DATABASE_URI', `file:${join(directory, 'payload.db')}`);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+        const last = migrations.findIndex(
+          ({ name }) => name === '20261130_120000_direct_match_rsvp',
+        );
+        await payload.db.migrate({ migrations: migrationBatch(0, last) });
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const db = (payload.db as unknown as { drizzle: SqliteDrizzleClient })
+          .drizzle;
+        const [event] = await db.all<{ id: number }>(
+          sql`INSERT INTO "team_events" ("title", "date", "type") VALUES ('Synthetic training', '2099-01-01T20:00:00Z', 'training') RETURNING "id";`,
+        );
+        const [user] = await db.all<{ id: number }>(
+          sql`INSERT INTO "users" ("email") VALUES ('direct-guard@example.test') RETURNING "id";`,
+        );
+        const [rsvp] = await db.all<{ id: number }>(
+          sql`INSERT INTO "rsvp_events" ("team_event_id") VALUES (${event.id}) RETURNING "id";`,
+        );
+        const [response] = await db.all<{ id: number }>(
+          sql`INSERT INTO "rsvp_responses" ("rsvp_event_id", "user_id", "response") VALUES (${rsvp.id}, ${user.id}, 'yes') RETURNING "id";`,
+        );
+        await expect(
+          migrations[last].up({ db: db as never, payload, req: {} as never }),
+        ).rejects.toThrow('requiring reconciliation');
+        expect(
+          await db.all(
+            sql`SELECT "id", "team_event_id" AS "teamEventId" FROM "rsvp_events";`,
+          ),
+        ).toEqual([{ id: rsvp.id, teamEventId: event.id }]);
+        expect(
+          await db.all(
+            sql`SELECT "id", "rsvp_event_id" AS "rsvpEventId" FROM "rsvp_responses";`,
+          ),
+        ).toEqual([{ id: response.id, rsvpEventId: rsvp.id }]);
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
+
+  it(
+    'stops before converting legacy RSVP records that require reconciliation',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-rsvp-preview-upgrade-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const rsvpMigrationIndex = migrations.findIndex(
+        ({ name }) => name === '20261129_153216_rsvp_and_team_events',
+      );
+      const rsvpMigration =
+        rsvpMigrationIndex === -1 ? undefined : migrations[rsvpMigrationIndex];
+      const legacyMaxAttendees = 12;
+      const legacyGuestCount = 2;
+      const organizerOrder = 1;
+      const moderatorOrder = 2;
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+
+        if (!rsvpMigration || rsvpMigrationIndex < 1) {
+          throw new Error('Missing rsvp_and_team_events migration');
+        }
+
+        await payload.db.migrate({
+          migrations: migrationBatch(0, rsvpMigrationIndex),
+        });
+
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const drizzleDb = (
+          payload.db as unknown as {
+            drizzle: SqliteDrizzleClient;
+          }
+        ).drizzle;
+
+        await drizzleDb.run(sql`PRAGMA foreign_keys = ON;`);
+
+        await drizzleDb.run(
+          sql`ALTER TABLE \`team_events\` ADD \`ends_at\` text;`,
+        );
+        await drizzleDb.run(
+          sql`ALTER TABLE \`team_events\` ADD \`location\` text;`,
+        );
+        await drizzleDb.run(
+          sql`ALTER TABLE \`team_events\` ADD \`match_id\` integer REFERENCES matches(id) ON DELETE SET NULL;`,
+        );
+        await drizzleDb.run(
+          sql`ALTER TABLE \`team_events\` ADD \`status\` text DEFAULT 'scheduled';`,
+        );
+        await drizzleDb.run(
+          sql`CREATE UNIQUE INDEX \`team_events_match_idx\` ON \`team_events\` (\`match_id\`);`,
+        );
+
+        await drizzleDb.run(sql`CREATE TABLE \`rsvp_events\` (
+          \`id\` integer PRIMARY KEY NOT NULL,
+          \`title\` text,
+          \`team_event_id\` integer NOT NULL,
+          \`response_starts_at\` text,
+          \`response_deadline\` text,
+          \`allow_maybe\` integer DEFAULT true,
+          \`max_attendees\` integer,
+          \`guest_list_visibility\` text DEFAULT 'invitees' NOT NULL,
+          \`invitation_status\` text DEFAULT 'draft' NOT NULL,
+          \`invitation_sent_at\` text,
+          \`rescheduled_at\` text,
+          \`reschedule_reason\` text,
+          \`cancelled_at\` text,
+          \`cancellation_reason\` text,
+          \`reminder_enabled\` integer DEFAULT false,
+          \`reminder_hours_before_deadline\` integer DEFAULT 24,
+          \`last_reminder_sent_at\` text,
+          \`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+          \`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+          FOREIGN KEY (\`team_event_id\`) REFERENCES \`team_events\`(\`id\`) ON UPDATE no action ON DELETE set null
+        );`);
+        await drizzleDb.run(
+          sql`CREATE UNIQUE INDEX \`rsvp_events_team_event_idx\` ON \`rsvp_events\` (\`team_event_id\`);`,
+        );
+
+        await drizzleDb.run(sql`CREATE TABLE \`rsvp_events_rels\` (
+          \`id\` integer PRIMARY KEY NOT NULL,
+          \`order\` integer,
+          \`parent_id\` integer NOT NULL,
+          \`path\` text NOT NULL,
+          \`users_id\` integer,
+          FOREIGN KEY (\`parent_id\`) REFERENCES \`rsvp_events\`(\`id\`) ON UPDATE no action ON DELETE cascade,
+          FOREIGN KEY (\`users_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE cascade
+        );`);
+
+        await drizzleDb.run(sql`CREATE TABLE \`rsvp_responses\` (
+          \`id\` integer PRIMARY KEY NOT NULL,
+          \`rsvp_event_id\` integer NOT NULL,
+          \`player_id\` integer,
+          \`invitee_id\` integer,
+          \`invitee_email\` text,
+          \`invitee_name\` text,
+          \`response\` text DEFAULT 'none' NOT NULL,
+          \`guest_count\` integer DEFAULT 0,
+          \`comment\` text,
+          \`invited_at\` text,
+          \`received_at\` text,
+          \`responded_at\` text,
+          \`actual_attendance\` text,
+          \`token_hash\` text,
+          \`token_expires_at\` text,
+          \`token_revoked_at\` text,
+          \`token_last_used_at\` text,
+          \`updated_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+          \`created_at\` text DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) NOT NULL,
+          FOREIGN KEY (\`rsvp_event_id\`) REFERENCES \`rsvp_events\`(\`id\`) ON UPDATE no action ON DELETE set null,
+          FOREIGN KEY (\`player_id\`) REFERENCES \`players\`(\`id\`) ON UPDATE no action ON DELETE set null,
+          FOREIGN KEY (\`invitee_id\`) REFERENCES \`users\`(\`id\`) ON UPDATE no action ON DELETE set null
+        );`);
+        await drizzleDb.run(
+          sql`CREATE INDEX \`rsvp_responses_invitee_idx\` ON \`rsvp_responses\` (\`invitee_id\`);`,
+        );
+        await drizzleDb.run(
+          sql`CREATE UNIQUE INDEX \`rsvpEvent_invitee_idx\` ON \`rsvp_responses\` (\`rsvp_event_id\`,\`invitee_id\`);`,
+        );
+        await drizzleDb.run(
+          sql`CREATE UNIQUE INDEX \`rsvpEvent_inviteeEmail_idx\` ON \`rsvp_responses\` (\`rsvp_event_id\`,\`invitee_email\`);`,
+        );
+
+        const [organizerUser, playerUser] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`users\` (\`email\`) VALUES
+            ('preview-organizer@example.test'),
+            ('preview-player@example.test')
+            RETURNING \`id\`;`,
+        );
+        const [seededPlayer] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`players\` (\`name\`, \`user_id\`, \`status\`) VALUES ('Preview Player', ${playerUser.id}, 'active') RETURNING \`id\`;`,
+        );
+        const [seededTeamEvent] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`team_events\` (\`title\`, \`date\`, \`type\`, \`location\`, \`status\`) VALUES
+            ('Preview Match Event', '2026-09-10T20:00:00.000Z', 'match', 'Sporthal', 'scheduled')
+            RETURNING \`id\`;`,
+        );
+        const [seededRsvpEvent] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`rsvp_events\` (
+            \`title\`,
+            \`team_event_id\`,
+            \`allow_maybe\`,
+            \`max_attendees\`,
+            \`guest_list_visibility\`,
+            \`invitation_status\`,
+            \`invitation_sent_at\`
+          ) VALUES (
+            'Preview Match RSVP',
+            ${seededTeamEvent.id},
+            1,
+            ${legacyMaxAttendees},
+            'invitees',
+            'cancelled',
+            '2026-09-01T12:00:00.000Z'
+          ) RETURNING \`id\`;`,
+        );
+        await drizzleDb.run(
+          sql`INSERT INTO \`rsvp_events_rels\` (\`order\`, \`parent_id\`, \`path\`, \`users_id\`) VALUES
+            (${organizerOrder}, ${seededRsvpEvent.id}, 'organizers', ${organizerUser.id}),
+            (${moderatorOrder}, ${seededRsvpEvent.id}, 'moderators', ${organizerUser.id});`,
+        );
+        await drizzleDb.run(
+          sql`INSERT INTO \`rsvp_responses\` (
+            \`rsvp_event_id\`,
+            \`player_id\`,
+            \`invitee_id\`,
+            \`invitee_email\`,
+            \`response\`,
+            \`guest_count\`,
+            \`comment\`
+          ) VALUES
+            (${seededRsvpEvent.id}, ${seededPlayer.id}, NULL, NULL, 'yes', ${legacyGuestCount}, 'Bringing boots'),
+            (${seededRsvpEvent.id}, NULL, ${organizerUser.id}, NULL, 'maybe', 0, 'Coach joining'),
+            (${seededRsvpEvent.id}, NULL, NULL, 'guest@example.test', 'yes', ${organizerOrder}, 'External guest');`,
+        );
+
+        const before = await drizzleDb.all(
+          sql`SELECT * FROM \`rsvp_responses\` ORDER BY \`id\`;`,
+        );
+        await expect(
+          rsvpMigration.up({
+            db: drizzleDb as never,
+            payload,
+            req: {} as never,
+          }),
+        ).rejects.toThrow('requiring reconciliation');
+        expect(
+          await drizzleDb.all(
+            sql`SELECT * FROM \`rsvp_responses\` ORDER BY \`id\`;`,
+          ),
+        ).toEqual(before);
+        expect(before).toHaveLength(3);
 
         await payload.db.destroy?.();
       } finally {

@@ -19,6 +19,10 @@ describe('Payload schema setup', () => {
       '20261127_182949_remove_domain_source_fields',
       '20261128_114500_source_records_composite_unique',
       '20261129_130724_match_events_and_appearances',
+      '20261129_153216_rsvp_and_team_events',
+      '20261129_154359_rsvp_events_drop_title_deadline',
+      '20261129_170000_audit_match_event_schedules',
+      '20261130_120000_direct_match_rsvp',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
@@ -112,7 +116,8 @@ describe('Payload schema setup', () => {
       'leagues',
       'seasons',
       'matches',
-      'team-events',
+      'rsvp-events',
+      'rsvp-responses',
       'reports',
       'previews',
       'news',

@@ -16,36 +16,39 @@ Supported legacy states and behavior:
 - guest-list visibility rules
 - invitation, response, moderator, and cancellation emails
 
+Guest counts for additional attendees are out of scope because the club did not use that Drupal feature. Existing source records must still be preserved.
+
 The legacy module did not implement scheduled reminders. Its cron integration mainly associated email invitations with accounts created later.
 
 ## Payload model
 
-### RSVP events
+### Scheduled activities and RSVP events
 
-An RSVP event is related to a generic team event: match, training, or tournament. It stores:
+`matches` is the single scheduled record for friendlies, training, tournaments, cups and Liga Zemst. Its League relationship classifies the activity. Organizers enter the start date and time on the match. An RSVP event links directly to that match; no parallel team event is created.
 
-- event relationship
-- organizer/moderator
-- response start and end dates
-- whether maybe is allowed
-- optional maximum attendee count
-- guest-list visibility
-- invitation status and send timestamps
-- cancellation/rescheduling state
-- Drupal `rid` and `nid`
+The migration retains existing team-event rows. It stops before conversion if legacy team events or RSVP records exist and reports the table that requires reconciliation. Reconciliation must account for standalone events, schedule differences and source links without changing RSVP event IDs or response links. Guest counts remain out of scope.
+
+`rsvp-events` stores:
+
+- a unique `match` relationship and read-only virtual `displayTitle` derived from the match
+- `organizers` (per-event `users` relationship, defaulted to the creator; legacy Drupal moderators map into it during import)
+- `allowMaybe` and `guestListVisibility` (`invitees`, `organizers`, `hidden`)
+- `invitationStatus` (`draft`, `review`, `sent`) and system-managed `invitationSentAt`; draft and review remain hidden and non-respondable to invitees
+- legacy Drupal identifiers mapped via `source-records`
+
+The current response deadline follows the match start date and time. Deleting a match removes an empty linked RSVP event; deletion is blocked while responses exist. Configurable deadlines and external invitees remain separate outstanding requirements.
 
 ### RSVP responses
 
-One response record represents one invitee for one RSVP event. It stores:
+One `rsvp-responses` record represents one invited `user` for one `rsvp-events` record (with composite uniqueness per `(rsvpEvent, user)`). Linking directly to `users` provides the invitation email address for secure response links and allows inviting both players (linked via `players.user`) and non-player users (such as coaches or board members). `rsvpEvent` is immutable after creation so responses cannot be moved across events. It stores:
 
-- RSVP event relationship
-- player or external guest email
-- response state
-- comment
-- guest count
-- invited, received, and response timestamps
-- stable Drupal invitation identifiers
-- secure revocable invitation token metadata
+- `rsvpEvent` relationship
+- `user` relationship (`users` account of the invitee)
+- `response` state (`yes`, `no`, `maybe`, `none`) and private `comment`
+- `invitedAt`, `receivedAt`, and `respondedAt` system-managed read-only audit timestamps (auto-stamped by hooks or set server-side via `overrideAccess: true`)
+- organizer-only `actualAttendance` (`attended`, `absent`) for post-event confirmation without altering historical RSVP intent
+- stable Drupal invitation identifiers mapped via `source-records` rather than stored on `rsvp-responses`
+- secure revocable invitation token metadata (`tokenHash` server-only; read-only `tokenExpiresAt`, `tokenRevokedAt`, and `tokenLastUsedAt` managed server-side via `overrideAccess: true`)
 
 ## New workflow
 
@@ -68,7 +71,6 @@ Players have a member area showing their upcoming and past invitations. For each
 - see their current response
 - change between yes, no, maybe, and no response when allowed
 - add or change a private comment
-- change the number of guests they bring
 - open the same response screen through a secure email link
 
 ## Organizer experience
@@ -79,11 +81,11 @@ Organizers and authorized delegates have an RSVP administration view for each ev
 - yes, maybe, no, and unanswered groups
 - invitation sent/received status
 - response timestamps
-- guest totals and remaining capacity
+- remaining capacity
 - private response comments
 - controls to add or remove invitees
 - review, send, resend, cancel, and reschedule actions
-- reminder controls and response deadline controls
+- reminder controls (the response deadline is the event start)
 
 The organizer view is private and is not implemented as public content. It can be exposed through the Payload admin for authorized roles and through a focused frontend organizer dashboard where the workflow is easier for team use.
 

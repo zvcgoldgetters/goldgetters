@@ -29,7 +29,7 @@
    export timestamp.
 2. Import reference data: users, players, teams, venues, leagues, and seasons.
 3. Import media referenced by migrated content.
-4. Import matches and generic team events.
+4. Import matches, including activities classified by league.
 5. Import news, reports, previews, photos, sponsors, and finance.
 6. Import RSVP events and responses after match/event mappings exist.
 7. Resolve redirects and URL aliases.
