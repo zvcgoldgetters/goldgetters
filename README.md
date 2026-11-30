@@ -34,6 +34,7 @@ cp .env.example .env
 
 - `PAYLOAD_SECRET` (required)
 - `DATABASE_URI` (defaults to `file:./payload.db` if omitted)
+  - Local file databases use SQLite write-ahead logging. Use the SQLite backup API or a coordinated backup that includes the WAL; copying only the database file while it is active can omit committed data.
 - SMTP values for contact email flow:
   - `SMTP_HOST`
   - `SMTP_PORT`

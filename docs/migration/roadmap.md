@@ -23,7 +23,7 @@
 
 ## M2 - Payload domain model
 
-- Create collections for users, players, teams, venues, leagues, seasons, matches, generic team events, reports, previews, news, albums, media, bookings, RSVP events, and RSVP responses.
+- Create collections for users, players, teams, venues, leagues, seasons, matches, reports, previews, news, albums, media, bookings, RSVP events, and RSVP responses.
 - Create `club-settings` Global.
 - Add source ID fields and import metadata.
 - Model match event records for goals, assists, yellow cards, and red cards.

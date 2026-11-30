@@ -1,7 +1,9 @@
-import type {
-  CollectionConfig,
-  RelationshipFieldValidation,
-  SelectFieldValidation,
+import {
+  type CollectionBeforeDeleteHook,
+  type CollectionAfterChangeHook,
+  type CollectionConfig,
+  type RelationshipFieldValidation,
+  type SelectFieldValidation,
 } from 'payload';
 import {
   createCollectionAccess,
@@ -11,6 +13,8 @@ import {
   isTeamManager,
 } from '../access/roles';
 import { relationship } from './shared';
+import { inviteActivePlayers } from '../rsvp/autoInvite';
+import { beginMatchCreate, commitMatchCreate } from '../rsvp/matchTransaction';
 
 const maxMatchMinute = 120;
 
@@ -75,6 +79,47 @@ const validateOwnGoal: SelectFieldValidation = (value, { siblingData }) => {
   return true;
 };
 
+const createRsvpEvent: CollectionAfterChangeHook<{ id: number }> = async ({
+  doc,
+  operation,
+  req,
+}) => {
+  if (operation === 'create') {
+    const event = await req.payload.create({
+      collection: 'rsvp-events',
+      data: {
+        match: doc.id,
+      },
+      overrideAccess: true,
+      req,
+    });
+    if (!req.context.skipRsvpAutoInvite) {
+      await inviteActivePlayers({ req, rsvpEvent: event });
+    }
+  }
+  return doc;
+};
+
+const deleteLinkedEvent: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  const linked = await req.payload.find({
+    collection: 'rsvp-events',
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    req,
+    where: { match: { equals: id } },
+  });
+  await linked.docs.reduce(async (previous, event) => {
+    await previous;
+    await req.payload.delete({
+      collection: 'rsvp-events',
+      id: event.id,
+      overrideAccess: true,
+      req,
+    });
+  }, Promise.resolve());
+};
+
 export const Matches: CollectionConfig = {
   slug: 'matches',
   admin: {
@@ -88,9 +133,20 @@ export const Matches: CollectionConfig = {
     update: isTeamManager,
     delete: isTeamManager,
   }),
+  hooks: {
+    beforeOperation: [beginMatchCreate],
+    afterOperation: [commitMatchCreate],
+    afterChange: [createRsvpEvent],
+    beforeDelete: [deleteLinkedEvent],
+  },
   fields: [
     { name: 'title', type: 'text', required: true },
-    { name: 'date', type: 'date', required: true },
+    {
+      name: 'date',
+      type: 'date',
+      required: true,
+      admin: { date: { pickerAppearance: 'dayAndTime' } },
+    },
     relationship('season', 'seasons'),
     relationship('league', 'leagues'),
     relationship('homeTeam', 'teams'),
