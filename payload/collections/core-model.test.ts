@@ -540,7 +540,6 @@ describe('core Payload domain model', () => {
           'invitedAt',
           'receivedAt',
           'respondedAt',
-          'actualAttendance',
           'tokenHash',
           'tokenExpiresAt',
           'tokenRevokedAt',

@@ -405,8 +405,11 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
         ? "COALESCE(`guest_list_visibility`, 'invitees')"
         : "'invitees'";
       const hasSentAt = rsvpEventsCols.has('invitation_sent_at');
+      const sentAtExpr = hasSentAt ? '`invitation_sent_at` IS NOT NULL' : '0';
+      // Legacy 'review' is not a real state: map it to 'draft'. A missing or
+      // unrecognised status is derived from the authoritative sent timestamp.
       const invitationStatusExpr = rsvpEventsCols.has('invitation_status')
-        ? `CASE WHEN \`invitation_status\` IN ('draft', 'review', 'sent') THEN \`invitation_status\` WHEN ${hasSentAt ? '`invitation_sent_at` IS NOT NULL' : '0'} THEN 'sent' ELSE 'draft' END`
+        ? `CASE WHEN \`invitation_status\` = 'sent' THEN 'sent' WHEN \`invitation_status\` IN ('draft', 'review') THEN 'draft' WHEN ${sentAtExpr} THEN 'sent' ELSE 'draft' END`
         : `'draft'`;
 
       await db.run(

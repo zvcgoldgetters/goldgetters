@@ -123,7 +123,7 @@ async function resolveUserRsvpScope(
     where: {
       and: [
         { id: { in: [...rawInvitedEventIds] } },
-        { invitationStatus: { equals: 'sent' } },
+        { invitationSentAt: { exists: true } },
       ],
     },
   });

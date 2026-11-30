@@ -91,7 +91,7 @@ async function validateRsvpEventConstraints(args: {
     return;
   }
 
-  if (rsvpEventDoc.invitationStatus !== 'sent') {
+  if (parseTimestamp(rsvpEventDoc.invitationSentAt) === null) {
     throwValidationError(
       'response',
       'Invitations have not been sent for this RSVP event yet.',
@@ -285,19 +285,6 @@ export const RsvpResponses: CollectionConfig = {
       access: {
         create: denyAllField,
         update: denyAllField,
-      },
-    },
-    {
-      name: 'actualAttendance',
-      type: 'select',
-      options: [
-        { label: 'Attended', value: 'attended' },
-        { label: 'Absent', value: 'absent' },
-      ],
-      access: {
-        read: isRsvpManagerForResponseField,
-        create: isRsvpManagerForResponseField,
-        update: isRsvpManagerForResponseField,
       },
     },
     {

@@ -144,7 +144,6 @@ export const RsvpEvents: CollectionConfig = {
       defaultValue: 'draft',
       options: [
         { label: 'Draft', value: 'draft' },
-        { label: 'Ready for review', value: 'review' },
         { label: 'Sent', value: 'sent' },
       ],
     },

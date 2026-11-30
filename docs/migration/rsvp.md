@@ -33,7 +33,7 @@ The migration retains existing team-event rows. It stops before conversion if le
 - a unique `match` relationship and read-only virtual `displayTitle` derived from the match
 - `organizers` (per-event `users` relationship, defaulted to the creator; legacy Drupal moderators map into it during import)
 - `allowMaybe` and `guestListVisibility` (`invitees`, `organizers`, `hidden`)
-- `invitationStatus` (`draft`, `review`, `sent`) and system-managed `invitationSentAt`; draft and review remain hidden and non-respondable to invitees
+- `invitationStatus` (`draft`, `sent`) and system-managed `invitationSentAt`; invitee access and responses are driven by the timestamp, so an event is hidden and non-respondable until invitations are sent. Legacy `review` values are mapped to `draft` during migration.
 - legacy Drupal identifiers mapped via `source-records`
 
 The current response deadline follows the match start date and time. Deleting a match removes an empty linked RSVP event; deletion is blocked while responses exist. Configurable deadlines and external invitees remain separate outstanding requirements.
@@ -46,7 +46,6 @@ One `rsvp-responses` record represents one invited `user` for one `rsvp-events` 
 - `user` relationship (`users` account of the invitee)
 - `response` state (`yes`, `no`, `maybe`, `none`) and private `comment`
 - `invitedAt`, `receivedAt`, and `respondedAt` system-managed read-only audit timestamps (auto-stamped by hooks or set server-side via `overrideAccess: true`)
-- organizer-only `actualAttendance` (`attended`, `absent`) for post-event confirmation without altering historical RSVP intent
 - stable Drupal invitation identifiers mapped via `source-records` rather than stored on `rsvp-responses`
 - secure revocable invitation token metadata (`tokenHash` server-only; read-only `tokenExpiresAt`, `tokenRevokedAt`, and `tokenLastUsedAt` managed server-side via `overrideAccess: true`)
 
@@ -89,7 +88,7 @@ Organizers and authorized delegates have an RSVP administration view for each ev
 
 The organizer view is private and is not implemented as public content. It can be exposed through the Payload admin for authorized roles and through a focused frontend organizer dashboard where the workflow is easier for team use.
 
-RSVP response means intended attendance. If exact post-game attendance is needed, add a separate organizer-only `actualAttendance` or appearance confirmation after the event rather than overwriting the historical RSVP response.
+RSVP response means intended attendance. If exact post-game attendance is needed later, add a separate organizer-only attendance or appearance confirmation after the event rather than overwriting the historical RSVP response. Drupal had no such field, so the current model does not store it.
 
 ## Security
 

@@ -23,6 +23,7 @@ describe('Payload schema setup', () => {
       '20261129_154359_rsvp_events_drop_title_deadline',
       '20261129_170000_audit_match_event_schedules',
       '20261130_120000_direct_match_rsvp',
+      '20261130_130000_rsvp_status_and_attendance_cleanup',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));

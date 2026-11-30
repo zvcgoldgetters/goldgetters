@@ -16,6 +16,7 @@ import * as migration_20261129_153216_rsvp_and_team_events from './20261129_1532
 import * as migration_20261129_154359_rsvp_events_drop_title_deadline from './20261129_154359_rsvp_events_drop_title_deadline';
 
 import * as migration_20261129_170000_audit_match_event_schedules from './20261129_170000_audit_match_event_schedules';
+import * as migration_20261130_130000_rsvp_status_and_attendance_cleanup from './20261130_130000_rsvp_status_and_attendance_cleanup';
 
 export const migrations = [
   {
@@ -102,5 +103,10 @@ export const migrations = [
     up: migration_direct_match_rsvp.up,
     down: migration_direct_match_rsvp.down,
     name: '20261130_120000_direct_match_rsvp',
+  },
+  {
+    up: migration_20261130_130000_rsvp_status_and_attendance_cleanup.up,
+    down: migration_20261130_130000_rsvp_status_and_attendance_cleanup.down,
+    name: '20261130_130000_rsvp_status_and_attendance_cleanup',
   },
 ];

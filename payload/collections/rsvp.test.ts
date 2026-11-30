@@ -28,7 +28,7 @@ function findField(
 type MockRsvpEventDoc = {
   guestListVisibility?: string;
   id: number | string;
-  invitationStatus?: string;
+  invitationSentAt?: string | null;
   organizers?: unknown[];
 };
 
@@ -55,7 +55,9 @@ function mockRequest(
         if (where && 'and' in where) {
           return Promise.resolve({
             docs: (findResults.invitedEvents ?? []).filter(
-              (eventDoc) => eventDoc.invitationStatus === 'sent',
+              (eventDoc) =>
+                eventDoc.invitationSentAt !== null &&
+                eventDoc.invitationSentAt !== undefined,
             ),
           });
         }
@@ -134,7 +136,6 @@ describe('team event and RSVP collection schemas', () => {
       defaultValue: 'draft',
       options: [
         { label: 'Draft', value: 'draft' },
-        { label: 'Ready for review', value: 'review' },
         { label: 'Sent', value: 'sent' },
       ],
     });
@@ -165,7 +166,6 @@ describe('team event and RSVP collection schemas', () => {
       'invitedAt',
       'receivedAt',
       'respondedAt',
-      'actualAttendance',
       'tokenHash',
       'tokenExpiresAt',
       'tokenRevokedAt',
@@ -229,13 +229,6 @@ describe('team event and RSVP collection schemas', () => {
         });
       },
     );
-    expect(findField(RsvpResponses, 'actualAttendance')).toMatchObject({
-      access: {
-        read: isRsvpManagerForResponseField,
-        create: isRsvpManagerForResponseField,
-        update: isRsvpManagerForResponseField,
-      },
-    });
     expect(findField(RsvpResponses, 'comment')).toMatchObject({
       access: {
         read: isRsvpInviteeOrManagerField,
@@ -253,7 +246,7 @@ describe('RSVP access helpers', () => {
           {
             guestListVisibility: 'invitees',
             id: visibleInvitedEventId,
-            invitationStatus: 'sent',
+            invitationSentAt: '2026-01-01T00:00:00.000Z',
           },
         ],
         managedEvents: [
@@ -270,6 +263,13 @@ describe('RSVP access helpers', () => {
     const secondScope = await getUserRsvpScope(organizerReq.req);
     expect(firstScope).toBe(secondScope);
     expect(organizerReq.find).toHaveBeenCalledTimes(expectedScopeFindCalls);
+    const eventQueries = organizerReq.find.mock.calls
+      .map(([args]) => args as { collection?: string; where?: unknown })
+      .filter((args) => args.collection === 'rsvp-events');
+    const sentAtQueries = eventQueries.filter(({ where }) =>
+      JSON.stringify(where).includes('"invitationSentAt":{"exists":true}'),
+    );
+    expect(sentAtQueries).toHaveLength(1);
     expect([...firstScope.managedEventIds]).toEqual([managedEventId]);
     expect([...firstScope.invitedEventIds]).toEqual([visibleInvitedEventId]);
 
@@ -306,7 +306,7 @@ describe('RSVP access helpers', () => {
     ).toBe(false);
   });
 
-  it('gates invitee reads and writes on invitationStatus === sent', async () => {
+  it('gates invitee reads and writes on invitationSentAt being set', async () => {
     const lifecycleReq = mockRequest(
       { id: invitedMemberId, roles: ['member'] },
       {
@@ -314,17 +314,17 @@ describe('RSVP access helpers', () => {
           {
             guestListVisibility: 'invitees',
             id: draftInvitedEventId,
-            invitationStatus: 'draft',
+            invitationSentAt: null,
           },
           {
             guestListVisibility: 'invitees',
             id: visibleInvitedEventId,
-            invitationStatus: 'sent',
+            invitationSentAt: '2026-01-01T00:00:00.000Z',
           },
           {
             guestListVisibility: 'organizers',
             id: hiddenInvitedEventId,
-            invitationStatus: 'sent',
+            invitationSentAt: '2026-01-01T00:00:00.000Z',
           },
         ],
         responses: [
@@ -373,12 +373,12 @@ describe('RSVP access helpers', () => {
           {
             guestListVisibility: 'invitees',
             id: visibleInvitedEventId,
-            invitationStatus: 'sent',
+            invitationSentAt: '2026-01-01T00:00:00.000Z',
           },
           {
             guestListVisibility: 'organizers',
             id: hiddenInvitedEventId,
-            invitationStatus: 'sent',
+            invitationSentAt: '2026-01-01T00:00:00.000Z',
           },
         ],
         responses: [

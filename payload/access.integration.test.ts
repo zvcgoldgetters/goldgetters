@@ -3080,16 +3080,17 @@ describe('Payload Local API access and data contracts', () => {
 
       await assertMemberBlockedBeforeSend();
 
-      await payload.update({
+      const stillDraftEvent = await payload.update({
         collection: 'rsvp-events',
         data: {
-          invitationStatus: 'review',
+          invitationStatus: 'draft',
         },
         depth: 0,
         id: primaryRsvpEvent.id,
         overrideAccess: false,
         user: organizerUser,
       });
+      expect(stillDraftEvent.invitationSentAt).toBeFalsy();
       await assertMemberBlockedBeforeSend();
 
       const organizerUpdatedEvent = await payload.update({
@@ -3175,7 +3176,6 @@ describe('Payload Local API access and data contracts', () => {
       const updatedMemberResponse = await payload.update({
         collection: 'rsvp-responses',
         data: {
-          actualAttendance: 'attended',
           comment: 'Arriving five minutes early',
           response: 'yes',
           tokenRevokedAt: '2026-10-01T00:00:00.000Z',
@@ -3188,8 +3188,36 @@ describe('Payload Local API access and data contracts', () => {
       expect(updatedMemberResponse.response).toBe('yes');
       expect(updatedMemberResponse.comment).toBe('Arriving five minutes early');
       expect(updatedMemberResponse.respondedAt).toBeTruthy();
-      expect(updatedMemberResponse.actualAttendance).toBeUndefined();
       expect(updatedMemberResponse.tokenRevokedAt).toBeUndefined();
+
+      // The system-managed timestamp, not the status label, is authoritative.
+      await payload.update({
+        collection: 'rsvp-events',
+        data: { invitationStatus: 'draft' },
+        id: primaryRsvpEvent.id,
+        overrideAccess: true,
+      });
+      await expect(
+        payload.update({
+          collection: 'rsvp-responses',
+          data: { response: 'no' },
+          id: memberResponse.id,
+          overrideAccess: false,
+          user: member,
+        }),
+      ).resolves.toMatchObject({ response: 'no' });
+      await payload.update({
+        collection: 'rsvp-responses',
+        data: { response: 'yes' },
+        id: memberResponse.id,
+        overrideAccess: true,
+      });
+      await payload.update({
+        collection: 'rsvp-events',
+        data: { invitationStatus: 'sent' },
+        id: primaryRsvpEvent.id,
+        overrideAccess: true,
+      });
 
       const memberVisibleEvents = await payload.find({
         collection: 'rsvp-events',
@@ -3255,7 +3283,6 @@ describe('Payload Local API access and data contracts', () => {
       expect(peerDoc?.comment).toBeUndefined();
       expect(peerDoc?.invitedAt).toBeUndefined();
       expect(peerDoc?.receivedAt).toBeUndefined();
-      expect(peerDoc?.actualAttendance).toBeUndefined();
       expect(peerDoc?.tokenHash).toBeUndefined();
 
       await payload.update({
@@ -3351,10 +3378,9 @@ describe('Payload Local API access and data contracts', () => {
       expect(cancelledReadResponse.response).toBe('yes');
 
       const forgedTimestamp = '2020-01-01T00:00:00.000Z';
-      const managerAttendanceUpdate = await payload.update({
+      const managerProtectedFieldsUpdate = await payload.update({
         collection: 'rsvp-responses',
         data: {
-          actualAttendance: 'attended',
           invitedAt: forgedTimestamp,
           receivedAt: forgedTimestamp,
           respondedAt: forgedTimestamp,
@@ -3368,14 +3394,15 @@ describe('Payload Local API access and data contracts', () => {
         overrideAccess: false,
         user: organizerUser,
       });
-      expect(managerAttendanceUpdate.actualAttendance).toBe('attended');
-      expect(managerAttendanceUpdate.tokenHash).toBeUndefined();
-      expect(managerAttendanceUpdate.invitedAt).toBeNull();
-      expect(managerAttendanceUpdate.receivedAt).toBeNull();
-      expect(managerAttendanceUpdate.respondedAt).not.toBe(forgedTimestamp);
-      expect(managerAttendanceUpdate.tokenExpiresAt).toBeNull();
-      expect(managerAttendanceUpdate.tokenRevokedAt).toBeNull();
-      expect(managerAttendanceUpdate.tokenLastUsedAt).toBeNull();
+      expect(managerProtectedFieldsUpdate.tokenHash).toBeUndefined();
+      expect(managerProtectedFieldsUpdate.invitedAt).toBeNull();
+      expect(managerProtectedFieldsUpdate.receivedAt).toBeNull();
+      expect(managerProtectedFieldsUpdate.respondedAt).not.toBe(
+        forgedTimestamp,
+      );
+      expect(managerProtectedFieldsUpdate.tokenExpiresAt).toBeNull();
+      expect(managerProtectedFieldsUpdate.tokenRevokedAt).toBeNull();
+      expect(managerProtectedFieldsUpdate.tokenLastUsedAt).toBeNull();
 
       const adminDateWriteAttempt = await payload.update({
         collection: 'rsvp-responses',

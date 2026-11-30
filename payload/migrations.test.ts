@@ -3341,4 +3341,100 @@ describe('Payload migrations', () => {
     },
     migrationTestTimeout,
   );
+
+  it(
+    'normalizes legacy review status and removes unused attendance without discarding data',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-rsvp-cleanup-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const cleanupMigrationIndex = migrations.findIndex(
+        ({ name }) =>
+          name === '20261130_130000_rsvp_status_and_attendance_cleanup',
+      );
+      const cleanupMigration = migrations[cleanupMigrationIndex];
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+
+        expect(cleanupMigrationIndex).toBeGreaterThan(0);
+        await payload.db.migrate({
+          migrations: migrationBatch(0, cleanupMigrationIndex),
+        });
+
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const drizzleDb = (
+          payload.db as unknown as { drizzle: SqliteDrizzleClient }
+        ).drizzle;
+
+        const matches = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`matches\` (\`title\`, \`date\`) VALUES
+            ('Cleanup match one', '2026-09-01T12:00:00.000Z'),
+            ('Cleanup match two', '2026-09-02T12:00:00.000Z')
+            RETURNING \`id\`;`,
+        );
+        const [user] = await drizzleDb.all<{ id: number }>(
+          sql`INSERT INTO \`users\` (\`email\`) VALUES ('cleanup@example.test') RETURNING \`id\`;`,
+        );
+        await drizzleDb.run(
+          sql`INSERT INTO \`rsvp_events\` (\`id\`, \`match_id\`, \`invitation_status\`, \`invitation_sent_at\`) VALUES
+            (1, ${matches[0].id}, 'review', NULL),
+            (2, ${matches[1].id}, 'review', '2026-08-01T12:00:00.000Z');`,
+        );
+        await drizzleDb.run(
+          sql`INSERT INTO \`rsvp_responses\` (\`id\`, \`rsvp_event_id\`, \`user_id\`, \`response\`) VALUES (1, 1, ${user.id}, 'yes');`,
+        );
+
+        const attendanceRows = await drizzleDb.all(
+          sql`SELECT \`actual_attendance\` FROM \`rsvp_responses\`;`,
+        );
+        expect(attendanceRows).toEqual([{ ['actual_attendance']: null }]);
+
+        await cleanupMigration.up({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+
+        expect(
+          await drizzleDb.all(
+            sql`SELECT \`id\`, \`invitation_status\` FROM \`rsvp_events\` ORDER BY \`id\`;`,
+          ),
+        ).toEqual([
+          { id: 1, ['invitation_status']: 'draft' },
+          { id: 2, ['invitation_status']: 'draft' },
+        ]);
+        expect(
+          await drizzleDb.all(
+            sql`SELECT \`id\`, \`invitation_sent_at\` FROM \`rsvp_events\` ORDER BY \`id\`;`,
+          ),
+        ).toEqual([
+          { id: 1, ['invitation_sent_at']: null },
+          {
+            id: 2,
+            ['invitation_sent_at']: '2026-08-01T12:00:00.000Z',
+          },
+        ]);
+        const columns = await drizzleDb.all(
+          sql`PRAGMA table_info('rsvp_responses');`,
+        );
+        expect(
+          columns.some((column) => column.name === 'actual_attendance'),
+        ).toBe(false);
+
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
 });
