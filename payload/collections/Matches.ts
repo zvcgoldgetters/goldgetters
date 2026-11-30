@@ -87,9 +87,6 @@ const createRsvpEvent: CollectionAfterChangeHook<{ id: number }> = async ({
       collection: 'rsvp-events',
       data: {
         match: doc.id,
-        invitationStatus: 'draft',
-        guestListVisibility: 'invitees',
-        organizers: req.user?.id === undefined ? [] : [req.user.id],
       },
       overrideAccess: true,
       req,

@@ -8,7 +8,6 @@ import {
   allowRsvpResponsesDelete,
   allowRsvpResponsesRead,
   allowRsvpResponsesUpdate,
-  getUserRsvpScope,
   isRsvpEventManager,
   isRsvpInviteeOrManagerField,
   isRsvpManagerForResponseField,
@@ -80,14 +79,6 @@ function mockRequest(
 }
 
 const organizerUserId = 10;
-const invitedMemberId = 12;
-const peerUserId = 21;
-const directorUserId = 14;
-const managedEventId = 100;
-const visibleInvitedEventId = 101;
-const hiddenInvitedEventId = 102;
-const draftInvitedEventId = 103;
-const expectedScopeFindCalls = 3;
 
 describe('team event and RSVP collection schemas', () => {
   it('restricts rsvp-events teamEvent updates to administrator and team-manager', () => {
@@ -121,24 +112,7 @@ describe('team event and RSVP collection schemas', () => {
       RsvpEvents.fields
         .filter((field) => 'name' in field)
         .map((field) => field.name),
-    ).toEqual([
-      'displayTitle',
-      'match',
-      'organizers',
-      'allowMaybe',
-      'guestListVisibility',
-      'invitationStatus',
-      'invitationSentAt',
-    ]);
-    expect(findField(RsvpEvents, 'invitationStatus')).toMatchObject({
-      type: 'select',
-      required: true,
-      defaultValue: 'draft',
-      options: [
-        { label: 'Draft', value: 'draft' },
-        { label: 'Sent', value: 'sent' },
-      ],
-    });
+    ).toEqual(['displayTitle', 'match', 'allowMaybe', 'invitationSentAt']);
     expect(findField(RsvpEvents, 'invitationSentAt')).toMatchObject({
       type: 'date',
       admin: { readOnly: true },
@@ -238,206 +212,45 @@ describe('team event and RSVP collection schemas', () => {
 });
 
 describe('RSVP access helpers', () => {
-  it('caches per-request RSVP scope and enforces organizer and invitee boundaries', async () => {
-    const organizerReq = mockRequest(
-      { id: organizerUserId, roles: ['member'] },
-      {
-        invitedEvents: [
-          {
-            guestListVisibility: 'invitees',
-            id: visibleInvitedEventId,
-            invitationSentAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-        managedEvents: [
-          {
-            id: managedEventId,
-            organizers: [organizerUserId],
-          },
-        ],
-        responses: [{ rsvpEvent: visibleInvitedEventId }],
-      },
-    );
-
-    const firstScope = await getUserRsvpScope(organizerReq.req);
-    const secondScope = await getUserRsvpScope(organizerReq.req);
-    expect(firstScope).toBe(secondScope);
-    expect(organizerReq.find).toHaveBeenCalledTimes(expectedScopeFindCalls);
-    const eventQueries = organizerReq.find.mock.calls
-      .map(([args]) => args as { collection?: string; where?: unknown })
-      .filter((args) => args.collection === 'rsvp-events');
-    const sentAtQueries = eventQueries.filter(({ where }) =>
-      JSON.stringify(where).includes('"invitationSentAt":{"exists":true}'),
-    );
-    expect(sentAtQueries).toHaveLength(1);
-    expect([...firstScope.managedEventIds]).toEqual([managedEventId]);
-    expect([...firstScope.invitedEventIds]).toEqual([visibleInvitedEventId]);
-
-    expect(await allowRsvpEventsUpdate({ req: organizerReq.req })).toEqual({
-      id: { in: [managedEventId] },
+  it('only grants management to administrators and team managers', () => {
+    ['administrator', 'team-manager'].forEach((role) => {
+      const managerReq = mockRequest({ id: 1, roles: [role] }).req;
+      expect(isRsvpEventManager(managerReq.user)).toBe(true);
+      expect(allowRsvpEventsUpdate({ req: managerReq } as never)).toBe(true);
+      expect(allowRsvpResponsesCreate({ req: managerReq } as never)).toBe(true);
+      expect(allowRsvpResponsesDelete({ req: managerReq } as never)).toBe(true);
     });
-    expect(
-      await allowRsvpResponsesCreate({
-        data: { rsvpEvent: managedEventId },
-        req: organizerReq.req,
-      }),
-    ).toBe(true);
-    expect(
-      await allowRsvpResponsesCreate({
-        data: { rsvpEvent: visibleInvitedEventId },
-        req: organizerReq.req,
-      }),
-    ).toBe(false);
-    expect(await allowRsvpResponsesDelete({ req: organizerReq.req })).toEqual({
-      rsvpEvent: { in: [managedEventId] },
-    });
-
-    expect(
-      isRsvpEventManager(
-        { id: organizerUserId, roles: ['member'] },
-        { organizers: [organizerUserId] },
-      ),
-    ).toBe(true);
-    expect(
-      isRsvpEventManager(
-        { id: invitedMemberId, roles: ['member'] },
-        { organizers: [organizerUserId] },
-      ),
-    ).toBe(false);
+    const req = mockRequest({ id: 2, roles: ['member'] }).req;
+    expect(isRsvpEventManager(req.user)).toBe(false);
+    expect(allowRsvpEventsUpdate({ req } as never)).toBe(false);
+    expect(allowRsvpResponsesCreate({ req } as never)).toBe(false);
+    expect(allowRsvpResponsesDelete({ req } as never)).toBe(false);
   });
 
-  it('gates invitee reads and writes on invitationSentAt being set', async () => {
-    const lifecycleReq = mockRequest(
-      { id: invitedMemberId, roles: ['member'] },
+  it('limits responses to the invitee and opened events', async () => {
+    const { req } = mockRequest(
+      { id: 12, roles: ['member'] },
       {
+        responses: [{ rsvpEvent: 101 }, { rsvpEvent: 103 }],
         invitedEvents: [
-          {
-            guestListVisibility: 'invitees',
-            id: draftInvitedEventId,
-            invitationSentAt: null,
-          },
-          {
-            guestListVisibility: 'invitees',
-            id: visibleInvitedEventId,
-            invitationSentAt: '2026-01-01T00:00:00.000Z',
-          },
-          {
-            guestListVisibility: 'organizers',
-            id: hiddenInvitedEventId,
-            invitationSentAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-        responses: [
-          { rsvpEvent: draftInvitedEventId },
-          { rsvpEvent: visibleInvitedEventId },
-          { rsvpEvent: hiddenInvitedEventId },
+          { id: 101, invitationSentAt: '2026-01-01T00:00:00.000Z' },
+          { id: 103, invitationSentAt: null },
         ],
       },
     );
-
-    expect(await allowRsvpEventsRead({ req: lifecycleReq.req })).toEqual({
-      id: { in: [visibleInvitedEventId, hiddenInvitedEventId] },
+    expect(await allowRsvpEventsRead({ req } as never)).toEqual({
+      id: { in: [101] },
     });
-    expect(await allowRsvpResponsesRead({ req: lifecycleReq.req })).toEqual({
-      or: [
-        {
-          and: [
-            { user: { equals: invitedMemberId } },
-            {
-              rsvpEvent: {
-                in: [visibleInvitedEventId, hiddenInvitedEventId],
-              },
-            },
-          ],
-        },
-        { rsvpEvent: { in: [visibleInvitedEventId] } },
-      ],
-    });
-    expect(await allowRsvpResponsesUpdate({ req: lifecycleReq.req })).toEqual({
-      and: [
-        { user: { equals: invitedMemberId } },
-        {
-          rsvpEvent: {
-            in: [visibleInvitedEventId, hiddenInvitedEventId],
-          },
-        },
-      ],
-    });
-  });
-
-  it('blocks query-filter probing and cross-event field mutation on RSVP responses', async () => {
-    const inviteeReq = mockRequest(
-      { id: invitedMemberId, roles: ['member'] },
-      {
-        invitedEvents: [
-          {
-            guestListVisibility: 'invitees',
-            id: visibleInvitedEventId,
-            invitationSentAt: '2026-01-01T00:00:00.000Z',
-          },
-          {
-            guestListVisibility: 'organizers',
-            id: hiddenInvitedEventId,
-            invitationSentAt: '2026-01-01T00:00:00.000Z',
-          },
-        ],
-        responses: [
-          { rsvpEvent: visibleInvitedEventId },
-          { rsvpEvent: hiddenInvitedEventId },
-        ],
-      },
-    );
-
+    const own = {
+      and: [{ user: { equals: 12 } }, { rsvpEvent: { in: [101] } }],
+    };
+    expect(await allowRsvpResponsesRead({ req } as never)).toEqual(own);
+    expect(await allowRsvpResponsesUpdate({ req } as never)).toEqual(own);
     expect(
-      await isRsvpInviteeOrManagerField({
-        req: inviteeReq.req,
-      }),
+      isRsvpInviteeOrManagerField({ req, doc: { user: 21 } } as never),
     ).toBe(false);
     expect(
-      await isRsvpManagerForResponseField({
-        req: inviteeReq.req,
-      }),
-    ).toBe(false);
-    expect(
-      await isRsvpManagerForResponseField({
-        data: { rsvpEvent: hiddenInvitedEventId },
-        doc: { rsvpEvent: managedEventId },
-        req: mockRequest(
-          { id: organizerUserId, roles: ['member'] },
-          {
-            managedEvents: [
-              { id: managedEventId, organizers: [organizerUserId] },
-            ],
-          },
-        ).req,
-      }),
-    ).toBe(false);
-
-    expect(
-      await isRsvpInviteeOrManagerField({
-        doc: { user: invitedMemberId, rsvpEvent: hiddenInvitedEventId },
-        req: inviteeReq.req,
-      }),
+      isRsvpInviteeOrManagerField({ req, doc: { user: 12 } } as never),
     ).toBe(true);
-    expect(
-      await isRsvpInviteeOrManagerField({
-        doc: { user: peerUserId, rsvpEvent: visibleInvitedEventId },
-        req: inviteeReq.req,
-      }),
-    ).toBe(false);
-
-    const uninvolvedDirectorReq = mockRequest({
-      id: directorUserId,
-      roles: ['director'],
-    });
-    expect(await allowRsvpEventsRead({ req: uninvolvedDirectorReq.req })).toBe(
-      false,
-    );
-    expect(
-      await allowRsvpResponsesRead({ req: uninvolvedDirectorReq.req }),
-    ).toBe(false);
-    expect(
-      await allowRsvpResponsesUpdate({ req: uninvolvedDirectorReq.req }),
-    ).toBe(false);
   });
 });

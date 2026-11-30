@@ -31,9 +31,9 @@ The migration retains existing team-event rows. It stops before conversion if le
 `rsvp-events` stores:
 
 - a unique `match` relationship and read-only virtual `displayTitle` derived from the match
-- `organizers` (per-event `users` relationship, defaulted to the creator; legacy Drupal moderators map into it during import)
-- `allowMaybe` and `guestListVisibility` (`invitees`, `organizers`, `hidden`)
-- `invitationStatus` (`draft`, `sent`) and system-managed `invitationSentAt`; invitee access and responses are driven by the timestamp, so an event is hidden and non-respondable until invitations are sent. Legacy `review` values are mapped to `draft` during migration.
+- Management is limited to administrator and team-manager roles. Before removing any legacy organizer or Drupal moderator mapping, reconcile each person to an existing authorized role or halt for an explicit decision; never grant roles automatically. The Drupal importer must report unresolved moderator mappings and halt before applying RSVP changes.
+- `allowMaybe`; signed-in users who can access the event can see only display names of yes respondents. Declines, non-responses, comments and token details stay private. The public player roster remains independent.
+- System-managed `invitationSentAt` controls invitee access and responses. A manager or administrator uses Open RSVPs to set it; this records access being opened and does not send email. Reconcile status/date disagreements, missing or invalid dates before migration; never infer a sent date. Payload drafts are not enabled.
 - legacy Drupal identifiers mapped via `source-records`
 
 The current response deadline follows the match start date and time. Deleting a match removes an empty linked RSVP event; deletion is blocked while responses exist. Configurable deadlines and external invitees remain separate outstanding requirements.

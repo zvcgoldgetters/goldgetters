@@ -83,11 +83,7 @@ async function validateRsvpEventConstraints(args: {
     );
   }
 
-  if (
-    operation !== 'update' ||
-    !req.user ||
-    isRsvpEventManager(req.user, rsvpEventDoc)
-  ) {
+  if (operation !== 'update' || !req.user || isRsvpEventManager(req.user)) {
     return;
   }
 

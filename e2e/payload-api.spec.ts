@@ -24,6 +24,17 @@ const collections = [
 ] as const;
 
 test.describe('Payload domain API', () => {
+  test('denies anonymous access to RSVP opening and attendee names', async ({
+    request,
+  }) => {
+    expect((await request.post('/api/rsvp-events/1/open')).status()).toBe(
+      FORBIDDEN_STATUS,
+    );
+    expect((await request.get('/api/rsvp-events/1/attendees')).status()).toBe(
+      FORBIDDEN_STATUS,
+    );
+  });
+
   test('serves the forgot-password endpoint without exposing account existence', async ({
     request,
   }) => {

@@ -3437,4 +3437,65 @@ describe('Payload migrations', () => {
     },
     migrationTestTimeout,
   );
+  it(
+    'halts before dropping unresolved organizers and inconsistent sent dates',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-rsvp-reconcile-'),
+      );
+      vi.stubEnv('DATABASE_URI', `file:${join(directory, 'payload.db')}`);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const payload = await getPayload({ config, key: directory });
+        const index = migrations.findIndex(
+          ({ name }) => name === '20261130_140000_simplify_rsvp_access',
+        );
+        await payload.db.migrate({ migrations: migrationBatch(0, index) });
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const db = (payload.db as unknown as { drizzle: SqliteDrizzleClient })
+          .drizzle;
+        await db.run(
+          sql`INSERT INTO matches (id, title, date) VALUES (1, 'Test', '2099-01-01');`,
+        );
+        await db.run(
+          sql`INSERT INTO users (id, email, roles) VALUES (1, 'test@example.test', '["member"]');`,
+        );
+        await db.run(
+          sql`INSERT INTO rsvp_events (id, match_id, invitation_status, invitation_sent_at) VALUES (1, 1, 'sent', NULL);`,
+        );
+        await db.run(
+          sql`INSERT INTO rsvp_events_rels (parent_id, path, users_id) VALUES (1, 'organizers', 1);`,
+        );
+        const migration = migrations[index];
+        const args = { db: db as never, payload, req: {} as never };
+        await expect(migration.up(args)).rejects.toThrow('organizers');
+        expect(
+          await db.all(sql`SELECT users_id FROM rsvp_events_rels;`),
+        ).toEqual([{ ['users_id']: 1 }]);
+        await db.run(
+          sql`UPDATE users SET roles = '["team-manager"]' WHERE id = 1;`,
+        );
+        await expect(migration.up(args)).rejects.toThrow('sent date');
+        expect(
+          await db.all(sql`SELECT invitation_status FROM rsvp_events;`),
+        ).toEqual([{ ['invitation_status']: 'sent' }]);
+        await db.run(
+          sql`UPDATE rsvp_events SET invitation_sent_at = '2026-01-01T00:00:00Z' WHERE id = 1;`,
+        );
+        await migration.up(args);
+        expect(
+          await db.all(sql`SELECT invitation_sent_at FROM rsvp_events;`),
+        ).toEqual([{ ['invitation_sent_at']: '2026-01-01T00:00:00Z' }]);
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
 });

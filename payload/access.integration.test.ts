@@ -10,6 +10,7 @@ import { createLocalReq, getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deriveStatisticsFromMatches } from '../lib/statistics';
 import { userRoles, type UserRole } from './access/roles';
+import { attendingNames, openRsvps } from './collections/rsvpEndpoints';
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const integrationTestTimeout = 30_000;
@@ -2911,9 +2912,6 @@ describe('Payload Local API access and data contracts', () => {
       const primaryRsvpEvent = autoCreatedPrimary.docs[0];
       expect(primaryRsvpEvent).toMatchObject({
         allowMaybe: true,
-        guestListVisibility: 'invitees',
-        invitationStatus: 'draft',
-        organizers: [teamManager.id],
         displayTitle: 'RSVP Linked Match',
         match: matchTeamEvent.id,
       });
@@ -2928,25 +2926,12 @@ describe('Payload Local API access and data contracts', () => {
         },
       });
       expect(autoCreatedHidden.docs).toHaveLength(1);
-      const hiddenRsvpEvent = await payload.update({
-        collection: 'rsvp-events',
-        data: {
-          guestListVisibility: 'organizers',
-        },
-        depth: 0,
-        id: autoCreatedHidden.docs[0].id,
-        overrideAccess: false,
-        user: teamManager,
-      });
-      expect(hiddenRsvpEvent.organizers).toEqual([teamManager.id]);
+      const hiddenRsvpEvent = autoCreatedHidden.docs[0];
 
       await expect(
         payload.create({
           collection: 'rsvp-events',
           data: {
-            guestListVisibility: 'invitees',
-            invitationStatus: 'draft',
-            organizers: [member.id],
             match: matchTeamEvent.id,
           },
           overrideAccess: false,
@@ -2958,9 +2943,6 @@ describe('Payload Local API access and data contracts', () => {
         payload.create({
           collection: 'rsvp-events',
           data: {
-            guestListVisibility: 'invitees',
-            invitationStatus: 'draft',
-            organizers: [teamManager.id],
             match: matchTeamEvent.id,
           },
           overrideAccess: false,
@@ -2972,7 +2954,6 @@ describe('Payload Local API access and data contracts', () => {
         collection: 'rsvp-events',
         data: {
           allowMaybe: false,
-          organizers: [organizerUser.id],
         },
         depth: 0,
         id: primaryRsvpEvent.id,
@@ -2989,7 +2970,7 @@ describe('Payload Local API access and data contracts', () => {
         },
         depth: 0,
         overrideAccess: false,
-        user: organizerUser,
+        user: teamManager,
       });
       expect(memberResponse.user).toBe(member.id);
 
@@ -3012,10 +2993,21 @@ describe('Payload Local API access and data contracts', () => {
         },
         depth: 0,
         overrideAccess: false,
-        user: organizerUser,
+        user: teamManager,
       });
       expect(peerResponse.user).toBe(peerMemberUser.id);
       expect(peerResponse.respondedAt).toBeTruthy();
+      const declinedResponse = await payload.create({
+        collection: 'rsvp-responses',
+        data: {
+          response: 'no',
+          comment: 'private decline',
+          rsvpEvent: primaryRsvpEvent.id,
+          user: organizerUser.id,
+        },
+        overrideAccess: false,
+        user: teamManager,
+      });
 
       await expect(
         payload.create({
@@ -3026,7 +3018,7 @@ describe('Payload Local API access and data contracts', () => {
             user: member.id,
           },
           overrideAccess: false,
-          user: organizerUser,
+          user: teamManager,
         }),
       ).rejects.toThrow();
 
@@ -3080,54 +3072,58 @@ describe('Payload Local API access and data contracts', () => {
 
       await assertMemberBlockedBeforeSend();
 
-      const stillDraftEvent = await payload.update({
-        collection: 'rsvp-events',
-        data: {
-          invitationStatus: 'draft',
+      await expect(
+        payload.update({
+          collection: 'rsvp-events',
+          id: primaryRsvpEvent.id,
+          data: { allowMaybe: true },
+          overrideAccess: false,
+          user: organizerUser,
+        }),
+      ).rejects.toThrow();
+      const memberReq = await createLocalReq(
+        {
+          user: member,
+          req: { routeParams: { id: String(primaryRsvpEvent.id) } },
         },
-        depth: 0,
-        id: primaryRsvpEvent.id,
-        overrideAccess: false,
-        user: organizerUser,
-      });
-      expect(stillDraftEvent.invitationSentAt).toBeFalsy();
-      await assertMemberBlockedBeforeSend();
-
-      const organizerUpdatedEvent = await payload.update({
-        collection: 'rsvp-events',
-        data: {
-          invitationSentAt: '2020-01-01T00:00:00.000Z',
-          invitationStatus: 'sent',
-          organizers: [organizerUser.id, teamManager.id],
-          match: secondTeamEvent.id,
-        },
-        depth: 0,
-        id: primaryRsvpEvent.id,
-        overrideAccess: false,
-        user: organizerUser,
-      });
-      expect(organizerUpdatedEvent.invitationStatus).toBe('sent');
-      expect(organizerUpdatedEvent.invitationSentAt).toBeTruthy();
-      expect(organizerUpdatedEvent.invitationSentAt).not.toBe(
-        '2020-01-01T00:00:00.000Z',
+        payload,
       );
-      expect(organizerUpdatedEvent.organizers).toEqual([
-        organizerUser.id,
-        teamManager.id,
-      ]);
-      expect(organizerUpdatedEvent.match).toBe(matchTeamEvent.id);
-
-      const organizerCrossEventAttempt = await payload.update({
-        collection: 'rsvp-responses',
-        data: {
-          rsvpEvent: hiddenRsvpEvent.id,
+      expect((await openRsvps.handler(memberReq)).status).toBe(403);
+      expect((await attendingNames.handler(memberReq)).status).toBe(404);
+      const managerReq = await createLocalReq(
+        {
+          user: teamManager,
+          req: { routeParams: { id: String(primaryRsvpEvent.id) } },
         },
-        depth: 0,
-        id: memberResponse.id,
-        overrideAccess: false,
-        user: organizerUser,
+        payload,
+      );
+      expect((await openRsvps.handler(managerReq)).status).toBe(200);
+      const opened = await payload.findByID({
+        collection: 'rsvp-events',
+        id: primaryRsvpEvent.id,
+        overrideAccess: true,
       });
-      expect(organizerCrossEventAttempt.rsvpEvent).toBe(primaryRsvpEvent.id);
+      expect(opened.invitationSentAt).toBeTruthy();
+      const freshMemberReq = await createLocalReq(
+        {
+          user: member,
+          req: { routeParams: { id: String(primaryRsvpEvent.id) } },
+        },
+        payload,
+      );
+      const namesResponse = await attendingNames.handler(freshMemberReq);
+      expect(await namesResponse.json()).toEqual({ names: ['RSVP peer'] });
+      expect(namesResponse.headers.get('cache-control')).toBe(
+        'private, no-store',
+      );
+      const uninvitedReq = await createLocalReq(
+        {
+          user: uninvitedMember,
+          req: { routeParams: { id: String(primaryRsvpEvent.id) } },
+        },
+        payload,
+      );
+      expect((await attendingNames.handler(uninvitedReq)).status).toBe(404);
 
       const managerCrossEventAttempt = await payload.update({
         collection: 'rsvp-responses',
@@ -3190,35 +3186,6 @@ describe('Payload Local API access and data contracts', () => {
       expect(updatedMemberResponse.respondedAt).toBeTruthy();
       expect(updatedMemberResponse.tokenRevokedAt).toBeUndefined();
 
-      // The system-managed timestamp, not the status label, is authoritative.
-      await payload.update({
-        collection: 'rsvp-events',
-        data: { invitationStatus: 'draft' },
-        id: primaryRsvpEvent.id,
-        overrideAccess: true,
-      });
-      await expect(
-        payload.update({
-          collection: 'rsvp-responses',
-          data: { response: 'no' },
-          id: memberResponse.id,
-          overrideAccess: false,
-          user: member,
-        }),
-      ).resolves.toMatchObject({ response: 'no' });
-      await payload.update({
-        collection: 'rsvp-responses',
-        data: { response: 'yes' },
-        id: memberResponse.id,
-        overrideAccess: true,
-      });
-      await payload.update({
-        collection: 'rsvp-events',
-        data: { invitationStatus: 'sent' },
-        id: primaryRsvpEvent.id,
-        overrideAccess: true,
-      });
-
       const memberVisibleEvents = await payload.find({
         collection: 'rsvp-events',
         depth: 0,
@@ -3246,14 +3213,14 @@ describe('Payload Local API access and data contracts', () => {
               overrideAccess: false,
               user: forbiddenUser,
             }),
-          ).rejects.toThrow();
+          ).resolves.toMatchObject({ docs: [] });
           await expect(
             payload.find({
               collection: 'rsvp-responses',
               overrideAccess: false,
               user: forbiddenUser,
             }),
-          ).rejects.toThrow();
+          ).resolves.toMatchObject({ docs: [] });
         },
         Promise.resolve(),
       );
@@ -3276,34 +3243,7 @@ describe('Payload Local API access and data contracts', () => {
         response: 'yes',
         user: member.id,
       });
-      expect(peerDoc).toMatchObject({
-        response: 'yes',
-        user: peerMemberUser.id,
-      });
-      expect(peerDoc?.comment).toBeUndefined();
-      expect(peerDoc?.invitedAt).toBeUndefined();
-      expect(peerDoc?.receivedAt).toBeUndefined();
-      expect(peerDoc?.tokenHash).toBeUndefined();
-
-      await payload.update({
-        collection: 'rsvp-events',
-        data: {
-          guestListVisibility: 'hidden',
-        },
-        id: primaryRsvpEvent.id,
-        overrideAccess: false,
-        user: organizerUser,
-      });
-
-      const hiddenVisibilityResponses = await payload.find({
-        collection: 'rsvp-responses',
-        depth: 0,
-        overrideAccess: false,
-        user: member,
-      });
-      expect(hiddenVisibilityResponses.docs.map((doc) => doc.id)).toEqual([
-        memberResponse.id,
-      ]);
+      expect(peerDoc).toBeUndefined();
 
       await payload.update({
         collection: 'matches',
@@ -3366,7 +3306,7 @@ describe('Payload Local API access and data contracts', () => {
         overrideAccess: false,
         user: member,
       });
-      expect(cancelledReadEvent.invitationStatus).toBe('sent');
+      expect(cancelledReadEvent.invitationSentAt).toBeTruthy();
 
       const cancelledReadResponse = await payload.findByID({
         collection: 'rsvp-responses',
@@ -3392,7 +3332,7 @@ describe('Payload Local API access and data contracts', () => {
         depth: 0,
         id: memberResponse.id,
         overrideAccess: false,
-        user: organizerUser,
+        user: teamManager,
       });
       expect(managerProtectedFieldsUpdate.tokenHash).toBeUndefined();
       expect(managerProtectedFieldsUpdate.invitedAt).toBeNull();
@@ -3491,9 +3431,15 @@ describe('Payload Local API access and data contracts', () => {
       await Promise.all([
         payload.delete({
           collection: 'rsvp-responses',
+          id: declinedResponse.id,
+          overrideAccess: false,
+          user: teamManager,
+        }),
+        payload.delete({
+          collection: 'rsvp-responses',
           id: memberResponse.id,
           overrideAccess: false,
-          user: organizerUser,
+          user: teamManager,
         }),
         payload.delete({
           collection: 'rsvp-responses',

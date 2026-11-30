@@ -1,4 +1,3 @@
-import * as migration_direct_match_rsvp from './20261130_120000_direct_match_rsvp';
 import * as migration_20251223_205825_initial from './20251223_205825_initial';
 import * as migration_20260918_160426_add_reset_password_requested_at from './20260918_160426_add_reset_password_requested_at';
 import * as migration_20260920_210000_core_payload_model from './20260920_210000_core_payload_model';
@@ -14,9 +13,10 @@ import * as migration_20261128_114500_source_records_composite_unique from './20
 import * as migration_20261129_130724_match_events_and_appearances from './20261129_130724_match_events_and_appearances';
 import * as migration_20261129_153216_rsvp_and_team_events from './20261129_153216_rsvp_and_team_events';
 import * as migration_20261129_154359_rsvp_events_drop_title_deadline from './20261129_154359_rsvp_events_drop_title_deadline';
-
 import * as migration_20261129_170000_audit_match_event_schedules from './20261129_170000_audit_match_event_schedules';
+import * as migration_20261130_120000_direct_match_rsvp from './20261130_120000_direct_match_rsvp';
 import * as migration_20261130_130000_rsvp_status_and_attendance_cleanup from './20261130_130000_rsvp_status_and_attendance_cleanup';
+import * as migration_20261130_140000_simplify_rsvp_access from './20261130_140000_simplify_rsvp_access';
 
 export const migrations = [
   {
@@ -100,13 +100,18 @@ export const migrations = [
     name: '20261129_170000_audit_match_event_schedules',
   },
   {
-    up: migration_direct_match_rsvp.up,
-    down: migration_direct_match_rsvp.down,
+    up: migration_20261130_120000_direct_match_rsvp.up,
+    down: migration_20261130_120000_direct_match_rsvp.down,
     name: '20261130_120000_direct_match_rsvp',
   },
   {
     up: migration_20261130_130000_rsvp_status_and_attendance_cleanup.up,
     down: migration_20261130_130000_rsvp_status_and_attendance_cleanup.down,
     name: '20261130_130000_rsvp_status_and_attendance_cleanup',
+  },
+  {
+    up: migration_20261130_140000_simplify_rsvp_access.up,
+    down: migration_20261130_140000_simplify_rsvp_access.down,
+    name: '20261130_140000_simplify_rsvp_access',
   },
 ];

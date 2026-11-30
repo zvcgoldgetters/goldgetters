@@ -518,18 +518,7 @@ describe('core Payload domain model', () => {
           'events',
         ],
       ],
-      [
-        RsvpEvents,
-        [
-          'displayTitle',
-          'match',
-          'organizers',
-          'allowMaybe',
-          'guestListVisibility',
-          'invitationStatus',
-          'invitationSentAt',
-        ],
-      ],
+      [RsvpEvents, ['displayTitle', 'match', 'allowMaybe', 'invitationSentAt']],
       [
         RsvpResponses,
         [

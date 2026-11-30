@@ -1,8 +1,6 @@
 import {
   APIError,
-  type CollectionBeforeChangeHook,
   type CollectionBeforeDeleteHook,
-  type CollectionBeforeValidateHook,
   type CollectionConfig,
 } from 'payload';
 import {
@@ -14,6 +12,7 @@ import {
 } from '../access/roles';
 import { allowRsvpEventsRead, allowRsvpEventsUpdate } from '../access/rsvp';
 import { relationship } from './shared';
+import { attendingNames, openRsvps } from './rsvpEndpoints';
 
 const conflictStatusCode = 409;
 
@@ -40,57 +39,17 @@ const preventDeleteWithRsvpResponses: CollectionBeforeDeleteHook = async ({
   }
 };
 
-const applyRsvpEventDefaultsBeforeValidate: CollectionBeforeValidateHook = ({
-  data,
-  operation,
-  req,
-}) => {
-  if (operation !== 'create' || !data) {
-    return data;
-  }
-
-  const defaultOrganizers =
-    (!Array.isArray(data.organizers) || data.organizers.length === 0) &&
-    req.user?.id !== undefined
-      ? { organizers: [req.user.id] }
-      : {};
-
-  return {
-    ...data,
-    ...defaultOrganizers,
-  };
-};
-
-const trackInvitationSentAtBeforeChange: CollectionBeforeChangeHook = ({
-  data,
-  operation,
-  originalDoc,
-}) => {
-  const previousDoc = originalDoc as
-    { invitationSentAt?: unknown; invitationStatus?: unknown } | undefined;
-  const isTransitioningToSent =
-    data.invitationStatus === 'sent' &&
-    (operation === 'create' || previousDoc?.invitationStatus !== 'sent');
-  const hasExplicitSentAt =
-    data.invitationSentAt !== undefined &&
-    data.invitationSentAt !== null &&
-    data.invitationSentAt !== previousDoc?.invitationSentAt;
-
-  if (!isTransitioningToSent || hasExplicitSentAt) {
-    return data;
-  }
-
-  return {
-    ...data,
-    invitationSentAt: new Date().toISOString(),
-  };
-};
-
 export const RsvpEvents: CollectionConfig = {
   slug: 'rsvp-events',
+  endpoints: [openRsvps, attendingNames],
   admin: {
     useAsTitle: 'displayTitle',
-    defaultColumns: ['displayTitle', 'match', 'invitationStatus'],
+    components: {
+      edit: {
+        beforeDocumentControls: ['/payload/components/OpenRsvps#OpenRsvps'],
+      },
+    },
+    defaultColumns: ['displayTitle', 'match', 'invitationSentAt'],
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
   },
   access: createCollectionAccess({
@@ -100,8 +59,6 @@ export const RsvpEvents: CollectionConfig = {
     delete: isTeamManager,
   }),
   hooks: {
-    beforeValidate: [applyRsvpEventDefaultsBeforeValidate],
-    beforeChange: [trackInvitationSentAtBeforeChange],
     beforeDelete: [preventDeleteWithRsvpResponses],
   },
   fields: [
@@ -120,32 +77,10 @@ export const RsvpEvents: CollectionConfig = {
         update: allowRolesField(['administrator', 'team-manager']),
       },
     }),
-    relationship('organizers', 'users', { hasMany: true }),
     {
       name: 'allowMaybe',
       type: 'checkbox',
       defaultValue: true,
-    },
-    {
-      name: 'guestListVisibility',
-      type: 'select',
-      required: true,
-      defaultValue: 'invitees',
-      options: [
-        { label: 'Invitees', value: 'invitees' },
-        { label: 'Organizers only', value: 'organizers' },
-        { label: 'Hidden', value: 'hidden' },
-      ],
-    },
-    {
-      name: 'invitationStatus',
-      type: 'select',
-      required: true,
-      defaultValue: 'draft',
-      options: [
-        { label: 'Draft', value: 'draft' },
-        { label: 'Sent', value: 'sent' },
-      ],
     },
     {
       name: 'invitationSentAt',
