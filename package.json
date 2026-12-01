@@ -14,7 +14,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest",
-    "e2e": "playwright test",
+    "e2e": "node scripts/run-e2e.mjs",
     "prepare": "husky || true",
     "migrate": "payload migrate",
     "migrate:create": "payload migrate:create",

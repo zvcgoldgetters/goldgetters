@@ -1,0 +1,75 @@
+import { test, expect } from './fixtures';
+
+const OK_STATUS = 200;
+const NOT_FOUND_STATUS = 404;
+
+const publicPages = [
+  { path: '/', heading: 'ZVC Goldgetters' },
+  { path: '/nieuws', heading: 'Nieuws' },
+  { path: '/ploeg', heading: 'Ploeg' },
+  { path: '/wedstrijden', heading: 'Wedstrijden' },
+  { path: '/fotos', heading: "Foto's" },
+  { path: '/statistieken', heading: 'Statistieken' },
+] as const;
+
+publicPages.forEach(({ path, heading }) => {
+  test(`${path} loads with its heading and shared navigation`, async ({
+    page,
+  }) => {
+    const response = await page.goto(path);
+
+    expect(response?.status()).toBe(OK_STATUS);
+    await expect(page).toHaveURL(path);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'nl-BE');
+    await expect(page.getByRole('main')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: heading, level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'ZVC Goldgetters' }),
+    ).toHaveAttribute('href', '/');
+    const attribution = page.getByRole('link', { name: 'Cotersus' });
+    await expect(attribution).toHaveAttribute(
+      'href',
+      'https://www.cotersus.be/',
+    );
+    await expect(attribution).toHaveAttribute('target', '_blank');
+    await expect(attribution).toHaveAttribute('rel', /\bnoopener\b/);
+    await expect(attribution).toHaveAttribute('rel', /\bnoreferrer\b/);
+
+    const hasOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth > window.innerWidth + 1 ||
+        document.body.scrollWidth > window.innerWidth + 1,
+    );
+    expect(hasOverflow).toBe(false);
+  });
+});
+
+test('unknown routes return 404', async ({ page }) => {
+  const response = await page.goto('/does-not-exist');
+  expect(response?.status()).toBe(NOT_FOUND_STATUS);
+});
+
+test('the selected theme persists across navigation and reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const html = page.locator('html');
+  const wasDark = ((await html.getAttribute('class')) ?? '')
+    .split(/\s+/)
+    .includes('dark');
+  await page.getByRole('button', { name: /toggle theme/i }).click();
+  if (wasDark) {
+    await expect(html).not.toHaveClass(/\bdark\b/);
+  } else {
+    await expect(html).toHaveClass(/\bdark\b/);
+  }
+  await page.goto('/nieuws');
+  await page.reload();
+  if (wasDark) {
+    await expect(html).not.toHaveClass(/\bdark\b/);
+  } else {
+    await expect(html).toHaveClass(/\bdark\b/);
+  }
+});
