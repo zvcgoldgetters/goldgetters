@@ -62,17 +62,80 @@ export async function inviteActivePlayers({
       return invited;
     }
 
-    await req.payload.create({
-      collection: 'rsvp-responses',
-      data: {
-        invitedAt: now,
-        response: 'none',
-        rsvpEvent: rsvpEventId,
-        user: userId,
-      },
-      overrideAccess: true,
-      req,
-    });
+    try {
+      await req.payload.create({
+        collection: 'rsvp-responses',
+        data: {
+          invitedAt: now,
+          response: 'none',
+          rsvpEvent: rsvpEventId,
+          user: userId,
+        },
+        overrideAccess: true,
+        req,
+      });
+    } catch (error) {
+      const raced = await req.payload.find({
+        collection: 'rsvp-responses',
+        depth: 0,
+        limit: 1,
+        overrideAccess: true,
+        req,
+        where: {
+          and: [
+            { rsvpEvent: { equals: rsvpEventId } },
+            { user: { equals: userId } },
+          ],
+        },
+      });
+      if (!raced.docs.length) {
+        throw error;
+      }
+    }
     return [...invited, userId];
   }, Promise.resolve<number[]>(invitedUserIds));
+}
+
+/** Find or create the event for a match, then resume missing invitations. */
+export async function recoverMatchInvitations({
+  req,
+  matchId,
+}: {
+  req: PayloadRequest;
+  matchId: number;
+}): Promise<void> {
+  const findEvent = () =>
+    req.payload.find({
+      collection: 'rsvp-events',
+      depth: 0,
+      limit: 1,
+      overrideAccess: true,
+      req,
+      where: { match: { equals: matchId } },
+    });
+  const events = await findEvent();
+  const event =
+    events.docs[0] ??
+    (await req.payload
+      .create({
+        collection: 'rsvp-events',
+        data: { match: matchId },
+        overrideAccess: true,
+        req,
+      })
+      .catch(async (error: unknown) => {
+        const raced = (await findEvent()).docs[0];
+        if (!raced) {
+          throw error;
+        }
+        return raced;
+      }));
+  await inviteActivePlayers({ req, rsvpEvent: event });
+  await req.payload.update({
+    collection: 'matches',
+    id: matchId,
+    data: { rsvpSetupPending: false },
+    overrideAccess: true,
+    req,
+  });
 }

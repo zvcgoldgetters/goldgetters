@@ -1,5 +1,5 @@
 import type { Endpoint } from 'payload';
-import { hasAnyRole } from '../access/roles';
+import { extractRelationId, hasAnyRole } from '../access/roles';
 
 export const openRsvps: Endpoint = {
   path: '/:id/open',
@@ -19,6 +19,20 @@ export const openRsvps: Endpoint = {
       overrideAccess: false,
       depth: 0,
     });
+    const matchId = extractRelationId(event.match);
+    if (matchId === undefined) {
+      return Response.json({ error: 'RSVP setup incomplete' }, { status: 409 });
+    }
+    const match = await req.payload.findByID({
+      collection: 'matches',
+      id: matchId,
+      req,
+      overrideAccess: true,
+      depth: 0,
+    });
+    if (match.rsvpSetupPending !== false) {
+      return Response.json({ error: 'RSVP setup incomplete' }, { status: 409 });
+    }
     if (!event.invitationSentAt) {
       await req.payload.update({
         collection: 'rsvp-events',

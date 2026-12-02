@@ -3,7 +3,12 @@ import { attendingNames, openRsvps } from './rsvpEndpoints';
 
 function request(role: string | null, visible = true) {
   const findByID = visible
-    ? vi.fn().mockResolvedValue({ id: 4, invitationSentAt: null })
+    ? vi.fn().mockResolvedValue({
+        id: 4,
+        match: 4,
+        rsvpSetupPending: false,
+        invitationSentAt: null,
+      })
     : vi.fn().mockRejectedValue(new Error('denied'));
   const find = vi
     .fn()

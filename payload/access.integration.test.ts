@@ -2831,7 +2831,7 @@ describe('Payload Local API access and data contracts', () => {
   );
 
   it(
-    'enforces match auto-RSVP, user-linked RSVP access for non-player invitees, lifecycle gating, immutability, retention, and token boundaries',
+    'enforces manager-started RSVP, user-linked RSVP access for non-player invitees, lifecycle gating, immutability, retention, and token boundaries',
     async () => {
       const { payload, users } = await payloadState;
       const { administrator, director, editor, member, treasurer } = users;
@@ -2900,6 +2900,15 @@ describe('Payload Local API access and data contracts', () => {
         user: teamManager,
       });
       const matchTeamEvent = matchDoc;
+      const { recoverMatchInvitations } = await import('./rsvp/autoInvite');
+      await recoverMatchInvitations({
+        req: await createLocalReq({ user: teamManager }, payload),
+        matchId: matchTeamEvent.id,
+      });
+      await recoverMatchInvitations({
+        req: await createLocalReq({ user: teamManager }, payload),
+        matchId: secondTeamEvent.id,
+      });
 
       const autoCreatedPrimary = await payload.find({
         collection: 'rsvp-events',
@@ -3535,6 +3544,11 @@ describe('Payload Local API access and data contracts', () => {
         overrideAccess: true,
       });
 
+      const { recoverMatchInvitations } = await import('./rsvp/autoInvite');
+      await recoverMatchInvitations({
+        req: await createLocalReq({ user: teamManager }, payload),
+        matchId: originalMatch.id,
+      });
       const event = (
         await payload.find({
           collection: 'rsvp-events',

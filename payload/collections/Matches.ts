@@ -7,14 +7,14 @@ import {
 } from 'payload';
 import {
   createCollectionAccess,
+  denyAllField,
   extractRelationId,
   hasAnyAssignedRole,
   hideFromAdminUnlessRoles,
   isTeamManager,
 } from '../access/roles';
 import { relationship } from './shared';
-import { inviteActivePlayers } from '../rsvp/autoInvite';
-import { beginMatchCreate, commitMatchCreate } from '../rsvp/matchTransaction';
+import { retryMatchInvitations } from './matchRsvpEndpoint';
 
 const maxMatchMinute = 120;
 
@@ -84,18 +84,20 @@ const createRsvpEvent: CollectionAfterChangeHook<{ id: number }> = async ({
   operation,
   req,
 }) => {
-  if (operation === 'create') {
-    const event = await req.payload.create({
+  if (operation === 'create' && req.context.skipRsvpAutoInvite) {
+    await req.payload.create({
       collection: 'rsvp-events',
-      data: {
-        match: doc.id,
-      },
+      data: { match: doc.id },
       overrideAccess: true,
       req,
     });
-    if (!req.context.skipRsvpAutoInvite) {
-      await inviteActivePlayers({ req, rsvpEvent: event });
-    }
+    await req.payload.update({
+      collection: 'matches',
+      id: doc.id,
+      data: { rsvpSetupPending: false },
+      overrideAccess: true,
+      req,
+    });
   }
   return doc;
 };
@@ -122,9 +124,17 @@ const deleteLinkedEvent: CollectionBeforeDeleteHook = async ({ id, req }) => {
 
 export const Matches: CollectionConfig = {
   slug: 'matches',
+  endpoints: [retryMatchInvitations],
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['date', 'homeTeam', 'awayTeam'],
+    defaultColumns: ['date', 'homeTeam', 'awayTeam', 'rsvpSetupPending'],
+    components: {
+      edit: {
+        beforeDocumentControls: [
+          '/payload/components/RetryInvitations#RetryInvitations',
+        ],
+      },
+    },
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
   },
   access: createCollectionAccess({
@@ -134,12 +144,17 @@ export const Matches: CollectionConfig = {
     delete: isTeamManager,
   }),
   hooks: {
-    beforeOperation: [beginMatchCreate],
-    afterOperation: [commitMatchCreate],
     afterChange: [createRsvpEvent],
     beforeDelete: [deleteLinkedEvent],
   },
   fields: [
+    {
+      name: 'rsvpSetupPending',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: { readOnly: true },
+      access: { create: denyAllField, update: denyAllField },
+    },
     { name: 'title', type: 'text', required: true },
     {
       name: 'date',

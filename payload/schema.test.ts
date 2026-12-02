@@ -26,6 +26,7 @@ describe('Payload schema setup', () => {
       '20261130_130000_rsvp_status_and_attendance_cleanup',
       '20261130_140000_simplify_rsvp_access',
       '20261202_105906_role_grants',
+      '20261202_120000_rsvp_setup_pending',
       '20261202_130000_backfill_role_grants',
     ]);
     migrations.map((migration) => {

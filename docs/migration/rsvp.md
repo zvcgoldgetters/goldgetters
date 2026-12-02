@@ -51,7 +51,7 @@ One `rsvp-responses` record represents one invited `user` for one `rsvp-events` 
 
 ## New workflow
 
-- Automatically create invitations for active players with linked user accounts when a match creates its RSVP event. Unlinked active players are reported in the server log. RSVPs remain closed until a manager opens them. Legacy importers creating matches through the Local API must pass `context: { skipRsvpAutoInvite: true }` and reconcile their own source invitations and event links.
+- After saving a match, a manager starts invitation setup on the match. Setup creates invitations for active players with linked user accounts; unlinked active players are reported in the server log. Failed setup remains pending and can be retried. RSVPs remain closed until setup completes and a manager opens them. Legacy importers creating matches through the Local API must pass `context: { skipRsvpAutoInvite: true }` and reconcile their own source invitations and event links.
 - Organizers can add reserve players and remove unavailable or injured players.
 - Organizers review the invite list before sending invitations.
 - Players can respond through secure email links without logging in.

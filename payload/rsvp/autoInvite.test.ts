@@ -41,6 +41,200 @@ describe('automatic RSVP invitations', () => {
   });
 
   it(
+    'keeps a match after event creation fails and recovers invitations without duplicates',
+    async () => {
+      const { payload } = await state;
+      const { sql } = await import('@payloadcms/db-sqlite');
+      const { createLocalReq } = await import('payload');
+      const { retryMatchInvitations } =
+        await import('../collections/matchRsvpEndpoint');
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          email: 'recovery@example.test',
+          password: 'TestPassword123!',
+          roles: ['member'],
+        },
+        overrideAccess: true,
+      });
+      const player = await payload.create({
+        collection: 'players',
+        data: {
+          name: 'Recovery player',
+          status: 'active',
+          user: numericId(user.id),
+        },
+        overrideAccess: true,
+      });
+      await payload.db.drizzle.run(
+        sql.raw(
+          "CREATE TRIGGER fail_rsvp_event BEFORE INSERT ON rsvp_events BEGIN SELECT RAISE(ABORT, 'event failure'); END;",
+        ),
+      );
+      const match = await payload.create({
+        collection: 'matches',
+        data: { title: 'Recovery match', date: '2099-01-01T20:00:00.000Z' },
+        overrideAccess: true,
+      });
+      expect(
+        (
+          await payload.findByID({
+            collection: 'matches',
+            id: match.id,
+            overrideAccess: true,
+          })
+        ).id,
+      ).toBe(match.id);
+      expect(
+        (
+          await payload.find({
+            collection: 'rsvp-events',
+            where: { match: { equals: match.id } },
+            overrideAccess: true,
+          })
+        ).docs,
+      ).toHaveLength(0);
+      const req = await createLocalReq(
+        {
+          user: { ...user, roles: ['team-manager'] },
+          req: { routeParams: { id: String(match.id) } },
+        },
+        payload,
+      );
+      await expect(retryMatchInvitations.handler(req)).rejects.toThrow();
+      await payload.db.drizzle.run(sql.raw('DROP TRIGGER fail_rsvp_event'));
+      await payload.db.drizzle.run(
+        sql.raw(
+          "CREATE TRIGGER fail_rsvp_response BEFORE INSERT ON rsvp_responses BEGIN SELECT RAISE(ABORT, 'invitation failure'); END;",
+        ),
+      );
+      await expect(retryMatchInvitations.handler(req)).rejects.toThrow();
+      const pendingEvent = (
+        await payload.find({
+          collection: 'rsvp-events',
+          where: { match: { equals: match.id } },
+          overrideAccess: true,
+        })
+      ).docs[0];
+      const { openRsvps } = await import('../collections/rsvpEndpoints');
+      const eventReq = await createLocalReq(
+        {
+          user: { ...user, roles: ['team-manager'] },
+          req: { routeParams: { id: String(pendingEvent.id) } },
+        },
+        payload,
+      );
+      expect((await openRsvps.handler(eventReq)).status).toBe(409);
+      await payload.db.drizzle.run(sql.raw('DROP TRIGGER fail_rsvp_response'));
+      const retryReq = () =>
+        createLocalReq(
+          {
+            user: { ...user, roles: ['team-manager'] },
+            req: { routeParams: { id: String(match.id) } },
+          },
+          payload,
+        );
+      const results = await Promise.all([
+        retryMatchInvitations.handler(await retryReq()),
+        retryMatchInvitations.handler(await retryReq()),
+      ]);
+      expect(results.map((result) => result.status)).toEqual([200, 200]);
+      expect((await openRsvps.handler(eventReq)).status).toBe(200);
+      const events = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      expect(events.docs).toHaveLength(1);
+      const responses = await payload.find({
+        collection: 'rsvp-responses',
+        depth: 0,
+        where: { rsvpEvent: { equals: events.docs[0].id } },
+        overrideAccess: true,
+      });
+      expect(responses.docs).toHaveLength(1);
+      expect(responses.docs[0].user).toBe(user.id);
+      await payload.delete({
+        collection: 'rsvp-responses',
+        id: responses.docs[0].id,
+        overrideAccess: true,
+      });
+      await payload.delete({
+        collection: 'matches',
+        id: match.id,
+        overrideAccess: true,
+      });
+      await payload.delete({
+        collection: 'players',
+        id: player.id,
+        overrideAccess: true,
+      });
+      await payload.delete({
+        collection: 'users',
+        id: user.id,
+        overrideAccess: true,
+      });
+    },
+    testTimeout,
+  );
+
+  it(
+    'recovers a missing RSVP event across overlapping retries',
+    async () => {
+      const { payload } = await state;
+      const { sql } = await import('@payloadcms/db-sqlite');
+      const { createLocalReq } = await import('payload');
+      const { retryMatchInvitations } =
+        await import('../collections/matchRsvpEndpoint');
+      await payload.db.drizzle.run(
+        sql.raw(
+          "CREATE TRIGGER fail_event_race BEFORE INSERT ON rsvp_events BEGIN SELECT RAISE(ABORT, 'event failure'); END;",
+        ),
+      );
+      const match = await payload.create({
+        collection: 'matches',
+        data: { title: 'Recovery race', date: '2099-01-01T20:00:00.000Z' },
+        overrideAccess: true,
+      });
+      await payload.db.drizzle.run(sql.raw('DROP TRIGGER fail_event_race'));
+      const req = () =>
+        createLocalReq(
+          {
+            user: {
+              id: 1,
+              email: 'manager@example.test',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              roles: ['team-manager'],
+              collection: 'users',
+            },
+            req: { routeParams: { id: String(match.id) } },
+          },
+          payload,
+        );
+      const requests = await Promise.all([req(), req()]);
+      const responses = await Promise.all(
+        requests.map((request) =>
+          Promise.resolve(retryMatchInvitations.handler(request)),
+        ),
+      );
+      expect(responses.map((response) => response.status)).toEqual([200, 200]);
+      const events = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      expect(events.docs).toHaveLength(1);
+      await payload.delete({
+        collection: 'matches',
+        id: match.id,
+        overrideAccess: true,
+      });
+    },
+    testTimeout,
+  );
+
+  it(
     'invites active linked players only, with response none and invitedAt, without opening RSVPs',
     async () => {
       const { payload } = await state;
@@ -112,6 +306,18 @@ describe('automatic RSVP invitations', () => {
         overrideAccess: true,
       });
 
+      const beforeSetup = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      expect(beforeSetup.totalDocs).toBe(0);
+      expect(match.rsvpSetupPending).toBe(true);
+      const { recoverMatchInvitations } = await import('./autoInvite');
+      await recoverMatchInvitations({
+        req: { payload } as never,
+        matchId: match.id,
+      });
       const event = (
         await payload.find({
           collection: 'rsvp-events',
@@ -181,6 +387,26 @@ describe('automatic RSVP invitations', () => {
         where: { rsvpEvent: { equals: importedEvent.id } },
       });
       expect(importedResponses.docs).toHaveLength(0);
+      const { createLocalReq } = await import('payload');
+      const { retryMatchInvitations } =
+        await import('../collections/matchRsvpEndpoint');
+      const importReq = await createLocalReq(
+        {
+          user: { ...activeUser, roles: ['team-manager'] },
+          req: { routeParams: { id: String(importedMatch.id) } },
+        },
+        payload,
+      );
+      expect((await retryMatchInvitations.handler(importReq)).status).toBe(200);
+      expect(
+        (
+          await payload.find({
+            collection: 'rsvp-responses',
+            where: { rsvpEvent: { equals: importedEvent.id } },
+            overrideAccess: true,
+          })
+        ).docs,
+      ).toHaveLength(0);
       await payload.delete({
         collection: 'matches',
         id: importedMatch.id,
@@ -232,7 +458,7 @@ describe('automatic RSVP invitations', () => {
   );
 
   it(
-    'rolls back a match when its second invitation fails and creates one complete match on retry',
+    'keeps partial invitations and completes them on retry',
     async () => {
       const { payload, directory } = await state;
       const { sql } = await import('@payloadcms/db-sqlite');
@@ -279,52 +505,43 @@ describe('automatic RSVP invitations', () => {
         ),
       );
       const data = { date: '2099-03-01T20:00:00.000Z', title: 'Atomic match' };
-      await expect(
-        payload.create({ collection: 'matches', data, overrideAccess: true }),
-      ).rejects.toThrow('insert into "rsvp_responses"');
-      const matchesAfterFailure = await payload.find({
-        collection: 'matches',
-        where: { title: { equals: data.title } },
-        overrideAccess: true,
-      });
-      expect(matchesAfterFailure.totalDocs).toBe(0);
-      expect(
-        (
-          await payload.find({
-            collection: 'rsvp-events',
-            overrideAccess: true,
-          })
-        ).totalDocs,
-      ).toBe(0);
-      expect(
-        (
-          await payload.find({
-            collection: 'rsvp-responses',
-            overrideAccess: true,
-          })
-        ).totalDocs,
-      ).toBe(0);
-      const fresh = (await import('@libsql/client')).createClient({
-        url: `file:${join(directory, 'payload.db')}`,
-      });
-      expect(
-        (
-          await fresh.execute(
-            "SELECT id FROM matches WHERE title = 'Atomic match'",
-          )
-        ).rows,
-      ).toHaveLength(0);
-      expect(
-        (await fresh.execute('SELECT id FROM rsvp_events')).rows,
-      ).toHaveLength(0);
-      expect(
-        (await fresh.execute('SELECT id FROM rsvp_responses')).rows,
-      ).toHaveLength(0);
-      await db.run(sql`DROP TRIGGER fail_second_invite;`);
       const match = await payload.create({
         collection: 'matches',
         data,
         overrideAccess: true,
+      });
+      const { recoverMatchInvitations } = await import('./autoInvite');
+      await expect(
+        recoverMatchInvitations({
+          req: { payload } as never,
+          matchId: match.id,
+        }),
+      ).rejects.toThrow();
+      const incomplete = await payload.findByID({
+        collection: 'matches',
+        id: match.id,
+        overrideAccess: true,
+      });
+      expect(incomplete.rsvpSetupPending).toBe(true);
+      const partialEvents = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      const partialResponses = await payload.find({
+        collection: 'rsvp-responses',
+        where: { rsvpEvent: { equals: partialEvents.docs[0].id } },
+        overrideAccess: true,
+      });
+      expect(partialEvents.totalDocs).toBe(1);
+      expect(partialResponses.totalDocs).toBe(1);
+      const fresh = (await import('@libsql/client')).createClient({
+        url: `file:${join(directory, 'payload.db')}`,
+      });
+      await db.run(sql`DROP TRIGGER fail_second_invite;`);
+      await recoverMatchInvitations({
+        req: { payload, user: undefined } as never,
+        matchId: match.id,
       });
       const matches = await payload.find({
         collection: 'matches',
@@ -518,8 +735,8 @@ describe('automatic RSVP invitations', () => {
           'fulfilled',
         ]);
         expect(matches.rows).toHaveLength(2);
-        expect(events.rows).toHaveLength(2);
-        expect(invitations.rows).toHaveLength(2);
+        expect(events.rows).toHaveLength(0);
+        expect(invitations.rows).toHaveLength(0);
         expect(venues.rows).toHaveLength(1);
         const returnedIds = results.map((result) => {
           if (result.status !== 'fulfilled') {
@@ -543,12 +760,6 @@ describe('automatic RSVP invitations', () => {
             )
           ).rows[0].address,
         ).toBe('Updated address');
-        expect(events.rows.map((row) => row.match_id)).toEqual(
-          expect.arrayContaining(returnedIds.slice(0, 2)),
-        );
-        expect(invitations.rows.map((row) => row.rsvp_event_id)).toEqual(
-          expect.arrayContaining(events.rows.map((row) => row.id)),
-        );
       } finally {
         fresh.close();
       }
@@ -556,7 +767,7 @@ describe('automatic RSVP invitations', () => {
     testTimeout,
   );
   it(
-    'propagates a real commit failure and permits a later write',
+    'propagates an invalid write and permits a later write',
     async () => {
       const { payload, directory } = await state;
       const { sql } = await import('@payloadcms/db-sqlite');
@@ -589,7 +800,7 @@ describe('automatic RSVP invitations', () => {
             data: { title: 'Fail commit', date: '2099-06-01T20:00:00.000Z' },
             overrideAccess: true,
           }),
-        ).rejects.toThrow('FOREIGN KEY constraint failed');
+        ).rejects.toThrow();
         expect(
           (
             await fresh.execute(

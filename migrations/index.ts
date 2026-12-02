@@ -19,6 +19,7 @@ import * as migration_20261130_120000_direct_match_rsvp from './20261130_120000_
 import * as migration_20261130_130000_rsvp_status_and_attendance_cleanup from './20261130_130000_rsvp_status_and_attendance_cleanup';
 import * as migration_20261130_140000_simplify_rsvp_access from './20261130_140000_simplify_rsvp_access';
 import * as migration_20261202_105906_role_grants from './20261202_105906_role_grants';
+import * as migration_20261202_120000_rsvp_setup_pending from './20261202_120000_rsvp_setup_pending';
 import * as migration_20261202_130000_backfill_role_grants from './20261202_130000_backfill_role_grants';
 
 export const migrations = [
@@ -119,14 +120,19 @@ export const migrations = [
     name: '20261130_140000_simplify_rsvp_access',
   },
   {
+  {
     up: migration_20261202_105906_role_grants.up,
     down: migration_20261202_105906_role_grants.down,
     name: '20261202_105906_role_grants',
   },
   {
+    up: migration_20261202_120000_rsvp_setup_pending.up,
+    down: migration_20261202_120000_rsvp_setup_pending.down,
+    name: '20261202_120000_rsvp_setup_pending',
+  },
+  {
     up: migration_20261202_130000_backfill_role_grants.up,
     down: migration_20261202_130000_backfill_role_grants.down,
     name: '20261202_130000_backfill_role_grants',
-  },
   },
 ];
