@@ -1,6 +1,7 @@
 import type { CollectionConfig, Field, PayloadRequest } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
-import { denyAllField } from '../access/roles';
+import { primeRequestRoles } from '../access/requestRoles';
+import { denyAllField, type UserRole } from '../access/roles';
 import {
   allowRsvpEventsRead,
   allowRsvpEventsUpdate,
@@ -68,20 +69,30 @@ function mockRequest(
     },
   );
 
+  const req = {
+    context: {},
+    payload: { find },
+    user,
+  } as unknown as PayloadRequest;
+
+  const roles =
+    user && typeof user === 'object' && 'roles' in user
+      ? (user as { roles?: unknown }).roles
+      : undefined;
+  if (Array.isArray(roles)) {
+    primeRequestRoles(req, roles as UserRole[]);
+  }
+
   return {
     find,
-    req: {
-      context: {},
-      payload: { find },
-      user,
-    } as unknown as PayloadRequest,
+    req,
   };
 }
 
 const organizerUserId = 10;
 
 describe('team event and RSVP collection schemas', () => {
-  it('restricts rsvp-events teamEvent updates to administrator and team-manager', () => {
+  it('restricts rsvp-events teamEvent updates to administrator and team-manager', async () => {
     const teamEventField = findField(RsvpEvents, 'match');
     const teamEventUpdateAccess =
       teamEventField && 'access' in teamEventField
@@ -90,17 +101,17 @@ describe('team event and RSVP collection schemas', () => {
 
     expect(typeof teamEventUpdateAccess).toBe('function');
     expect(
-      teamEventUpdateAccess?.(
+      await teamEventUpdateAccess?.(
         mockRequest({ id: organizerUserId, roles: ['administrator'] }),
       ),
     ).toBe(true);
     expect(
-      teamEventUpdateAccess?.(
+      await teamEventUpdateAccess?.(
         mockRequest({ id: organizerUserId, roles: ['team-manager'] }),
       ),
     ).toBe(true);
     expect(
-      teamEventUpdateAccess?.(
+      await teamEventUpdateAccess?.(
         mockRequest({ id: organizerUserId, roles: ['member'] }),
       ),
     ).toBe(false);
@@ -212,19 +223,27 @@ describe('team event and RSVP collection schemas', () => {
 });
 
 describe('RSVP access helpers', () => {
-  it('only grants management to administrators and team managers', () => {
-    ['administrator', 'team-manager'].forEach((role) => {
-      const managerReq = mockRequest({ id: 1, roles: [role] }).req;
-      expect(isRsvpEventManager(managerReq.user)).toBe(true);
-      expect(allowRsvpEventsUpdate({ req: managerReq } as never)).toBe(true);
-      expect(allowRsvpResponsesCreate({ req: managerReq } as never)).toBe(true);
-      expect(allowRsvpResponsesDelete({ req: managerReq } as never)).toBe(true);
-    });
+  it('only grants management to administrators and team managers', async () => {
+    await Promise.all(
+      ['administrator', 'team-manager'].map(async (role) => {
+        const managerReq = mockRequest({ id: 1, roles: [role] }).req;
+        expect(isRsvpEventManager(managerReq.user)).toBe(true);
+        expect(await allowRsvpEventsUpdate({ req: managerReq } as never)).toBe(
+          true,
+        );
+        expect(
+          await allowRsvpResponsesCreate({ req: managerReq } as never),
+        ).toBe(true);
+        expect(
+          await allowRsvpResponsesDelete({ req: managerReq } as never),
+        ).toBe(true);
+      }),
+    );
     const req = mockRequest({ id: 2, roles: ['member'] }).req;
     expect(isRsvpEventManager(req.user)).toBe(false);
-    expect(allowRsvpEventsUpdate({ req } as never)).toBe(false);
-    expect(allowRsvpResponsesCreate({ req } as never)).toBe(false);
-    expect(allowRsvpResponsesDelete({ req } as never)).toBe(false);
+    expect(await allowRsvpEventsUpdate({ req } as never)).toBe(false);
+    expect(await allowRsvpResponsesCreate({ req } as never)).toBe(false);
+    expect(await allowRsvpResponsesDelete({ req } as never)).toBe(false);
   });
 
   it('limits responses to the invitee and opened events', async () => {
@@ -247,10 +266,10 @@ describe('RSVP access helpers', () => {
     expect(await allowRsvpResponsesRead({ req } as never)).toEqual(own);
     expect(await allowRsvpResponsesUpdate({ req } as never)).toEqual(own);
     expect(
-      isRsvpInviteeOrManagerField({ req, doc: { user: 21 } } as never),
+      await isRsvpInviteeOrManagerField({ req, doc: { user: 21 } } as never),
     ).toBe(false);
     expect(
-      isRsvpInviteeOrManagerField({ req, doc: { user: 12 } } as never),
+      await isRsvpInviteeOrManagerField({ req, doc: { user: 12 } } as never),
     ).toBe(true);
   });
 

@@ -1,18 +1,22 @@
 import type { Payload, PayloadRequest } from 'payload';
-import { extractRelationId, isUserRole } from '../access/roles';
+import { extractRelationId, isUserRole, type UserRole } from '../access/roles';
 
 type GrantStatus = 'conflict' | 'matched' | 'missing';
 
+function isValidRoles(roles: unknown): roles is UserRole[] {
+  return (
+    Array.isArray(roles) &&
+    roles.length > 0 &&
+    roles.every(isUserRole) &&
+    new Set(roles).size === roles.length
+  );
+}
+
 function classifyGrant(
   roles: unknown,
-  existing: Record<string, unknown> | undefined,
+  existing: Record<string, unknown> | { roles?: unknown } | undefined,
 ): GrantStatus {
-  const invalidRoles =
-    !Array.isArray(roles) ||
-    roles.length === 0 ||
-    !roles.every(isUserRole) ||
-    new Set(roles).size !== roles.length;
-  if (invalidRoles) {
+  if (!isValidRoles(roles)) {
     return 'conflict';
   }
   if (!existing) {
@@ -105,6 +109,9 @@ export async function reconcileRoleGrants({
     ? await missingUsers.reduce(
         async (createdIdsPromise, { roles, user }) => {
           const createdIds = await createdIdsPromise;
+          if (!isValidRoles(roles)) {
+            return createdIds;
+          }
           const created = await payload.create({
             collection: 'role-grants',
             data: { user: user.id, roles },

@@ -15,7 +15,7 @@ import {
   allowRsvpResponsesDelete,
   allowRsvpResponsesRead,
   allowRsvpResponsesUpdate,
-  isRsvpEventManager,
+  isRsvpEventManagerRequest,
   isRsvpInviteeOrManagerField,
   isRsvpManagerForResponseField,
 } from '../access/rsvp';
@@ -82,7 +82,11 @@ async function validateRsvpEventConstraints(args: {
     );
   }
 
-  if (operation !== 'update' || !req.user || isRsvpEventManager(req.user)) {
+  if (
+    operation !== 'update' ||
+    !req.user ||
+    (await isRsvpEventManagerRequest(req))
+  ) {
     return;
   }
 

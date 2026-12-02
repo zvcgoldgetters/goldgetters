@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { primeRequestRoles } from '../access/requestRoles';
 import { attendingNames, openRsvps } from './rsvpEndpoints';
 
 function request(role: string | null, visible = true) {
@@ -24,12 +25,16 @@ function request(role: string | null, visible = true) {
       ],
     });
   const update = vi.fn().mockResolvedValue({});
+  const req = {
+    user: role ? { id: 5, roles: [role] } : null,
+    routeParams: { id: '4' },
+    payload: { findByID, find, update },
+  };
+  if (role) {
+    primeRequestRoles(req as never, [role as never]);
+  }
   return {
-    req: {
-      user: role ? { id: 5, roles: [role] } : null,
-      routeParams: { id: '4' },
-      payload: { findByID, find, update },
-    },
+    req,
     findByID,
     find,
     update,

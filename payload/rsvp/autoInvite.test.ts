@@ -197,8 +197,9 @@ describe('automatic RSVP invitations', () => {
         overrideAccess: true,
       });
       await payload.db.drizzle.run(sql.raw('DROP TRIGGER fail_event_race'));
-      const req = () =>
-        createLocalReq(
+      const { primeRequestRoles } = await import('../access/requestRoles');
+      const req = async () => {
+        const localReq = await createLocalReq(
           {
             user: {
               id: 1,
@@ -212,6 +213,9 @@ describe('automatic RSVP invitations', () => {
           },
           payload,
         );
+        primeRequestRoles(localReq, ['team-manager']);
+        return localReq;
+      };
       const requests = await Promise.all([req(), req()]);
       const responses = await Promise.all(
         requests.map((request) =>

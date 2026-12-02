@@ -1,4 +1,3 @@
-import * as migration_20261202_130000_backfill_role_grants from './20261202_130000_backfill_role_grants';
 import * as migration_20251223_205825_initial from './20251223_205825_initial';
 import * as migration_20260918_160426_add_reset_password_requested_at from './20260918_160426_add_reset_password_requested_at';
 import * as migration_20260920_210000_core_payload_model from './20260920_210000_core_payload_model';
@@ -89,7 +88,6 @@ export const migrations = [
     name: '20261129_130724_match_events_and_appearances',
   },
   {
-  {
     up: migration_20261129_153216_rsvp_and_team_events.up,
     down: migration_20261129_153216_rsvp_and_team_events.down,
     name: '20261129_153216_rsvp_and_team_events',
@@ -119,7 +117,6 @@ export const migrations = [
     down: migration_20261130_140000_simplify_rsvp_access.down,
     name: '20261130_140000_simplify_rsvp_access',
   },
-  {
   {
     up: migration_20261202_105906_role_grants.up,
     down: migration_20261202_105906_role_grants.down,

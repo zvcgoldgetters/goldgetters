@@ -1,12 +1,12 @@
 import type { Endpoint } from 'payload';
-import { hasAnyRole } from '../access/roles';
+import { isRsvpEventManagerRequest } from '../access/rsvp';
 import { recoverMatchInvitations } from '../rsvp/autoInvite';
 
 export const retryMatchInvitations: Endpoint = {
   path: '/:id/retry-invitations',
   method: 'post',
   handler: async (req) => {
-    if (!hasAnyRole(req.user, ['administrator', 'team-manager'])) {
+    if (!(await isRsvpEventManagerRequest(req))) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
     const id = req.routeParams?.id;

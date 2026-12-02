@@ -1,11 +1,12 @@
 import type { Endpoint } from 'payload';
-import { extractRelationId, hasAnyRole } from '../access/roles';
+import { extractRelationId } from '../access/roles';
+import { isRsvpEventManagerRequest } from '../access/rsvp';
 
 export const openRsvps: Endpoint = {
   path: '/:id/open',
   method: 'post',
   handler: async (req) => {
-    if (!hasAnyRole(req.user, ['administrator', 'team-manager'])) {
+    if (!(await isRsvpEventManagerRequest(req))) {
       return Response.json({ error: 'Forbidden' }, { status: 403 });
     }
     const id = req.routeParams?.id;

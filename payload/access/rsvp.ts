@@ -1,4 +1,5 @@
-import type { Access, FieldAccess, Where } from 'payload';
+import type { Access, FieldAccess, PayloadRequest, Where } from 'payload';
+import { resolveRequestRoles } from './requestRoles';
 import { extractRelationId, hasAnyRole, userRoles } from './roles';
 import { isValidCompleteTimestamp } from '../rsvp/timestamps';
 
@@ -9,11 +10,27 @@ export function isRsvpEventManager(user: User): boolean {
   return hasAnyRole(user, managers);
 }
 
+export async function isRsvpEventManagerRequest(
+  req: PayloadRequest | undefined,
+): Promise<boolean> {
+  const roles = (await resolveRequestRoles(req)) ?? [];
+  return roles.some((role) =>
+    managers.includes(role as (typeof managers)[number]),
+  );
+}
+
+async function hasAnyAssignedGrantRole(
+  req: PayloadRequest | undefined,
+): Promise<boolean> {
+  const roles = (await resolveRequestRoles(req)) ?? [];
+  return roles.some((role) => userRoles.includes(role));
+}
+
 async function invitedEventIds(
   req: Parameters<Access>[0]['req'],
 ): Promise<(number | string)[]> {
   const user = req.user;
-  if (!user || !hasAnyRole(user, userRoles)) {
+  if (!user || !(await hasAnyAssignedGrantRole(req))) {
     return [];
   }
   const responses = await req.payload.find({
@@ -48,43 +65,49 @@ async function invitedEventIds(
     .map((event) => event.id);
 }
 
-export const allowRsvpEventsRead: Access = ({ req }) => {
-  if (isRsvpEventManager(req.user)) {
+export const allowRsvpEventsRead: Access = async ({ req }) => {
+  if (await isRsvpEventManagerRequest(req)) {
     return true;
   }
-  if (!req.user || !hasAnyRole(req.user, userRoles)) {
+  if (!req.user || !(await hasAnyAssignedGrantRole(req))) {
     return false;
   }
-  return invitedEventIds(req).then((ids) => ({
+  const ids = await invitedEventIds(req);
+  return {
     id: { in: ids.length ? ids : [0] },
-  }));
+  };
 };
 export const allowRsvpEventsUpdate: Access = ({ req }) =>
-  isRsvpEventManager(req.user);
-export const allowRsvpResponsesRead: Access = ({ req }) => {
-  if (isRsvpEventManager(req.user)) {
+  isRsvpEventManagerRequest(req);
+export const allowRsvpResponsesRead: Access = async ({ req }) => {
+  if (await isRsvpEventManagerRequest(req)) {
     return true;
   }
-  if (!req.user || !hasAnyRole(req.user, userRoles)) {
+  if (!req.user || !(await hasAnyAssignedGrantRole(req))) {
     return false;
   }
   const userId = req.user.id;
-  return invitedEventIds(req).then((ids): Where => ({
-    and: [
-      { user: { equals: userId } },
-      { rsvpEvent: { in: ids.length ? ids : [0] } },
-    ],
-  }));
+  const ids = await invitedEventIds(req);
+  const conditions: Where[] = [
+    { user: { equals: userId } },
+    { rsvpEvent: { in: ids.length ? ids : [0] } },
+  ];
+  return {
+    and: conditions,
+  };
 };
 export const allowRsvpResponsesCreate: Access = ({ req }) =>
-  isRsvpEventManager(req.user);
+  isRsvpEventManagerRequest(req);
 export const allowRsvpResponsesDelete: Access = ({ req }) =>
-  isRsvpEventManager(req.user);
+  isRsvpEventManagerRequest(req);
 export const allowRsvpResponsesUpdate: Access = allowRsvpResponsesRead;
 export const isRsvpManagerForResponseField: FieldAccess = ({ req }) =>
-  isRsvpEventManager(req.user);
-export const isRsvpInviteeOrManagerField: FieldAccess = ({ doc, req }) => {
-  if (isRsvpEventManager(req.user)) {
+  isRsvpEventManagerRequest(req);
+export const isRsvpInviteeOrManagerField: FieldAccess = async ({
+  doc,
+  req,
+}) => {
+  if (await isRsvpEventManagerRequest(req)) {
     return true;
   }
   return (
