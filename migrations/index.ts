@@ -1,3 +1,4 @@
+import * as migration_20261202_130000_backfill_role_grants from './20261202_130000_backfill_role_grants';
 import * as migration_20251223_205825_initial from './20251223_205825_initial';
 import * as migration_20260918_160426_add_reset_password_requested_at from './20260918_160426_add_reset_password_requested_at';
 import * as migration_20260920_210000_core_payload_model from './20260920_210000_core_payload_model';
@@ -11,6 +12,7 @@ import * as migration_20261127_170000_users_roles_json_column from './20261127_1
 import * as migration_20261127_182949_remove_domain_source_fields from './20261127_182949_remove_domain_source_fields';
 import * as migration_20261128_114500_source_records_composite_unique from './20261128_114500_source_records_composite_unique';
 import * as migration_20261129_130724_match_events_and_appearances from './20261129_130724_match_events_and_appearances';
+import * as migration_20261202_105906_role_grants from './20261202_105906_role_grants';
 
 export const migrations = [
   {
@@ -77,5 +79,15 @@ export const migrations = [
     up: migration_20261129_130724_match_events_and_appearances.up,
     down: migration_20261129_130724_match_events_and_appearances.down,
     name: '20261129_130724_match_events_and_appearances',
+  },
+  {
+    up: migration_20261202_105906_role_grants.up,
+    down: migration_20261202_105906_role_grants.down,
+    name: '20261202_105906_role_grants',
+  },
+  {
+    up: migration_20261202_130000_backfill_role_grants.up,
+    down: migration_20261202_130000_backfill_role_grants.down,
+    name: '20261202_130000_backfill_role_grants',
   },
 ];
