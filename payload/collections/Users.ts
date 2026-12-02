@@ -1,4 +1,3 @@
-import type { User } from '../../payload-types';
 import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
@@ -11,6 +10,7 @@ import type {
   CollectionConfig,
   JSONFieldValidation,
   PayloadRequest,
+  TypeWithID,
 } from 'payload';
 import {
   allowUsersCreate,
@@ -31,6 +31,10 @@ import {
 import { clearRequestRoles } from '../access/requestRoles';
 import { findRoleGrantForUser } from '../access/roleGrants';
 import { grantRolesStrategy } from '../auth/grantRoles';
+
+type UserDoc = TypeWithID & {
+  roles?: unknown;
+};
 
 const allowRolesWriteByReq = new WeakMap<object, boolean>();
 const pendingRoleSyncByReq = new WeakSet<object>();
@@ -196,7 +200,7 @@ const rememberRoleGrantBeforeDelete: CollectionBeforeDeleteHook = async ({
     pendingGrantDeletes.set(req, new Map([...pending, [String(id), grant.id]]));
   }
 };
-const removeRoleGrantAfterDelete: CollectionAfterDeleteHook<User> = async ({
+const removeRoleGrantAfterDelete: CollectionAfterDeleteHook<UserDoc> = async ({
   id,
   req,
   doc,
@@ -238,7 +242,7 @@ const restoreUserRoles = async ({
   });
 };
 
-const projectGrantRolesAfterRead: CollectionAfterReadHook<User> = async ({
+const projectGrantRolesAfterRead: CollectionAfterReadHook<UserDoc> = async ({
   doc,
   req,
 }) => {
@@ -265,7 +269,7 @@ const projectGrantRolesAfterRead: CollectionAfterReadHook<User> = async ({
   };
 };
 
-const syncRoleGrantAfterChange: CollectionAfterChangeHook<User> = async ({
+const syncRoleGrantAfterChange: CollectionAfterChangeHook<UserDoc> = async ({
   doc,
   operation,
   previousDoc,
@@ -323,8 +327,8 @@ const syncRoleGrantAfterChange: CollectionAfterChangeHook<User> = async ({
       });
     }
   } catch (error) {
-    const rollbackRoles = grant?.roles ?? previousDoc.roles;
-    if (Array.isArray(rollbackRoles) && rollbackRoles.length > 0) {
+    const rollbackRoles: unknown = grant?.roles ?? previousDoc.roles;
+    if (hasUniqueValidRoles(rollbackRoles)) {
       await restoreUserRoles({
         id: doc.id,
         roles: rollbackRoles,
