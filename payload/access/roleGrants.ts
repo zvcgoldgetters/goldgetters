@@ -51,11 +51,11 @@ export async function findRoleGrantForUser({
     return null;
   }
 
-  const roles = grant.roles;
+  const roles: unknown = grant.roles;
   if (
     !Array.isArray(roles) ||
     roles.length === 0 ||
-    !roles.every((role) => isUserRole(role))
+    !roles.every((role): role is UserRole => isUserRole(role))
   ) {
     return null;
   }

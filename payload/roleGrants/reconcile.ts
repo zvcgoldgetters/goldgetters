@@ -5,7 +5,7 @@ type GrantStatus = 'conflict' | 'matched' | 'missing';
 
 function classifyGrant(
   roles: unknown,
-  existing: { roles: unknown } | undefined,
+  existing: Record<string, unknown> | undefined,
 ): GrantStatus {
   const invalidRoles =
     !Array.isArray(roles) ||
@@ -80,11 +80,14 @@ export async function reconcileRoleGrants({
     return userId === undefined || !userIds.has(String(userId));
   });
 
-  const analysed = users.docs.map((user) => ({
-    roles: user.roles,
-    status: classifyGrant(user.roles, grantsByUser.get(String(user.id))),
-    user,
-  }));
+  const analysed = users.docs.map((user) => {
+    const roles: unknown = user.roles;
+    return {
+      roles,
+      status: classifyGrant(roles, grantsByUser.get(String(user.id))),
+      user,
+    };
+  });
   const conflictUserIds = analysed
     .filter(({ status }) => status === 'conflict')
     .map(({ user }) => String(user.id));

@@ -51,10 +51,12 @@ describe('role grant upgrade', () => {
         overrideAccess: true,
       });
       expect(grants.docs).toHaveLength(2);
+      const firstRoles: unknown = first.roles;
+      const secondRoles: unknown = second.roles;
       expect(grants.docs).toEqual(
         expect.arrayContaining([
-          expect.objectContaining({ user: first.id, roles: first.roles }),
-          expect.objectContaining({ user: second.id, roles: second.roles }),
+          expect.objectContaining({ user: first.id, roles: firstRoles }),
+          expect.objectContaining({ user: second.id, roles: secondRoles }),
         ]),
       );
       const { up: backfill } =

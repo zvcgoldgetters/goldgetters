@@ -58,22 +58,27 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
+      testIgnore: /first-admin\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
       name: 'webkit',
+      testIgnore: /first-admin\.spec\.ts/,
       use: { ...devices['Desktop Safari'] },
     },
     {
       name: 'mobile-chrome',
+      testIgnore: /first-admin\.spec\.ts/,
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'mobile-safari',
+      testIgnore: /first-admin\.spec\.ts/,
       use: { ...devices['iPhone 14'] },
     },
     {
       name: 'mobile-320-chrome',
+      testIgnore: /first-admin\.spec\.ts/,
       use: {
         ...devices['Pixel 7'],
         viewport: { width: 320, height: 900 },
@@ -81,10 +86,24 @@ export default defineConfig({
     },
     {
       name: 'mobile-320-safari',
+      testIgnore: /first-admin\.spec\.ts/,
       use: {
         ...devices['iPhone 14'],
         viewport: { width: 320, height: 900 },
       },
+    },
+    {
+      name: 'first-admin',
+      testMatch: /first-admin\.spec\.ts/,
+      dependencies: [
+        'chromium',
+        'webkit',
+        'mobile-chrome',
+        'mobile-safari',
+        'mobile-320-chrome',
+        'mobile-320-safari',
+      ],
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
   webServer: {
