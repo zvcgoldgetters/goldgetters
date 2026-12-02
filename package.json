@@ -19,7 +19,8 @@
     "migrate": "payload migrate",
     "migrate:create": "payload migrate:create",
     "migrate:down": "payload migrate:down",
-    "migrate:status": "payload migrate:status"
+    "migrate:status": "payload migrate:status",
+    "role-grants:reconcile": "PAYLOAD_MIGRATING=true payload run scripts/reconcile-role-grants.ts"
   },
   "dependencies": {
     "@payloadcms/db-sqlite": "3.94.2",

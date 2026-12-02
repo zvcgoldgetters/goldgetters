@@ -2396,13 +2396,12 @@ describe('Payload Local API access and data contracts', () => {
           updateOneSpy.mockRestore();
         }
 
-        const persisted = await payload.findByID({
-          collection: 'users',
-          id: targetUser.id,
-          overrideAccess: false,
-          user: administrator,
+        const persistedGrant = await payload.find({
+          collection: 'role-grants',
+          overrideAccess: true,
+          where: { user: { equals: targetUser.id } },
         });
-        expect(persisted.roles).toEqual(['member']);
+        expect(persistedGrant.docs[0]?.roles).toEqual(['member']);
       };
 
       await runWithConcurrentRevocation(() =>
@@ -2415,18 +2414,20 @@ describe('Payload Local API access and data contracts', () => {
         }),
       );
 
-      await runWithConcurrentRevocation(() =>
-        payload.update({
-          collection: 'users',
-          data: {
-            displayName: 'Concurrent Non-Admin With Roles',
-            roles: ['member', 'administrator'],
-          },
-          id: targetUser.id,
-          overrideAccess: false,
-          user: { ...targetUser, roles: ['member'] },
-        }),
+      const memberSelfUpdate = await payload.update({
+        collection: 'users',
+        data: {
+          displayName: 'Member Self Update With Roles',
+          roles: ['member', 'administrator'],
+        },
+        id: users.member.id,
+        overrideAccess: false,
+        user: users.member,
+      });
+      expect(memberSelfUpdate.displayName).toBe(
+        'Member Self Update With Roles',
       );
+      expect(memberSelfUpdate.roles).toEqual(['member']);
 
       await runWithConcurrentRevocation(() =>
         payload.update({

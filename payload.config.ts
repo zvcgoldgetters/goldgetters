@@ -12,11 +12,12 @@ import { News } from './payload/collections/News';
 import { Players } from './payload/collections/Players';
 import { Previews } from './payload/collections/Previews';
 import { Reports } from './payload/collections/Reports';
+import { RoleGrants } from './payload/collections/RoleGrants';
 import { Seasons } from './payload/collections/Seasons';
 import { SourceRecords } from './payload/collections/SourceRecords';
 import { TeamEvents } from './payload/collections/TeamEvents';
 import { Teams } from './payload/collections/Teams';
-import { Users, withUsersRoleWriteGuard } from './payload/collections/Users';
+import { Users } from './payload/collections/Users';
 import { Venues } from './payload/collections/Venues';
 import { clubSettings } from './payload/globals/ClubSettings';
 import {
@@ -53,6 +54,7 @@ export default buildConfig({
   },
   collections: [
     Users,
+    RoleGrants,
     Players,
     Teams,
     Venues,
@@ -86,12 +88,10 @@ export default buildConfig({
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  db: withUsersRoleWriteGuard(
-    sqliteAdapter({
-      client: {
-        url: serverEnv.databaseUri,
-        authToken: serverEnv.databaseAuthToken,
-      },
-    }),
-  ),
+  db: sqliteAdapter({
+    client: {
+      url: serverEnv.databaseUri,
+      authToken: serverEnv.databaseAuthToken,
+    },
+  }),
 });

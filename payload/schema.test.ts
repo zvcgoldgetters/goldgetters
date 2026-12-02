@@ -19,6 +19,8 @@ describe('Payload schema setup', () => {
       '20261127_182949_remove_domain_source_fields',
       '20261128_114500_source_records_composite_unique',
       '20261129_130724_match_events_and_appearances',
+      '20261202_105906_role_grants',
+      '20261202_130000_backfill_role_grants',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
@@ -29,7 +31,9 @@ describe('Payload schema setup', () => {
 
   it('defines the authenticated users collection and role validation', () => {
     expect(Users.slug).toBe('users');
-    expect(Users.auth).toBe(true);
+    expect(Users.auth).toEqual({
+      strategies: [expect.objectContaining({ name: 'grant-roles' })],
+    });
 
     const rolesField = Users.fields.find(
       (field) => 'name' in field && field.name === 'roles',
@@ -106,6 +110,7 @@ describe('Payload schema setup', () => {
     expect(config.serverURL).toMatch(/^https?:\/\/[^/]+$/);
     expect(config.collections.map((collection) => collection.slug)).toEqual([
       'users',
+      'role-grants',
       'players',
       'teams',
       'venues',

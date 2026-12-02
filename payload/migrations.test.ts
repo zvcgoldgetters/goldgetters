@@ -585,7 +585,10 @@ describe('Payload migrations', () => {
         );
 
         await payload.db.migrate({
-          migrations: migrationBatch(jsonColumnMigrationIndex),
+          migrations: migrationBatch(
+            jsonColumnMigrationIndex,
+            jsonColumnMigrationIndex + 1,
+          ),
         });
 
         const remainingJoinTables = await drizzleDb.all<{ name: string }>(

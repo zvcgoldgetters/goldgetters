@@ -1,13 +1,16 @@
+import type { User } from '../../payload-types';
 import type {
+  CollectionAfterChangeHook,
+  CollectionAfterDeleteHook,
   CollectionAfterOperationHook,
+  CollectionAfterReadHook,
+  CollectionBeforeChangeHook,
+  CollectionBeforeDeleteHook,
   CollectionBeforeOperationHook,
   CollectionBeforeValidateHook,
   CollectionConfig,
-  Config,
-  DatabaseAdapter,
   JSONFieldValidation,
-  UpdateOne,
-  UpdateOneArgs,
+  PayloadRequest,
 } from 'payload';
 import {
   allowUsersCreate,
@@ -15,18 +18,22 @@ import {
   allowUsersUpdate,
   canCreateUserRolesField,
   createAuthCollectionAccess,
-  hasAnyAssignedRole,
-  hasRole,
+  canAccessAdmin,
   hideFromAdminUnlessRoles,
   isAdministrator,
   isAdministratorField,
   isSelfOrDirectorField,
   isUserRole,
+  requestHasRole,
   type UserRole,
   userRoles,
 } from '../access/roles';
+import { clearRequestRoles } from '../access/requestRoles';
+import { findRoleGrantForUser } from '../access/roleGrants';
+import { grantRolesStrategy } from '../auth/grantRoles';
 
 const allowRolesWriteByReq = new WeakMap<object, boolean>();
+const pendingRoleSyncByReq = new WeakSet<object>();
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -48,54 +55,8 @@ function omitRolesField(
   );
 }
 
-function shouldStripRolesOnUpdateOne(
-  args: UpdateOneArgs,
-): args is UpdateOneArgs & { data: Record<string, unknown> } {
-  return (
-    args.collection === 'users' &&
-    isPlainRecord(args.data) &&
-    Object.prototype.hasOwnProperty.call(args.data, 'roles') &&
-    !isUsersRoleWriteAllowed(args.req)
-  );
-}
-
-/**
- * Wraps the database adapter's `updateOne` so internal `users` writes from
- * profile edits, session updates, and password recovery omit `roles` unless
- * the request was explicitly authorized to modify `roles`.
- */
-export function withUsersRoleWriteGuard(
-  adapterFactory: Config['db'],
-): Config['db'] {
-  return {
-    ...adapterFactory,
-    init: (initArgs) => {
-      const adapter = adapterFactory.init(initArgs);
-      const originalUpdateOne = adapter.updateOne;
-      const guardedUpdateOne: UpdateOne = function guardedUpdateOne(
-        this: DatabaseAdapter,
-        updateArgs,
-      ) {
-        const nextArgs = shouldStripRolesOnUpdateOne(updateArgs)
-          ? {
-              ...updateArgs,
-              data: omitRolesField(updateArgs.data),
-            }
-          : updateArgs;
-
-        return originalUpdateOne.call(this, nextArgs);
-      };
-
-      return {
-        ...adapter,
-        updateOne: guardedUpdateOne,
-      };
-    },
-  };
-}
-
 const trackAuthorizedRolesWriteBeforeOperation: CollectionBeforeOperationHook =
-  (hookArg) => {
+  async (hookArg) => {
     const operationName = Reflect.get(hookArg, 'operation');
     if (operationName === 'update' || operationName === 'updateByID') {
       const rawData: unknown = Reflect.get(hookArg.args, 'data');
@@ -106,7 +67,7 @@ const trackAuthorizedRolesWriteBeforeOperation: CollectionBeforeOperationHook =
       const canWriteRoles =
         Boolean(
           hookArg.overrideAccess ?? Reflect.get(hookArg.args, 'overrideAccess'),
-        ) || hasRole(hookArg.req.user, 'administrator');
+        ) || (await requestHasRole(hookArg.req, 'administrator'));
       allowRolesWriteByReq.set(hookArg.req, hasRolesInput && canWriteRoles);
     } else {
       allowRolesWriteByReq.delete(hookArg.req);
@@ -131,12 +92,60 @@ const stripSnapshotRolesBeforeValidate: CollectionBeforeValidateHook = ({
   return data;
 };
 
+/**
+ * The normal first-user form submits the roles default. The first account must
+ * be able to administer the installation, so the first user always ends up
+ * with the administrator role: an existing administrator selection is kept,
+ * otherwise the submitted/default roles are replaced with administrator.
+ */
+const bootstrapFirstUserAdministratorBeforeValidate: CollectionBeforeValidateHook =
+  async ({ data, operation, req }) => {
+    if (
+      operation !== 'create' ||
+      req.context.skipFirstUserBootstrap === true ||
+      !isPlainRecord(data)
+    ) {
+      return data;
+    }
+
+    const existingUsers = await req.payload.count({
+      collection: 'users',
+      overrideAccess: true,
+      req,
+    });
+    if (existingUsers.totalDocs > 0) {
+      return data;
+    }
+
+    const submittedRoles = data.roles;
+    return Array.isArray(submittedRoles) &&
+      submittedRoles.includes('administrator')
+      ? data
+      : { ...data, roles: ['administrator'] };
+  };
+
 const clearRolesWriteTrackingAfterOperation: CollectionAfterOperationHook = ({
   req,
   result,
 }) => {
   allowRolesWriteByReq.delete(req);
+  pendingRoleSyncByReq.delete(req);
   return result;
+};
+
+const markPendingRoleSyncBeforeChange: CollectionBeforeChangeHook = ({
+  data,
+  operation,
+  req,
+}) => {
+  if (
+    operation === 'update' &&
+    req.context.skipRoleGrantSync !== true &&
+    isUsersRoleWriteAllowed(req)
+  ) {
+    pendingRoleSyncByReq.add(req);
+  }
+  return data;
 };
 
 function hasUniqueValidRoles(value: unknown): value is UserRole[] {
@@ -167,6 +176,168 @@ const validateUserRoles: JSONFieldValidation = (value, options) => {
     : 'Roles must be unique valid role values.';
 };
 
+const pendingGrantDeletes = new WeakMap<object, Map<string, number | string>>();
+const rememberRoleGrantBeforeDelete: CollectionBeforeDeleteHook = async ({
+  id,
+  req,
+}) => {
+  const grants = await req.payload.find({
+    collection: 'role-grants',
+    where: { user: { equals: id } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+  const grant = grants.docs.at(0);
+  if (grant) {
+    const pending =
+      pendingGrantDeletes.get(req) ?? new Map<string, number | string>();
+    pendingGrantDeletes.set(req, new Map([...pending, [String(id), grant.id]]));
+  }
+};
+const removeRoleGrantAfterDelete: CollectionAfterDeleteHook<User> = async ({
+  id,
+  req,
+  doc,
+}) => {
+  const pending = pendingGrantDeletes.get(req);
+  const grantId = pending?.get(String(id));
+  if (pending) {
+    pendingGrantDeletes.set(
+      req,
+      new Map([...pending].filter(([key]) => key !== String(id))),
+    );
+  }
+  if (grantId !== undefined) {
+    await req.payload.delete({
+      collection: 'role-grants',
+      id: grantId,
+      overrideAccess: true,
+      req,
+    });
+  }
+  return doc;
+};
+const restoreUserRoles = async ({
+  id,
+  req,
+  roles,
+}: {
+  id: number | string;
+  req: PayloadRequest;
+  roles: UserRole[];
+}) => {
+  await req.payload.update({
+    collection: 'users',
+    id,
+    data: { roles },
+    overrideAccess: true,
+    req,
+    context: { ...req.context, skipRoleGrantSync: true },
+  });
+};
+
+const projectGrantRolesAfterRead: CollectionAfterReadHook<User> = async ({
+  doc,
+  req,
+}) => {
+  if (
+    req.context.skipRoleGrantProjection === true ||
+    pendingRoleSyncByReq.has(req) ||
+    doc.id === undefined
+  ) {
+    return doc;
+  }
+
+  const grant = await findRoleGrantForUser({
+    payload: req.payload,
+    req,
+    userId: doc.id,
+  }).catch(() => null);
+  if (!grant) {
+    return doc;
+  }
+
+  return {
+    ...doc,
+    roles: grant.roles,
+  };
+};
+
+const syncRoleGrantAfterChange: CollectionAfterChangeHook<User> = async ({
+  doc,
+  operation,
+  previousDoc,
+  req,
+}) => {
+  if (operation === 'create') {
+    if (req.context.skipRoleGrantBootstrap) {
+      return doc;
+    }
+    await req.payload.create({
+      collection: 'role-grants',
+      data: { user: doc.id, roles: doc.roles },
+      overrideAccess: true,
+      req,
+    });
+    clearRequestRoles(req);
+    return doc;
+  }
+
+  if (
+    operation !== 'update' ||
+    req.context.skipRoleGrantSync === true ||
+    !isUsersRoleWriteAllowed(req)
+  ) {
+    pendingRoleSyncByReq.delete(req);
+    return doc;
+  }
+
+  pendingRoleSyncByReq.delete(req);
+
+  const grant = await findRoleGrantForUser({
+    payload: req.payload,
+    req,
+    userId: doc.id,
+  });
+  if (grant && JSON.stringify(grant.roles) === JSON.stringify(doc.roles)) {
+    return doc;
+  }
+
+  try {
+    if (grant) {
+      await req.payload.update({
+        collection: 'role-grants',
+        id: grant.id,
+        data: { roles: doc.roles },
+        overrideAccess: true,
+        req,
+      });
+    } else {
+      await req.payload.create({
+        collection: 'role-grants',
+        data: { user: doc.id, roles: doc.roles },
+        overrideAccess: true,
+        req,
+      });
+    }
+  } catch (error) {
+    const rollbackRoles = grant?.roles ?? previousDoc.roles;
+    if (Array.isArray(rollbackRoles) && rollbackRoles.length > 0) {
+      await restoreUserRoles({
+        id: doc.id,
+        roles: rollbackRoles,
+        req,
+      });
+    }
+    throw error;
+  }
+
+  clearRequestRoles(req);
+  return doc;
+};
+
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
@@ -175,7 +346,7 @@ export const Users: CollectionConfig = {
     hidden: hideFromAdminUnlessRoles(['administrator', 'director']),
   },
   access: createAuthCollectionAccess({
-    admin: hasAnyAssignedRole,
+    admin: canAccessAdmin,
     read: allowUsersRead,
     create: allowUsersCreate,
     update: allowUsersUpdate,
@@ -183,11 +354,21 @@ export const Users: CollectionConfig = {
     unlock: isAdministrator,
   }),
   hooks: {
+    beforeDelete: [rememberRoleGrantBeforeDelete],
+    afterDelete: [removeRoleGrantAfterDelete],
+    afterRead: [projectGrantRolesAfterRead],
+    afterChange: [syncRoleGrantAfterChange],
     beforeOperation: [trackAuthorizedRolesWriteBeforeOperation],
-    beforeValidate: [stripSnapshotRolesBeforeValidate],
+    beforeValidate: [
+      bootstrapFirstUserAdministratorBeforeValidate,
+      stripSnapshotRolesBeforeValidate,
+    ],
+    beforeChange: [markPendingRoleSyncBeforeChange],
     afterOperation: [clearRolesWriteTrackingAfterOperation],
   },
-  auth: true,
+  auth: {
+    strategies: [grantRolesStrategy],
+  },
   fields: [
     {
       name: 'roles',
