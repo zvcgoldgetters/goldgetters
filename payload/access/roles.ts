@@ -4,35 +4,19 @@ import type {
   FieldAccess,
   GlobalConfig,
 } from 'payload';
+import { resolveRequestRoles } from './requestRoles';
+import { extractRelationId } from './relations';
+import {
+  isUserRole,
+  isValidUserRoleValue,
+  userRoleOptions,
+  userRoles,
+  type UserRole,
+} from './userRoles';
 
-export const userRoles = [
-  'administrator',
-  'director',
-  'team-manager',
-  'treasurer',
-  'editor',
-  'member',
-] as const;
-
-export type UserRole = (typeof userRoles)[number];
-
-export const userRoleOptions: readonly {
-  label: string;
-  value: UserRole;
-}[] = [
-  { label: 'Administrator', value: 'administrator' },
-  { label: 'Director', value: 'director' },
-  { label: 'Team Manager', value: 'team-manager' },
-  { label: 'Treasurer', value: 'treasurer' },
-  { label: 'Editor', value: 'editor' },
-  { label: 'Member', value: 'member' },
-];
-
-const validUserRoles = new Set<string>(userRoles);
-
-export function isUserRole(value: unknown): value is UserRole {
-  return typeof value === 'string' && validUserRoles.has(value);
-}
+export { extractRelationId };
+export { isUserRole, userRoleOptions, userRoles };
+export type { UserRole };
 
 type RoleBearingUser =
   | {
@@ -49,7 +33,7 @@ export function getUserRoles(user: RoleBearingUser): UserRole[] {
 
   return user.roles.filter(
     (role): role is UserRole =>
-      typeof role === 'string' && validUserRoles.has(role),
+      typeof role === 'string' && isValidUserRoleValue(role),
   );
 }
 
@@ -76,22 +60,49 @@ export const denyAllAdmin = (): boolean => false;
 
 export const denyAllField: FieldAccess = () => false;
 
+function hasAnyOfAssignedRoles(
+  assignedRoles: readonly UserRole[],
+  allowedRoles: readonly UserRole[],
+): boolean {
+  return assignedRoles.some((role) => allowedRoles.includes(role));
+}
+
+async function assignedRolesForRequest(
+  req: AccessArgs['req'],
+): Promise<UserRole[]> {
+  return (await resolveRequestRoles(req)) ?? [];
+}
+
+export async function requestHasRole(
+  req: AccessArgs['req'],
+  role: UserRole,
+): Promise<boolean> {
+  return (await assignedRolesForRequest(req)).includes(role);
+}
+
 export const allowRoles =
-  (roles: readonly UserRole[]) =>
-  ({ req }: AccessArgs): boolean =>
-    hasAnyRole(req.user, roles);
+  (roles: readonly UserRole[]): Access =>
+  async ({ req }) =>
+    hasAnyOfAssignedRoles(await assignedRolesForRequest(req), roles);
 
 export const allowRolesField =
   (roles: readonly UserRole[]): FieldAccess =>
-  ({ req }) =>
-    hasAnyRole(req.user, roles);
+  async ({ req }) =>
+    hasAnyOfAssignedRoles(await assignedRolesForRequest(req), roles);
 
+/**
+ * Admin navigation and client-side affordances still use the roles attached to
+ * the request user. HTTP requests get current grant roles from the auth
+ * strategy; the server access checks below never trust this value.
+ */
 export const hideFromAdminUnlessRoles =
   (roles: readonly UserRole[]) =>
   ({ user }: { user: RoleBearingUser }): boolean =>
     !hasAnyRole(user, roles);
 
 export const hasAnyAssignedRole = allowRoles(userRoles);
+export const canAccessAdmin = async ({ req }: AccessArgs): Promise<boolean> =>
+  hasAnyOfAssignedRoles(await assignedRolesForRequest(req), userRoles);
 export const isAdministrator = allowRoles(['administrator']);
 export const isDirector = allowRoles(['administrator', 'director']);
 export const isTeamManager = allowRoles(['administrator', 'team-manager']);
@@ -118,8 +129,13 @@ type CountCapablePayload = {
 export async function isActiveLinkedPlayer(
   req: AccessArgs['req'],
 ): Promise<boolean> {
+  const assignedRoles = await assignedRolesForRequest(req);
   const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles) || user.id === undefined) {
+  if (
+    !user ||
+    !hasAnyOfAssignedRoles(assignedRoles, userRoles) ||
+    user.id === undefined
+  ) {
     return false;
   }
 
@@ -151,13 +167,14 @@ export async function isActiveLinkedPlayer(
 
 export const allowRolesOrActivePlayer =
   (roles: readonly UserRole[]): Access =>
-  ({ req }) => {
+  async ({ req }) => {
+    const assignedRoles = await assignedRolesForRequest(req);
     const user = req.user as RoleBearingUser;
-    if (!user || !hasAnyRole(user, userRoles)) {
+    if (!user || !hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
       return false;
     }
 
-    if (hasAnyRole(user, roles)) {
+    if (hasAnyOfAssignedRoles(assignedRoles, roles)) {
       return true;
     }
 
@@ -168,42 +185,23 @@ export const allowRolesOrActivePlayer =
     return isActiveLinkedPlayer(req);
   };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-export function extractRelationId(value: unknown): number | string | undefined {
-  if (typeof value === 'number' || typeof value === 'string') {
-    return value;
-  }
-
-  if (isRecord(value)) {
-    const nestedId = value.id;
-    if (typeof nestedId === 'number' || typeof nestedId === 'string') {
-      return nestedId;
-    }
-  }
-
-  return undefined;
-}
-
 export const allowEditorialOwnerOrAdmin =
   (ownerField: string): Access =>
-  ({ req }) => {
-    const user = req.user as RoleBearingUser;
-    if (!user || !hasAnyRole(user, ['administrator', 'editor'])) {
+  async ({ req }) => {
+    const assignedRoles = await assignedRolesForRequest(req);
+    if (!hasAnyOfAssignedRoles(assignedRoles, ['administrator', 'editor'])) {
       return false;
     }
 
-    if (hasRole(user, 'administrator')) {
+    if (assignedRoles.includes('administrator')) {
       return true;
     }
 
-    if (user.id === undefined) {
+    if (req.user?.id === undefined) {
       return false;
     }
 
-    return { [ownerField]: { equals: user.id } };
+    return { [ownerField]: { equals: req.user.id } };
   };
 
 export const isAdministratorField: FieldAccess = allowRolesField([
@@ -215,22 +213,22 @@ export const isDirectorField: FieldAccess = allowRolesField([
   'director',
 ]);
 
-export const isSelfOrDirectorField: FieldAccess = ({ req, doc, id }) => {
-  const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles)) {
+export const isSelfOrDirectorField: FieldAccess = async ({ req, doc, id }) => {
+  const assignedRoles = await assignedRolesForRequest(req);
+  if (!hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
     return false;
   }
 
-  if (hasAnyRole(user, ['administrator', 'director'])) {
+  if (hasAnyOfAssignedRoles(assignedRoles, ['administrator', 'director'])) {
     return true;
   }
 
-  if (user.id === undefined) {
+  if (req.user?.id === undefined) {
     return false;
   }
 
   const targetId = (doc as { id?: unknown } | undefined)?.id ?? id;
-  return targetId === user.id;
+  return targetId === req.user.id;
 };
 
 function containsAdministratorRole(roles: unknown): boolean {
@@ -241,34 +239,34 @@ function containsAdministratorRole(roles: unknown): boolean {
   return Array.isArray(roles) && roles.includes('administrator');
 }
 
-export const allowUsersRead: Access = ({ req }) => {
-  const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles)) {
+export const allowUsersRead: Access = async ({ req }) => {
+  const assignedRoles = await assignedRolesForRequest(req);
+  if (!hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
     return false;
   }
 
-  if (hasAnyRole(user, ['administrator', 'director'])) {
+  if (hasAnyOfAssignedRoles(assignedRoles, ['administrator', 'director'])) {
     return true;
   }
 
-  if (user.id === undefined) {
+  if (req.user?.id === undefined) {
     return false;
   }
 
-  return { id: { equals: user.id } };
+  return { id: { equals: req.user.id } };
 };
 
-export const allowUsersCreate: Access = ({ req, data }) => {
-  const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles)) {
+export const allowUsersCreate: Access = async ({ req, data }) => {
+  const assignedRoles = await assignedRolesForRequest(req);
+  if (!hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
     return false;
   }
 
-  if (hasRole(user, 'administrator')) {
+  if (assignedRoles.includes('administrator')) {
     return true;
   }
 
-  if (!hasRole(user, 'director')) {
+  if (!assignedRoles.includes('director')) {
     return false;
   }
 
@@ -276,38 +274,38 @@ export const allowUsersCreate: Access = ({ req, data }) => {
   return !containsAdministratorRole(submittedRoles);
 };
 
-export const allowUsersUpdate: Access = ({ req }) => {
-  const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles)) {
+export const allowUsersUpdate: Access = async ({ req }) => {
+  const assignedRoles = await assignedRolesForRequest(req);
+  if (!hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
     return false;
   }
 
-  if (hasRole(user, 'administrator')) {
+  if (assignedRoles.includes('administrator')) {
     return true;
   }
 
-  if (user.id === undefined) {
+  if (req.user?.id === undefined) {
     return false;
   }
 
-  return { id: { equals: user.id } };
+  return { id: { equals: req.user.id } };
 };
 
-export const canCreateUserRolesField: FieldAccess = ({
+export const canCreateUserRolesField: FieldAccess = async ({
   req,
   data,
   siblingData,
 }) => {
-  const user = req.user as RoleBearingUser;
-  if (!user || !hasAnyRole(user, userRoles)) {
+  const assignedRoles = await assignedRolesForRequest(req);
+  if (!hasAnyOfAssignedRoles(assignedRoles, userRoles)) {
     return false;
   }
 
-  if (hasRole(user, 'administrator')) {
+  if (assignedRoles.includes('administrator')) {
     return true;
   }
 
-  if (!hasRole(user, 'director')) {
+  if (!assignedRoles.includes('director')) {
     return false;
   }
 

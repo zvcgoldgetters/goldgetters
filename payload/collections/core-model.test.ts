@@ -5,6 +5,7 @@ import {
   allowUsersRead,
   allowUsersUpdate,
   canCreateUserRolesField,
+  canAccessAdmin,
   denyAll,
   denyAllField,
   hasAnyAssignedRole,
@@ -113,11 +114,14 @@ function reqForUser(
     options.countTotalDocs === undefined
       ? undefined
       : vi.fn().mockResolvedValue({ totalDocs: options.countTotalDocs });
+  const find = vi.fn().mockResolvedValue({
+    docs: role ? [{ id: 7, roles: [role], user: 1 }] : [],
+  });
 
   return {
     req: {
       context: {},
-      payload: count ? { count } : undefined,
+      payload: { count, find },
       user: role ? { id: 1, roles: [role] } : null,
     } as unknown as PayloadRequest,
   };
@@ -157,7 +161,7 @@ describe('core Payload domain model', () => {
     ).toBe(true);
   });
 
-  it('enforces deny-by-default across every collection and global operation', () => {
+  it('enforces deny-by-default across every collection and global operation', async () => {
     const collectionOperations = [
       'read',
       'create',
@@ -167,30 +171,33 @@ describe('core Payload domain model', () => {
       'unlock',
     ] as const;
 
-    collections.forEach((collection) => {
-      collectionOperations.forEach((operation) => {
-        const handler = collection.access?.[operation];
-        expect(typeof handler, `${collection.slug}.${operation}`).toBe(
-          'function',
-        );
-        expect(handler?.(reqForUser()), `${collection.slug}.${operation}`).toBe(
-          false,
-        );
-      });
-    });
+    await Promise.all(
+      collections.flatMap((collection) =>
+        collectionOperations.map(async (operation) => {
+          const handler = collection.access?.[operation];
+          expect(typeof handler, `${collection.slug}.${operation}`).toBe(
+            'function',
+          );
+          expect(
+            await handler?.(reqForUser()),
+            `${collection.slug}.${operation}`,
+          ).toBe(false);
+        }),
+      ),
+    );
 
     expect(typeof Users.access?.admin).toBe('function');
-    expect(Users.access?.admin?.(reqForUser())).toBe(false);
+    expect(await Users.access?.admin?.(reqForUser())).toBe(false);
     expect(typeof clubSettings.access?.read).toBe('function');
     expect(typeof clubSettings.access?.update).toBe('function');
     expect(typeof clubSettings.access?.readVersions).toBe('function');
-    expect(clubSettings.access?.read?.(reqForUser())).toBe(false);
-    expect(clubSettings.access?.update?.(reqForUser())).toBe(false);
-    expect(clubSettings.access?.readVersions?.(reqForUser())).toBe(false);
+    expect(await clubSettings.access?.read?.(reqForUser())).toBe(false);
+    expect(await clubSettings.access?.update?.(reqForUser())).toBe(false);
+    expect(await clubSettings.access?.readVersions?.(reqForUser())).toBe(false);
   });
 
-  it('assigns explicit role grants for users and editorial collections', () => {
-    expect(Users.access?.admin).toBe(hasAnyAssignedRole);
+  it('assigns explicit role grants for users and editorial collections', async () => {
+    expect(Users.access?.admin).toBe(canAccessAdmin);
     expect(Users.access?.read).toBe(allowUsersRead);
     expect(Users.access?.create).toBe(allowUsersCreate);
     expect(Users.access?.update).toBe(allowUsersUpdate);
@@ -212,37 +219,44 @@ describe('core Payload domain model', () => {
       expect(collection.access?.readVersions).toBe(isEditorial);
     });
 
-    editorialCollections.forEach(([collection, ownerField]) => {
-      expect(collection.access?.read).toBe(isEditorial);
-      expect(collection.access?.create).toBe(isEditorial);
+    await Promise.all(
+      editorialCollections.map(async ([collection, ownerField]) => {
+        expect(collection.access?.read).toBe(isEditorial);
+        expect(collection.access?.create).toBe(isEditorial);
 
-      (['update', 'delete'] as const).forEach((operation) => {
-        const handler = collection.access?.[operation];
-        expect(typeof handler, `${collection.slug}.${operation}`).toBe(
-          'function',
-        );
-        expect(
-          handler?.(reqForUser('administrator')),
-          `${collection.slug}.${operation}.administrator`,
-        ).toBe(true);
-        expect(
-          handler?.(reqForUser('editor')),
-          `${collection.slug}.${operation}.editor`,
-        ).toEqual({ [ownerField]: { equals: 1 } });
-        (['director', 'team-manager', 'treasurer', 'member'] as const).forEach(
-          (role) => {
+        const operations = ['update', 'delete'] as const;
+        await Promise.all(
+          operations.map(async (operation) => {
+            const handler = collection.access?.[operation];
+            expect(typeof handler, `${collection.slug}.${operation}`).toBe(
+              'function',
+            );
             expect(
-              handler?.(reqForUser(role)),
-              `${collection.slug}.${operation}.${role}`,
+              await handler?.(reqForUser('administrator')),
+              `${collection.slug}.${operation}.administrator`,
+            ).toBe(true);
+            expect(
+              await handler?.(reqForUser('editor')),
+              `${collection.slug}.${operation}.editor`,
+            ).toEqual({ [ownerField]: { equals: 1 } });
+            await Promise.all(
+              (
+                ['director', 'team-manager', 'treasurer', 'member'] as const
+              ).map(async (role) => {
+                expect(
+                  await handler?.(reqForUser(role)),
+                  `${collection.slug}.${operation}.${role}`,
+                ).toBe(false);
+              }),
+            );
+            expect(
+              await handler?.(reqForUser()),
+              `${collection.slug}.${operation}.anon`,
             ).toBe(false);
-          },
+          }),
         );
-        expect(
-          handler?.(reqForUser()),
-          `${collection.slug}.${operation}.anon`,
-        ).toBe(false);
-      });
-    });
+      }),
+    );
 
     expect(Media.upload).toMatchObject({
       pasteURL: false,
@@ -269,16 +283,16 @@ describe('core Payload domain model', () => {
 
     await userRoles.reduce(async (previous, role) => {
       await previous;
-      expect(Leagues.access?.read?.(reqForUser(role)), role).toBe(
+      expect(await Leagues.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'director', 'team-manager'].includes(role),
       );
-      expect(TeamEvents.access?.read?.(reqForUser(role)), role).toBe(
+      expect(await TeamEvents.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'team-manager', 'member'].includes(role),
       );
-      expect(Teams.access?.read?.(reqForUser(role)), role).toBe(
+      expect(await Teams.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'director', 'team-manager', 'member'].includes(role),
       );
-      expect(Venues.access?.read?.(reqForUser(role)), role).toBe(
+      expect(await Venues.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'director', 'team-manager', 'member'].includes(role),
       );
       expect(
@@ -376,7 +390,7 @@ describe('core Payload domain model', () => {
     });
   });
 
-  it('protects sensitive fields with field-level access controls', () => {
+  it('protects sensitive fields with field-level access controls', async () => {
     const rolesField = findField(Users, 'roles');
     expect(rolesField).toMatchObject({
       type: 'json',
@@ -398,19 +412,21 @@ describe('core Payload domain model', () => {
       },
     });
 
-    ['contactEmail', 'contactPhone'].forEach((fieldName) => {
-      const field = findField(Teams, fieldName);
-      const readAccess =
-        field && 'access' in field ? field.access?.read : undefined;
-      expect(typeof readAccess).toBe('function');
-      expect(readAccess?.(reqForUser('administrator'))).toBe(true);
-      expect(readAccess?.(reqForUser('team-manager'))).toBe(true);
-      expect(readAccess?.(reqForUser('director'))).toBe(false);
-      expect(readAccess?.(reqForUser('treasurer'))).toBe(false);
-      expect(readAccess?.(reqForUser('editor'))).toBe(false);
-      expect(readAccess?.(reqForUser('member'))).toBe(false);
-      expect(readAccess?.(reqForUser())).toBe(false);
-    });
+    await Promise.all(
+      ['contactEmail', 'contactPhone'].map(async (fieldName) => {
+        const field = findField(Teams, fieldName);
+        const readAccess =
+          field && 'access' in field ? field.access?.read : undefined;
+        expect(typeof readAccess).toBe('function');
+        expect(await readAccess?.(reqForUser('administrator'))).toBe(true);
+        expect(await readAccess?.(reqForUser('team-manager'))).toBe(true);
+        expect(await readAccess?.(reqForUser('director'))).toBe(false);
+        expect(await readAccess?.(reqForUser('treasurer'))).toBe(false);
+        expect(await readAccess?.(reqForUser('editor'))).toBe(false);
+        expect(await readAccess?.(reqForUser('member'))).toBe(false);
+        expect(await readAccess?.(reqForUser())).toBe(false);
+      }),
+    );
 
     collections
       .filter((collection) => collection !== SourceRecords)
