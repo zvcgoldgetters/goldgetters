@@ -12,6 +12,24 @@ export default defineConfig({
     outputFile: {
       junit: 'test-results/vitest.xml',
     },
+    coverage: {
+      enabled: true,
+      provider: 'v8',
+      reporter: ['text', 'json-summary'],
+      include: [
+        'app/**/api/**/*.{ts,tsx}',
+        'features/**/*.{ts,tsx}',
+        'lib/**/*.{ts,tsx}',
+        'payload/**/*.{ts,tsx}',
+      ],
+      exclude: ['**/*.test.*', '**/*.integration.test.*'],
+      thresholds: {
+        statements: 88,
+        branches: 82,
+        functions: 95,
+        lines: 88,
+      },
+    },
   },
   resolve: {
     alias: {
