@@ -15,7 +15,7 @@ export default defineConfig({
     coverage: {
       enabled: true,
       provider: 'v8',
-      reporter: ['text', 'json-summary'],
+      reporter: ['text', 'json-summary', 'html'],
       include: [
         'app/**/api/**/*.{ts,tsx}',
         'features/**/*.{ts,tsx}',
