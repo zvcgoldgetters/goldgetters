@@ -14,8 +14,8 @@ export default defineConfig({
     },
     coverage: {
       enabled: true,
-      provider: 'v8',
-      reporter: ['text', 'json-summary', 'html'],
+      provider: 'custom',
+      customProviderModule: 'vitest-monocart-coverage',
       include: [
         'app/**/api/**/*.{ts,tsx}',
         'features/**/*.{ts,tsx}',
