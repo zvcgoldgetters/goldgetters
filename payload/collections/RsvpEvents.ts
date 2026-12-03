@@ -1,8 +1,10 @@
 import {
   APIError,
+  type CollectionAfterDeleteHook,
   type CollectionBeforeChangeHook,
   type CollectionBeforeDeleteHook,
   type CollectionConfig,
+  type TypeWithID,
 } from 'payload';
 import {
   allowRolesField,
@@ -92,6 +94,28 @@ const preventDeleteWithRsvpResponses: CollectionBeforeDeleteHook = async ({
   }
 };
 
+const resetMatchRsvpSetupPendingAfterDelete: CollectionAfterDeleteHook<
+  TypeWithID & {
+    match?: unknown;
+  }
+> = async ({ doc, req }) => {
+  if (req.context.skipRsvpPendingReset) {
+    return doc;
+  }
+  const matchId = extractRelationId(doc.match);
+  if (matchId === undefined) {
+    return doc;
+  }
+  await req.payload.update({
+    collection: 'matches',
+    id: matchId,
+    data: { rsvpSetupPending: true },
+    overrideAccess: true,
+    req,
+  });
+  return doc;
+};
+
 export const RsvpEvents: CollectionConfig = {
   slug: 'rsvp-events',
   endpoints: [openRsvps, attendingNames],
@@ -114,6 +138,7 @@ export const RsvpEvents: CollectionConfig = {
   hooks: {
     beforeChange: [preserveMatchWithRsvpHistory],
     beforeDelete: [preventDeleteWithRsvpResponses],
+    afterDelete: [resetMatchRsvpSetupPendingAfterDelete],
   },
   fields: [
     {

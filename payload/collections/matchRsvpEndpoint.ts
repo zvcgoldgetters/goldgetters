@@ -21,9 +21,22 @@ export const retryMatchInvitations: Endpoint = {
       depth: 0,
     });
     if (match.rsvpSetupPending === false) {
-      return Response.json({ ready: true });
+      const existing = await req.payload.find({
+        collection: 'rsvp-events',
+        depth: 0,
+        limit: 1,
+        overrideAccess: true,
+        req,
+        where: { match: { equals: match.id } },
+      });
+      if (existing.docs.length > 0) {
+        return Response.json({ ready: true });
+      }
     }
-    await recoverMatchInvitations({ req, matchId: match.id });
+    await recoverMatchInvitations({
+      req,
+      matchId: typeof match.id === 'number' ? match.id : Number(match.id),
+    });
     return Response.json({ ready: true });
   },
 };

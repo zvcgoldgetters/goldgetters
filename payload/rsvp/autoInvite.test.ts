@@ -239,6 +239,87 @@ describe('automatic RSVP invitations', () => {
   );
 
   it(
+    'resets readiness when an empty RSVP event is deleted so retrying recreates it',
+    async () => {
+      const { payload } = await state;
+      const { createLocalReq } = await import('payload');
+      const { primeRequestRoles } = await import('../access/requestRoles');
+      const { retryMatchInvitations } =
+        await import('../collections/matchRsvpEndpoint');
+      const match = await payload.create({
+        collection: 'matches',
+        data: {
+          title: 'Deleted empty event',
+          date: '2099-01-02T20:00:00.000Z',
+        },
+        overrideAccess: true,
+      });
+      const makeReq = async () => {
+        const localReq = await createLocalReq(
+          {
+            user: {
+              id: 1,
+              email: 'manager@example.test',
+              createdAt: '2026-01-01T00:00:00.000Z',
+              updatedAt: '2026-01-01T00:00:00.000Z',
+              roles: ['team-manager'],
+              collection: 'users',
+            },
+            req: { routeParams: { id: String(match.id) } },
+          },
+          payload,
+        );
+        primeRequestRoles(localReq, ['team-manager']);
+        return localReq;
+      };
+      const firstResponse = await retryMatchInvitations.handler(
+        await makeReq(),
+      );
+      expect(firstResponse.status).toBe(200);
+      expect(await firstResponse.json()).toEqual({ ready: true });
+
+      const initialEvents = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      expect(initialEvents.docs).toHaveLength(1);
+
+      await payload.delete({
+        collection: 'rsvp-events',
+        id: initialEvents.docs[0].id,
+        overrideAccess: true,
+      });
+      const matchAfterDelete = await payload.findByID({
+        collection: 'matches',
+        id: match.id,
+        overrideAccess: true,
+      });
+      expect(matchAfterDelete.rsvpSetupPending).toBe(true);
+
+      const retryResponse = await retryMatchInvitations.handler(
+        await makeReq(),
+      );
+      expect(retryResponse.status).toBe(200);
+      expect(await retryResponse.json()).toEqual({ ready: true });
+
+      const recreatedEvents = await payload.find({
+        collection: 'rsvp-events',
+        where: { match: { equals: match.id } },
+        overrideAccess: true,
+      });
+      expect(recreatedEvents.docs).toHaveLength(1);
+
+      await payload.delete({
+        collection: 'matches',
+        id: match.id,
+        overrideAccess: true,
+      });
+    },
+    testTimeout,
+  );
+
+  it(
     'invites active linked players only, with response none and invitedAt, without opening RSVPs',
     async () => {
       const { payload } = await state;

@@ -115,6 +115,7 @@ const deleteLinkedEvent: CollectionBeforeDeleteHook = async ({ id, req }) => {
     await previous;
     await req.payload.delete({
       collection: 'rsvp-events',
+      context: { ...req.context, skipRsvpPendingReset: true },
       id: event.id,
       overrideAccess: true,
       req,
