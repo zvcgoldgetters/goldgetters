@@ -85,34 +85,15 @@ jobs:
       - name: Append Vitest coverage markdown summary
         if: always()
         run: |
-          if [ -f "coverage/coverage-summary.json" ]; then
-            node -e '
-              const fs = require("fs");
-              const summary = JSON.parse(fs.readFileSync("coverage/coverage-summary.json", "utf8"));
-              const total = summary.total || {};
-              const metrics = [
-                ["Statements", "statements"],
-                ["Branches", "branches"],
-                ["Functions", "functions"],
-                ["Lines", "lines"],
-              ];
-              const rows = metrics.map(([label, key]) => {
-                const entry = total[key] || { pct: 0, covered: 0, total: 0 };
-                const uncovered = Math.max(0, entry.total - entry.covered);
-                return `| ${label} | ${entry.pct.toFixed(2)}% | ${entry.covered} | ${uncovered} | ${entry.total} |`;
-              });
-              const md = [
-                "### Coverage Report - Vitest Coverage Report",
-                "",
-                "| Name | Coverage % | Covered | Uncovered | Total |",
-                "| :--- | ---: | ---: | ---: | ---: |",
-                ...rows,
-                "",
-              ].join("\n");
-              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md);
-            '
+          if [ -d "coverage" ]; then
+            MD_FILE=$(find coverage -type f -name "coverage-summary.md" | head -n 1)
           else
-            echo "Vitest coverage summary file not found in coverage/" >> "$GITHUB_STEP_SUMMARY"
+            MD_FILE=""
+          fi
+          if [ -n "$MD_FILE" ]; then
+            cat "$MD_FILE" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Coverage summary file not found in coverage/" >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload Vitest coverage report artifact
