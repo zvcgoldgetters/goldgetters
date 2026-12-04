@@ -73,12 +73,12 @@ database.
 ## Scripts
 
 - `npm run dev` - start local development server
-- `npm run build` - run pending Payload migrations, then build Next.js
-- `npm run ci` - CI-equivalent build (`payload migrate && next build`)
+- `npm run build` - generate Payload types, run pending migrations, then build Next.js
+- `npm run ci` - CI-equivalent build
 - `npm run migrate:status` - show applied and pending Payload migrations
 - `npm run start` - start production server
 - `npm run lint` - run ESLint
-- `npm run typecheck` - run the native TypeScript 7 compiler
+- `npm run typecheck` - generate Payload types and run TypeScript
 - `npm run format` - run Prettier write
 - `npm run format:check` - run Prettier check
 - `npm run test` - run Vitest unit/integration tests
