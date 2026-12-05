@@ -30,9 +30,10 @@ import { News } from './News';
 import { Players } from './Players';
 import { Previews } from './Previews';
 import { Reports } from './Reports';
+import { RsvpEvents } from './RsvpEvents';
+import { RsvpResponses } from './RsvpResponses';
 import { Seasons } from './Seasons';
 import { SourceRecords } from './SourceRecords';
-import { TeamEvents } from './TeamEvents';
 import { Teams } from './Teams';
 import { Users } from './Users';
 import { Venues } from './Venues';
@@ -45,7 +46,8 @@ const collections = [
   Leagues,
   Seasons,
   Matches,
-  TeamEvents,
+  RsvpEvents,
+  RsvpResponses,
   Reports,
   Previews,
   News,
@@ -137,7 +139,8 @@ describe('core Payload domain model', () => {
       'leagues',
       'seasons',
       'matches',
-      'team-events',
+      'rsvp-events',
+      'rsvp-responses',
       'reports',
       'previews',
       'news',
@@ -270,11 +273,13 @@ describe('core Payload domain model', () => {
       expect(collection.access?.delete).toBe(isDirector);
     });
 
-    [Matches, TeamEvents, Teams, Venues].forEach((collection) => {
+    [Matches, Teams, Venues].forEach((collection) => {
       expect(collection.access?.create).toBe(isTeamManager);
       expect(collection.access?.update).toBe(isTeamManager);
       expect(collection.access?.delete).toBe(isTeamManager);
     });
+    expect(RsvpEvents.access?.create).toBe(isTeamManager);
+    expect(RsvpEvents.access?.delete).toBe(isTeamManager);
 
     expect(clubSettings.access?.read).toBe(isDirector);
     expect(clubSettings.access?.update).toBe(isDirector);
@@ -285,9 +290,6 @@ describe('core Payload domain model', () => {
       await previous;
       expect(await Leagues.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'director', 'team-manager'].includes(role),
-      );
-      expect(await TeamEvents.access?.read?.(reqForUser(role)), role).toBe(
-        ['administrator', 'team-manager', 'member'].includes(role),
       );
       expect(await Teams.access?.read?.(reqForUser(role)), role).toBe(
         ['administrator', 'director', 'team-manager', 'member'].includes(role),
@@ -356,7 +358,7 @@ describe('core Payload domain model', () => {
     collections.forEach((collection) => {
       expect(adminHiddenCheck(collection, 'administrator')).toBe(false);
       expect(adminHiddenCheck(collection, 'member')).toBe(
-        collection !== TeamEvents && collection !== Bookings,
+        collection !== Bookings,
       );
     });
 
@@ -373,12 +375,14 @@ describe('core Payload domain model', () => {
       expect(adminHiddenCheck(collection, 'treasurer')).toBe(true);
     });
 
-    [Matches, TeamEvents, Teams, Venues].forEach((collection) => {
-      expect(adminHiddenCheck(collection, 'team-manager')).toBe(false);
-      expect(adminHiddenCheck(collection, 'director')).toBe(true);
-      expect(adminHiddenCheck(collection, 'editor')).toBe(true);
-      expect(adminHiddenCheck(collection, 'treasurer')).toBe(true);
-    });
+    [Matches, RsvpEvents, RsvpResponses, Teams, Venues].forEach(
+      (collection) => {
+        expect(adminHiddenCheck(collection, 'team-manager')).toBe(false);
+        expect(adminHiddenCheck(collection, 'director')).toBe(true);
+        expect(adminHiddenCheck(collection, 'editor')).toBe(true);
+        expect(adminHiddenCheck(collection, 'treasurer')).toBe(true);
+      },
+    );
 
     expect(adminHiddenCheck(Users, 'director')).toBe(false);
     expect(adminHiddenCheck(SourceRecords, 'director')).toBe(true);
@@ -431,7 +435,14 @@ describe('core Payload domain model', () => {
     collections
       .filter((collection) => collection !== SourceRecords)
       .forEach((collection) => {
-        ['sourceId', 'sourceType', 'sourceUpdatedAt'].forEach((fieldName) => {
+        [
+          'sourceId',
+          'sourceType',
+          'sourceUpdatedAt',
+          'sourceRid',
+          'sourceNid',
+          'sourceInviteId',
+        ].forEach((fieldName) => {
           expect(findField(collection, fieldName)).toBeUndefined();
         });
       });
@@ -523,7 +534,23 @@ describe('core Payload domain model', () => {
           'events',
         ],
       ],
-      [TeamEvents, ['title', 'date', 'type', 'team', 'venue']],
+      [RsvpEvents, ['displayTitle', 'match', 'allowMaybe', 'invitationSentAt']],
+      [
+        RsvpResponses,
+        [
+          'rsvpEvent',
+          'user',
+          'response',
+          'comment',
+          'invitedAt',
+          'receivedAt',
+          'respondedAt',
+          'tokenHash',
+          'tokenExpiresAt',
+          'tokenRevokedAt',
+          'tokenLastUsedAt',
+        ],
+      ],
       [News, ['title', 'slug', 'body', 'author', 'image', 'publishedAt']],
       [
         Bookings,
@@ -547,11 +574,6 @@ describe('core Payload domain model', () => {
       type: 'select',
       defaultValue: 'scheduled',
       options: ['scheduled', 'played', 'postponed', 'cancelled'],
-    });
-    expect(findField(TeamEvents, 'type')).toMatchObject({
-      type: 'select',
-      required: true,
-      options: ['training', 'tournament', 'other'],
     });
     expect(findField(Bookings, 'status')).toMatchObject({
       type: 'select',

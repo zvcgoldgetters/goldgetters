@@ -279,9 +279,10 @@ const syncRoleGrantAfterChange: CollectionAfterChangeHook<UserDoc> = async ({
     if (req.context.skipRoleGrantBootstrap) {
       return doc;
     }
+    const roles = hasUniqueValidRoles(doc.roles) ? doc.roles : [];
     await req.payload.create({
       collection: 'role-grants',
-      data: { user: doc.id, roles: doc.roles },
+      data: { user: Number(doc.id), roles },
       overrideAccess: true,
       req,
     });
@@ -310,18 +311,19 @@ const syncRoleGrantAfterChange: CollectionAfterChangeHook<UserDoc> = async ({
   }
 
   try {
+    const roles = hasUniqueValidRoles(doc.roles) ? doc.roles : [];
     if (grant) {
       await req.payload.update({
         collection: 'role-grants',
         id: grant.id,
-        data: { roles: doc.roles },
+        data: { roles },
         overrideAccess: true,
         req,
       });
     } else {
       await req.payload.create({
         collection: 'role-grants',
-        data: { user: doc.id, roles: doc.roles },
+        data: { user: Number(doc.id), roles },
         overrideAccess: true,
         req,
       });

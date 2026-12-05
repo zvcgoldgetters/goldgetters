@@ -1,16 +1,20 @@
-import type {
-  CollectionConfig,
-  RelationshipFieldValidation,
-  SelectFieldValidation,
+import {
+  type CollectionBeforeDeleteHook,
+  type CollectionAfterChangeHook,
+  type CollectionConfig,
+  type RelationshipFieldValidation,
+  type SelectFieldValidation,
 } from 'payload';
 import {
   createCollectionAccess,
+  denyAllField,
   extractRelationId,
   hasAnyAssignedRole,
   hideFromAdminUnlessRoles,
   isTeamManager,
 } from '../access/roles';
 import { relationship } from './shared';
+import { retryMatchInvitations } from './matchRsvpEndpoint';
 
 const maxMatchMinute = 120;
 
@@ -75,11 +79,63 @@ const validateOwnGoal: SelectFieldValidation = (value, { siblingData }) => {
   return true;
 };
 
+const createRsvpEvent: CollectionAfterChangeHook<{ id: number }> = async ({
+  doc,
+  operation,
+  req,
+}) => {
+  if (operation === 'create' && req.context.skipRsvpAutoInvite) {
+    await req.payload.create({
+      collection: 'rsvp-events',
+      data: { match: doc.id },
+      overrideAccess: true,
+      req,
+    });
+    await req.payload.update({
+      collection: 'matches',
+      id: doc.id,
+      data: { rsvpSetupPending: false },
+      overrideAccess: true,
+      req,
+    });
+  }
+  return doc;
+};
+
+const deleteLinkedEvent: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  const linked = await req.payload.find({
+    collection: 'rsvp-events',
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+    req,
+    where: { match: { equals: id } },
+  });
+  await linked.docs.reduce(async (previous, event) => {
+    await previous;
+    await req.payload.delete({
+      collection: 'rsvp-events',
+      context: { ...req.context, skipRsvpPendingReset: true },
+      id: event.id,
+      overrideAccess: true,
+      req,
+    });
+  }, Promise.resolve());
+};
+
 export const Matches: CollectionConfig = {
   slug: 'matches',
+  endpoints: [retryMatchInvitations],
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['date', 'homeTeam', 'awayTeam'],
+    defaultColumns: ['date', 'homeTeam', 'awayTeam', 'rsvpSetupPending'],
+    components: {
+      edit: {
+        beforeDocumentControls: [
+          '/payload/components/RetryInvitations#RetryInvitations',
+        ],
+      },
+    },
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
   },
   access: createCollectionAccess({
@@ -88,9 +144,25 @@ export const Matches: CollectionConfig = {
     update: isTeamManager,
     delete: isTeamManager,
   }),
+  hooks: {
+    afterChange: [createRsvpEvent],
+    beforeDelete: [deleteLinkedEvent],
+  },
   fields: [
+    {
+      name: 'rsvpSetupPending',
+      type: 'checkbox',
+      defaultValue: true,
+      admin: { readOnly: true },
+      access: { create: denyAllField, update: denyAllField },
+    },
     { name: 'title', type: 'text', required: true },
-    { name: 'date', type: 'date', required: true },
+    {
+      name: 'date',
+      type: 'date',
+      required: true,
+      admin: { date: { pickerAppearance: 'dayAndTime' } },
+    },
     relationship('season', 'seasons'),
     relationship('league', 'leagues'),
     relationship('homeTeam', 'teams'),

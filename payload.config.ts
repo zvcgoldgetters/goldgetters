@@ -13,9 +13,10 @@ import { Players } from './payload/collections/Players';
 import { Previews } from './payload/collections/Previews';
 import { Reports } from './payload/collections/Reports';
 import { RoleGrants } from './payload/collections/RoleGrants';
+import { RsvpEvents } from './payload/collections/RsvpEvents';
+import { RsvpResponses } from './payload/collections/RsvpResponses';
 import { Seasons } from './payload/collections/Seasons';
 import { SourceRecords } from './payload/collections/SourceRecords';
-import { TeamEvents } from './payload/collections/TeamEvents';
 import { Teams } from './payload/collections/Teams';
 import { Users } from './payload/collections/Users';
 import { Venues } from './payload/collections/Venues';
@@ -61,7 +62,8 @@ export default buildConfig({
     Leagues,
     Seasons,
     Matches,
-    TeamEvents,
+    RsvpEvents,
+    RsvpResponses,
     Reports,
     Previews,
     News,

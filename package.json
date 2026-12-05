@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "payload migrate && next build",
-    "ci": "payload migrate && next build",
-    "typecheck": "tsc --noEmit",
+    "build": "npm run generate:types && payload migrate && next build",
+    "ci": "npm run build",
+    "typecheck": "npm run generate:types && tsc --noEmit",
     "generate:types": "payload generate:types",
     "start": "next start",
     "lint": "eslint",
