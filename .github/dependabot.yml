@@ -53,28 +53,25 @@ updates:
           - 'tw-animate-css'
           - 'class-variance-authority'
           - 'clsx'
-      testing:
-        dependency-type: 'development'
-        patterns:
-          - '@playwright/test'
-          - '@testing-library/*'
-          - '@vitejs/*'
-          - 'jsdom'
-          - 'monocart-reporter'
-          - 'vitest'
-      lint-format:
+      lint-format-testing:
         dependency-type: 'development'
         patterns:
           - '@eslint/*'
           - '@pellegrims/eslint-config-base'
+          - '@playwright/test'
           - '@shadcn/lint'
-          - '@typescript-eslint/*'
+          - '@testing-library/*'
           - '@types/node'
+          - '@typescript-eslint/*'
+          - '@vitejs/*'
           - 'eslint'
           - 'husky'
+          - 'jsdom'
           - 'lint-staged'
+          - 'monocart-reporter'
           - 'prettier'
           - 'typescript'
+          - 'vitest'
       runtime-libraries:
         patterns:
           - '@types/nodemailer'
