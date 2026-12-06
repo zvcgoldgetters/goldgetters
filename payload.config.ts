@@ -5,6 +5,7 @@ import { sqliteAdapter } from '@payloadcms/db-sqlite';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import { Albums } from './payload/collections/Albums';
 import { Bookings } from './payload/collections/Bookings';
+import { ImportRuns } from './payload/collections/ImportRuns';
 import { Leagues } from './payload/collections/Leagues';
 import { Matches } from './payload/collections/Matches';
 import { Media } from './payload/collections/Media';
@@ -69,6 +70,7 @@ export default buildConfig({
     Media,
     Bookings,
     SourceRecords,
+    ImportRuns,
   ].map(withDefaultDenyCollectionAccess),
   globals: [clubSettings].map(withDefaultDenyGlobalAccess),
   editor: lexicalEditor(),
@@ -89,6 +91,9 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: sqliteAdapter({
+    // Import operations need target and source mapping writes to commit together.
+    transactionOptions:
+      process.env.PAYLOAD_IMPORT_TRANSACTIONS === 'true' ? {} : false,
     client: {
       url: serverEnv.databaseUri,
       authToken: serverEnv.databaseAuthToken,

@@ -21,6 +21,7 @@ describe('Payload schema setup', () => {
       '20261129_130724_match_events_and_appearances',
       '20261202_105906_role_grants',
       '20261202_130000_backfill_role_grants',
+      '20261205_220038_import_runs_generated',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
@@ -125,6 +126,7 @@ describe('Payload schema setup', () => {
       'media',
       'bookings',
       'source-records',
+      'import-runs',
       'payload-kv',
       'payload-preferences',
       'payload-migrations',
