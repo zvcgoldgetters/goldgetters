@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { isUserRole } from '../../payload/access/roles';
 import type { ImportRecord } from './payload-adapter';
 
 const supported = new Set([
@@ -11,6 +12,7 @@ const supported = new Set([
   'seasons',
   'players',
   'drupal-user-players',
+  'drupal-users',
 ]);
 const environments = new Set(['local', 'development', 'staging', 'production']);
 
@@ -59,6 +61,71 @@ function projectDrupalUser(value: unknown): Record<string, unknown> {
     ['source_type']: 'drupal-user-player',
     ['source_id']: String(value.uid),
     data: { name: playerName, status },
+  };
+}
+
+/** Convert an explicitly reviewed Drupal auth user projection, not a raw user dump. */
+function projectDrupalAuthUser(value: unknown): Record<string, unknown> {
+  if (
+    !object(value) ||
+    Object.keys(value).some(
+      (key) =>
+        ![
+          'uid',
+          'email',
+          'display_name',
+          'roles',
+          'existing_user_id',
+          'updated_at',
+        ].includes(key),
+    )
+  ) {
+    throw new Error('Invalid Drupal auth user projection');
+  }
+  if (
+    typeof value.uid !== 'number' ||
+    !Number.isSafeInteger(value.uid) ||
+    value.uid <= 0
+  ) {
+    throw new Error('Invalid Drupal user ID');
+  }
+  const email = required(value.email).trim().toLowerCase();
+  if (!email.includes('@') || /\s/.test(email)) {
+    throw new Error('Invalid Drupal user email');
+  }
+  const displayName = required(value.display_name).trim();
+  if (!Array.isArray(value.roles) || value.roles.length === 0) {
+    throw new Error('Invalid Drupal user roles');
+  }
+  const roles = value.roles.map((role) => {
+    if (typeof role !== 'string' || !isUserRole(role)) {
+      throw new Error('Invalid Drupal user roles');
+    }
+    return role;
+  });
+  if (new Set(roles).size !== roles.length) {
+    throw new Error('Duplicate Drupal user roles');
+  }
+  let existingTargetId: string | undefined;
+  if (typeof value.existing_user_id === 'number') {
+    if (
+      !Number.isSafeInteger(value.existing_user_id) ||
+      value.existing_user_id <= 0
+    ) {
+      throw new Error('Invalid existing user ID');
+    }
+    existingTargetId = String(value.existing_user_id);
+  } else if (value.existing_user_id !== undefined) {
+    existingTargetId = required(value.existing_user_id);
+  }
+  return {
+    ['source_type']: 'drupal-user',
+    ['source_id']: String(value.uid),
+    ...(existingTargetId ? { ['existing_target_id']: existingTargetId } : {}),
+    ...(value.updated_at !== undefined
+      ? { ['updated_at']: value.updated_at }
+      : {}),
+    data: { name: displayName, displayName, email, roles },
   };
 }
 
@@ -129,7 +196,11 @@ export async function loadPayloadInput(configPath: string) {
     if (!supported.has(inputName)) {
       throw new Error(`Unsupported target collection: ${inputName}`);
     }
-    const name = inputName === 'drupal-user-players' ? 'players' : inputName;
+    const collectionAliases = new Map([
+      ['drupal-user-players', 'players'],
+      ['drupal-users', 'users'],
+    ]);
+    const name = collectionAliases.get(inputName) ?? inputName;
     const content = verified.get(resolve(required(collection.path)));
     if (!content) {
       throw new Error('Collection input is not a verified artifact');
@@ -148,8 +219,15 @@ export async function loadPayloadInput(configPath: string) {
     }
     const rows: unknown[] = Array.isArray(values) ? values : [values];
     for (const input of rows) {
-      const row =
-        inputName === 'drupal-user-players' ? projectDrupalUser(input) : input;
+      const projectors = new Map<
+        string,
+        (value: unknown) => Record<string, unknown>
+      >([
+        ['drupal-user-players', projectDrupalUser],
+        ['drupal-users', projectDrupalAuthUser],
+      ]);
+      const projector = projectors.get(inputName);
+      const row = projector ? projector(input) : input;
       if (!object(row) || !object(row.data)) {
         throw new Error('Invalid source record');
       }
@@ -199,6 +277,9 @@ export async function loadPayloadInput(configPath: string) {
         inputName !== 'drupal-user-players'
       ) {
         throw new Error('Reserved player source type');
+      }
+      if (sourceType === 'drupal-user' && inputName !== 'drupal-users') {
+        throw new Error('Reserved user source type');
       }
       const identity = JSON.stringify([sourceType, sourceId]);
       if (identities.has(identity)) {
@@ -264,6 +345,9 @@ export async function loadPayloadInput(configPath: string) {
         collection: name as ImportRecord['collection'],
         sourceType,
         sourceId,
+        ...(row.existing_target_id === undefined
+          ? {}
+          : { existingTargetId: required(row.existing_target_id) }),
         sourceUpdatedAt:
           row.updated_at === undefined ? undefined : required(row.updated_at),
         data: { ...data, name: nameValue },

@@ -257,4 +257,85 @@ describe('Payload importer input', () => {
       ),
     ).rejects.toThrow('Invalid season team reconciliation');
   });
+
+  it('validates drupal-users projections, crosswalk IDs, and reserved source type', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'users.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const loadUsers = async (
+      row: Record<string, unknown>,
+      collection = 'drupal-users',
+    ) => {
+      const content = JSON.stringify([row]);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: collection, path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const loaded = await loadUsers({
+      uid: 20,
+      email: ' Synthetic@Example.Invalid ',
+      ['display_name']: 'Synthetic User',
+      roles: ['treasurer', 'member'],
+      ['existing_user_id']: 5,
+    });
+    expect(loaded.records[0]).toMatchObject({
+      collection: 'users',
+      sourceType: 'drupal-user',
+      sourceId: '20',
+      existingTargetId: '5',
+      data: {
+        email: 'synthetic@example.invalid',
+        displayName: 'Synthetic User',
+        roles: ['treasurer', 'member'],
+      },
+    });
+    await expect(
+      loadUsers({
+        uid: 20,
+        email: 'bad-email',
+        ['display_name']: 'Synthetic User',
+        roles: ['member'],
+      }),
+    ).rejects.toThrow('Invalid Drupal user email');
+    await expect(
+      loadUsers({
+        uid: 20,
+        email: 'synthetic@example.invalid',
+        ['display_name']: 'Synthetic User',
+        roles: ['member', 'member'],
+      }),
+    ).rejects.toThrow('Duplicate Drupal user roles');
+    await expect(
+      loadUsers(
+        {
+          ['source_type']: 'drupal-user',
+          ['source_id']: '20',
+          data: { name: 'Synthetic' },
+        },
+        'teams',
+      ),
+    ).rejects.toThrow('Reserved user source type');
+  });
 });

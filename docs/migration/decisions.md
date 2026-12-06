@@ -43,7 +43,9 @@
 ## Players and users
 
 - Users and players are separate concepts in Payload.
-- Migrate active editorial/admin users as Payload auth users; use password resets rather than importing password hashes.
+- Migrate active (`uid > 0`, `status = 1`) `speler` and editorial/board/admin Drupal users as Payload auth users via a reviewed private projection (`drupal-users`), excluding `supporter`-only and role-less accounts; use password resets rather than importing password hashes.
+- Map Drupal roles to Payload roles: `penningmeester` → `treasurer`; `verslaggever`, `artikelschrijver`, `fotograaf` → `editor`; `organisator`, `afgevaardigde` → `team-manager` (`director` assigned explicitly); `speler` → `member`; `administrator` requires explicit per-UID allowlisting.
+- Key imported accounts by Drupal `uid` (`sourceType: 'drupal-user'`), require an explicit crosswalk for already-bootstrapped Payload emails, and auto-link `Players.user` by matching Drupal `uid` (`drupal-user-player` ↔ `drupal-user`) without overwriting manually set `Players.user` links.
 - Preserve inactive players because match events, goals, assists, cards, and RSVP history may reference them.
 - Player `reserve` is a current status, not season history.
 - The public team page displays separate core and reserve lists and only active players.

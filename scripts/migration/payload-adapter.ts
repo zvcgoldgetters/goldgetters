@@ -1,4 +1,5 @@
 /* eslint-disable functional/no-loop-statements, functional/immutable-data -- Resolve references sequentially in one transaction. */
+import { randomBytes } from 'node:crypto';
 import {
   commitTransaction,
   createLocalReq,
@@ -7,6 +8,7 @@ import {
   type Payload,
   type PayloadRequest,
 } from 'payload';
+import { findRoleGrantForUser } from '../../payload/access/roleGrants';
 
 /** A source reference identifies a Payload relationship through source-records. */
 export type SourceReference = {
@@ -20,7 +22,8 @@ export type ImportRecord = {
   sourceType: string;
   sourceId: string;
   sourceUpdatedAt?: string;
-  collection: 'teams' | 'venues' | 'leagues' | 'seasons' | 'players';
+  existingTargetId?: string;
+  collection: 'teams' | 'venues' | 'leagues' | 'seasons' | 'players' | 'users';
   data: Record<string, unknown> & { name: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
@@ -116,15 +119,28 @@ export async function assertProjectionTargetSafe(
 }
 
 /** Protect the reserved UID namespace even when callers bypass the JSON loader. */
+function isPositiveCanonicalId(value: string): boolean {
+  return (
+    Number.isSafeInteger(Number(value)) &&
+    Number(value) > 0 &&
+    String(Number(value)) === value
+  );
+}
+
 export function assertImportIdentity(record: ImportRecord): void {
   if (
     record.sourceType === 'drupal-user-player' &&
-    (record.collection !== 'players' ||
-      !Number.isSafeInteger(Number(record.sourceId)) ||
-      Number(record.sourceId) <= 0 ||
-      String(Number(record.sourceId)) !== record.sourceId)
+    (record.collection !== 'players' || !isPositiveCanonicalId(record.sourceId))
   ) {
     throw new Error('Invalid Drupal user player identity');
+  }
+  if (
+    (record.sourceType === 'drupal-user' || record.collection === 'users') &&
+    (record.sourceType !== 'drupal-user' ||
+      record.collection !== 'users' ||
+      !isPositiveCanonicalId(record.sourceId))
+  ) {
+    throw new Error('Invalid Drupal user identity');
   }
 }
 
@@ -217,6 +233,20 @@ async function resolveReferences(
   return { data, unresolved };
 }
 
+function recordComparisonData(
+  record: ImportRecord,
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  if (record.collection !== 'users') {
+    return data;
+  }
+  return {
+    email: data.email,
+    displayName: data.displayName,
+    roles: data.roles,
+  };
+}
+
 async function targetUnchanged(
   payload: Payload,
   req: PayloadRequest,
@@ -231,9 +261,20 @@ async function targetUnchanged(
     req,
     overrideAccess: true,
   });
+  if (record.collection === 'users') {
+    const grant = await findRoleGrantForUser({
+      payload,
+      req,
+      userId: mapping.targetId,
+    }).catch(() => null);
+    if (!grant || JSON.stringify(grant.roles) !== JSON.stringify(data.roles)) {
+      return false;
+    }
+  }
+  const expected = recordComparisonData(record, data);
   return (
     (mapping.sourceUpdatedAt ?? undefined) === record.sourceUpdatedAt &&
-    Object.entries(data).every(
+    Object.entries(expected).every(
       ([key, value]) =>
         JSON.stringify((current as unknown as Record<string, unknown>)[key]) ===
         JSON.stringify(value),
@@ -323,6 +364,175 @@ async function reconcileSeasonTeams(
   };
 }
 
+function readStringField(doc: unknown, key: string): string {
+  if (typeof doc !== 'object' || doc === null || !(key in doc)) {
+    return '';
+  }
+  const value = (doc as Record<string, unknown>)[key];
+  return typeof value === 'string' ? value : '';
+}
+
+function readRelationId(doc: unknown, key: string): number | string | null {
+  if (typeof doc !== 'object' || doc === null || !(key in doc)) {
+    return null;
+  }
+  const value = (doc as Record<string, unknown>)[key];
+  if (typeof value === 'number' || typeof value === 'string') {
+    return value;
+  }
+  if (typeof value === 'object' && value !== null && 'id' in value) {
+    const id = (value as Record<string, unknown>).id;
+    return typeof id === 'number' || typeof id === 'string' ? id : null;
+  }
+  return null;
+}
+
+async function resolveUserCrosswalkTarget(
+  payload: Payload,
+  req: PayloadRequest,
+  record: ImportRecord,
+  mapping: Awaited<ReturnType<typeof findMapping>>,
+): Promise<string | undefined> {
+  if (record.collection !== 'users') {
+    return undefined;
+  }
+  const email =
+    typeof record.data.email === 'string'
+      ? record.data.email.toLowerCase()
+      : '';
+  const byEmail = await payload.find({
+    collection: 'users',
+    where: { email: { equals: email } },
+    limit: 2,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+  if (mapping) {
+    if (byEmail.docs.some((doc) => String(doc.id) !== mapping.targetId)) {
+      throw new Error('User email belongs to another account');
+    }
+    return undefined;
+  }
+  if (!record.existingTargetId) {
+    if (byEmail.docs.length > 0) {
+      throw new Error('Existing user email requires explicit crosswalk');
+    }
+    return undefined;
+  }
+  const existing = await payload
+    .findByID({
+      collection: 'users',
+      id: record.existingTargetId,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    })
+    .catch(() => null);
+  if (!existing) {
+    throw new Error('Crosswalk user target not found');
+  }
+  if (readStringField(existing, 'email').toLowerCase() !== email) {
+    throw new Error('Crosswalk user email mismatch');
+  }
+  const existingMappings = await payload.find({
+    collection: 'source-records',
+    where: {
+      and: [
+        { targetCollection: { equals: 'users' } },
+        { targetId: { equals: String(existing.id) } },
+      ],
+    },
+    limit: 1,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+  if (existingMappings.docs.length > 0) {
+    throw new Error('Crosswalk user already mapped');
+  }
+  return String(existing.id);
+}
+
+async function reconcilePlayerUserLink(
+  payload: Payload,
+  req: PayloadRequest,
+  record: ImportRecord,
+  targetId: string,
+): Promise<{ linkedPlayers: number; preservedPlayerLinks: number }> {
+  if (record.collection === 'users' && record.sourceType === 'drupal-user') {
+    const playerMapping = await findMapping(
+      payload,
+      req,
+      'drupal-user-player',
+      record.sourceId,
+    );
+    if (!playerMapping) {
+      return { linkedPlayers: 0, preservedPlayerLinks: 0 };
+    }
+    const player = await payload.findByID({
+      collection: 'players',
+      id: playerMapping.targetId,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+    const currentUser = readRelationId(player, 'user');
+    if (currentUser === null || currentUser === undefined) {
+      await payload.update({
+        collection: 'players',
+        id: player.id,
+        data: { user: Number(targetId) },
+        req,
+        overrideAccess: true,
+      });
+      return { linkedPlayers: 1, preservedPlayerLinks: 0 };
+    }
+    return {
+      linkedPlayers: 0,
+      preservedPlayerLinks: String(currentUser) === targetId ? 0 : 1,
+    };
+  }
+  if (
+    record.collection === 'players' &&
+    record.sourceType === 'drupal-user-player'
+  ) {
+    const userMapping = await findMapping(
+      payload,
+      req,
+      'drupal-user',
+      record.sourceId,
+    );
+    if (!userMapping) {
+      return { linkedPlayers: 0, preservedPlayerLinks: 0 };
+    }
+    const player = await payload.findByID({
+      collection: 'players',
+      id: targetId,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+    const currentUser = readRelationId(player, 'user');
+    if (currentUser === null || currentUser === undefined) {
+      await payload.update({
+        collection: 'players',
+        id: player.id,
+        data: { user: Number(userMapping.targetId) },
+        req,
+        overrideAccess: true,
+      });
+      return { linkedPlayers: 1, preservedPlayerLinks: 0 };
+    }
+    return {
+      linkedPlayers: 0,
+      preservedPlayerLinks:
+        String(currentUser) === userMapping.targetId ? 0 : 1,
+    };
+  }
+  return { linkedPlayers: 0, preservedPlayerLinks: 0 };
+}
+
 async function upsertRecordAndMapping(
   payload: Payload,
   req: PayloadRequest,
@@ -330,21 +540,40 @@ async function upsertRecordAndMapping(
   mapping: Awaited<ReturnType<typeof findMapping>>,
   data: Record<string, unknown>,
   runId: string,
+  crosswalkTargetId?: string,
 ) {
   const collection = record.collection;
-  const target = mapping
+  const writeData =
+    collection === 'users'
+      ? {
+          email: data.email,
+          displayName: data.displayName,
+          roles: data.roles,
+          ...(mapping || crosswalkTargetId
+            ? {}
+            : { password: randomBytes(32).toString('hex') }),
+        }
+      : data;
+  const targetId = mapping?.targetId ?? crosswalkTargetId;
+  const target = targetId
     ? await payload.update({
         collection,
-        id: mapping.targetId,
-        data,
+        id: targetId,
+        data: writeData,
         req,
         overrideAccess: true,
+        ...(collection === 'users'
+          ? { context: { ...req.context, skipFirstUserBootstrap: true } }
+          : {}),
       })
     : await payload.create({
         collection,
-        data: data as never,
+        data: writeData as never,
         req,
         overrideAccess: true,
+        ...(collection === 'users'
+          ? { context: { ...req.context, skipFirstUserBootstrap: true } }
+          : {}),
       });
   const mappingData = {
     sourceId: record.sourceId,
@@ -383,7 +612,11 @@ export async function applyPayloadRecord(
   beforeCommit?: (
     req: PayloadRequest,
     action: 'create' | 'update',
-    retainedTeams: number,
+    details: {
+      retainedTeams: number;
+      linkedPlayers: number;
+      preservedPlayerLinks: number;
+    },
   ) => Promise<void>,
 ) {
   const req = await transactionRequest(payload, sharedReq);
@@ -398,6 +631,12 @@ export async function applyPayloadRecord(
     if (mapping && mapping.targetCollection !== record.collection) {
       throw new Error('Source mapping points to a different target collection');
     }
+    const crosswalkTargetId = await resolveUserCrosswalkTarget(
+      payload,
+      req,
+      record,
+      mapping,
+    );
     const resolved = await resolveReferences(payload, req, record);
     const { unresolved } = resolved;
     const { data, retainedTeams } = await reconcileSeasonTeams(
@@ -412,16 +651,35 @@ export async function applyPayloadRecord(
       unresolved.length === 0 &&
       (await targetUnchanged(payload, req, record, mapping, data))
     ) {
-      if (!sharedReq) {
+      const unchangedLinkResult = await reconcilePlayerUserLink(
+        payload,
+        req,
+        record,
+        mapping.targetId,
+      );
+      if (unchangedLinkResult.linkedPlayers > 0) {
+        await finishOwnedTransaction(req, sharedReq, dryRun);
+      } else if (!sharedReq) {
         await killTransaction(req);
       }
-      return { action: 'unchanged', unresolved, retainedTeams } as const;
+      return {
+        action: 'unchanged',
+        unresolved,
+        retainedTeams,
+        ...unchangedLinkResult,
+      } as const;
     }
     if (unresolved.length) {
       if (!sharedReq) {
         await killTransaction(req);
       }
-      return { action: 'skipped', unresolved, retainedTeams } as const;
+      return {
+        action: 'skipped',
+        unresolved,
+        retainedTeams,
+        linkedPlayers: 0,
+        preservedPlayerLinks: 0,
+      } as const;
     }
     const target = await upsertRecordAndMapping(
       payload,
@@ -430,18 +688,27 @@ export async function applyPayloadRecord(
       mapping,
       data,
       runId,
+      crosswalkTargetId,
     );
+    const linkResult = await reconcilePlayerUserLink(
+      payload,
+      req,
+      record,
+      String(target.id),
+    );
+    const action = mapping || crosswalkTargetId ? 'update' : 'create';
     if (beforeCommit && !dryRun) {
-      await beforeCommit(req, mapping ? 'update' : 'create', retainedTeams);
+      await beforeCommit(req, action, { retainedTeams, ...linkResult });
     }
     await finishOwnedTransaction(req, sharedReq, dryRun);
     if (!sharedReq && !dryRun) {
       await verifyCommittedMapping(payload, record, String(target.id), runId);
     }
     return {
-      action: mapping ? 'update' : 'create',
+      action,
       unresolved,
       retainedTeams,
+      ...linkResult,
     } as const;
   } catch (error) {
     if (!sharedReq) {

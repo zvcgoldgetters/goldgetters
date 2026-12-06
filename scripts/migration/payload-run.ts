@@ -24,6 +24,8 @@ type Counts = {
   skipped: number;
   unresolvedReferences: number;
   retainedTeamLinks: number;
+  linkedPlayers: number;
+  preservedPlayerLinks: number;
 };
 type Summary = Counts & {
   importerVersion: string;
@@ -53,6 +55,8 @@ function addResult(
     skipped: Number(result.action === 'skipped'),
     unresolvedReferences: result.unresolved.length,
     retainedTeamLinks: result.retainedTeams,
+    linkedPlayers: result.linkedPlayers,
+    preservedPlayerLinks: result.preservedPlayerLinks,
   };
   const previous = summary.byCollection[record.collection] ?? {
     seen: 0,
@@ -62,6 +66,8 @@ function addResult(
     skipped: 0,
     unresolvedReferences: 0,
     retainedTeamLinks: 0,
+    linkedPlayers: 0,
+    preservedPlayerLinks: 0,
   };
   return {
     ...summary,
@@ -73,6 +79,9 @@ function addResult(
     unresolvedReferences:
       summary.unresolvedReferences + delta.unresolvedReferences,
     retainedTeamLinks: summary.retainedTeamLinks + delta.retainedTeamLinks,
+    linkedPlayers: summary.linkedPlayers + delta.linkedPlayers,
+    preservedPlayerLinks:
+      summary.preservedPlayerLinks + delta.preservedPlayerLinks,
     byCollection: {
       ...summary.byCollection,
       [record.collection]: {
@@ -84,6 +93,9 @@ function addResult(
         unresolvedReferences:
           previous.unresolvedReferences + delta.unresolvedReferences,
         retainedTeamLinks: previous.retainedTeamLinks + delta.retainedTeamLinks,
+        linkedPlayers: previous.linkedPlayers + delta.linkedPlayers,
+        preservedPlayerLinks:
+          previous.preservedPlayerLinks + delta.preservedPlayerLinks,
       },
     },
     retainedSeasons:
@@ -172,6 +184,8 @@ export async function runPayloadRecords(
     skipped: 0,
     unresolvedReferences: 0,
     retainedTeamLinks: 0,
+    linkedPlayers: 0,
+    preservedPlayerLinks: 0,
     byCollection: {},
     retainedSeasons: [],
     unresolved: [],
@@ -211,11 +225,13 @@ export async function runPayloadRecords(
         dryRunReq,
         options.dryRun
           ? undefined
-          : async (req, action, retainedTeams) => {
+          : async (req, action, details) => {
               const next = addResult(summary, record, {
                 action,
                 unresolved: [],
-                retainedTeams,
+                retainedTeams: details.retainedTeams,
+                linkedPlayers: details.linkedPlayers,
+                preservedPlayerLinks: details.preservedPlayerLinks,
               });
               await payload.update({
                 collection: 'import-runs',
