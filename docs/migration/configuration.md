@@ -244,3 +244,24 @@ batch, creates articles as drafts, preserves source IDs, rolls back dry runs,
 and reports changed, edited, or deleted mapped targets (`news_changed` /
 `news_missing`) for review without blocking subsequent records. News source
 content and extraction reports remain private (`0700` directory, `0600` files).
+
+### Incremental, resumable, and missing-record controls
+
+`payload-import.ts` and `runPayloadRecords` support incremental and recovery
+flags after the config path (without changing the default full-run dry-run
+behavior):
+
+- `--detect-missing`: For full exports (cannot be combined with `--since` or
+  `--auto-watermark`), compares existing `source-records` for the imported
+  `sourceType`s against the manifest and reports disappeared Drupal records in
+  `missingFromSource` and `reviews` (`missing_from_source`) without deleting
+  any Payload target or mapping.
+- `--since=<iso>` or `--auto-watermark`: Skips records whose `sourceUpdatedAt`
+  is at or before the explicit timestamp or the latest completed non-dry-run
+  `sourceTimestamp` for the same environment; records without `sourceUpdatedAt`
+  are still processed.
+- `--continue-on-error`, `--retries=<n>`, and `--resume=<runId>`: Isolates
+  per-record failures on apply runs, retries failed record transactions up to
+  `n` times, persists `processedKeys` in `import-runs.summary`, and resumes a
+  failed or interrupted run for the same manifest and environment without
+  re-running already-processed records.

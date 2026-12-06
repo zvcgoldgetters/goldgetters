@@ -2050,4 +2050,208 @@ describe('Payload importer adapter', () => {
     await assertAfterDelete(true);
     await assertAfterDelete(false);
   }, 30_000);
+
+  it('detects missing Drupal records without deleting Payload targets, filters by watermark, and isolates/retries/resumes failed runs', async () => {
+    const teamA: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'inc-a',
+      collection: 'teams',
+      sourceUpdatedAt: '2026-01-01T00:00:00Z',
+      data: { name: 'Team Inc A' },
+    };
+    const teamB: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'inc-b',
+      collection: 'teams',
+      sourceUpdatedAt: '2026-01-01T00:00:00Z',
+      data: { name: 'Team Inc B' },
+    };
+    const initialTeams: ImportRecord[] = [teamA, teamB];
+    await runPayloadRecords(payload, {
+      manifestId: 'inc-initial',
+      sourceTimestamp: '2026-01-05T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: initialTeams,
+    });
+
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'inc-invalid',
+        sourceTimestamp: '2026-01-06T00:00:00Z',
+        environment: 'local',
+        dryRun: true,
+        records: initialTeams,
+        detectMissing: true,
+        since: '2026-01-05T00:00:00Z',
+      }),
+    ).rejects.toThrow(
+      'Cannot combine detectMissing with incremental watermark',
+    );
+
+    const missingDry = await runPayloadRecords(payload, {
+      manifestId: 'inc-missing-dry',
+      sourceTimestamp: '2026-01-06T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [teamA],
+      detectMissing: true,
+    });
+    expect(missingDry.summary.missingFromSource).toContainEqual(
+      expect.objectContaining({
+        sourceType: 'team',
+        sourceId: 'inc-b',
+        targetCollection: 'teams',
+      }),
+    );
+    expect(missingDry.summary.reviews).toContainEqual({
+      sourceType: 'team',
+      sourceId: 'inc-b',
+      reason: 'missing_from_source',
+    });
+    const stillExists = await payload.find({
+      collection: 'teams',
+      where: { name: { equals: 'Team Inc B' } },
+      overrideAccess: true,
+    });
+    expect(stillExists.totalDocs).toBe(1);
+
+    const watermarked = await runPayloadRecords(payload, {
+      manifestId: 'inc-watermark',
+      sourceTimestamp: '2026-01-10T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      useLastCompletedWatermark: true,
+      records: [
+        teamA,
+        {
+          sourceType: 'team',
+          sourceId: 'inc-c',
+          collection: 'teams',
+          sourceUpdatedAt: '2026-01-08T00:00:00Z',
+          data: { name: 'Team Inc C' },
+        },
+      ],
+    });
+    expect(watermarked.summary.watermarkApplied).toBe('2026-01-05T00:00:00Z');
+    expect(watermarked.summary.watermarkSkipped).toBe(1);
+    expect(watermarked.summary.creates).toBe(1);
+
+    const badTeam: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'inc-bad',
+      collection: 'teams',
+      data: { name: '' },
+    };
+    const goodTeam: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'inc-good',
+      collection: 'teams',
+      data: { name: 'Team Inc Good' },
+    };
+    const badAndGood: ImportRecord[] = [badTeam, goodTeam];
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'inc-dry-continue',
+        sourceTimestamp: '2026-01-11T00:00:00Z',
+        environment: 'local',
+        dryRun: true,
+        continueOnError: true,
+        records: badAndGood,
+      }),
+    ).rejects.toThrow('continueOnError is only supported on apply runs');
+
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'inc-dry-fail-resume',
+        sourceTimestamp: '2026-01-11T00:00:00Z',
+        environment: 'local',
+        dryRun: true,
+        records: [goodTeam, badTeam],
+      }),
+    ).rejects.toThrow();
+    const failedDryRuns = await payload.find({
+      collection: 'import-runs',
+      where: { manifestId: { equals: 'inc-dry-fail-resume' } },
+      limit: 1,
+      overrideAccess: true,
+    });
+    const failedDryRun = failedDryRuns.docs[0] as unknown as {
+      runId: string;
+      status: string;
+      summary: { processedKeys: string[] };
+    };
+    expect(failedDryRun.status).toBe('failed');
+    expect(failedDryRun.summary.processedKeys).toEqual([]);
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'inc-dry-fail-resume',
+        sourceTimestamp: '2026-01-11T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        resumeRunId: failedDryRun.runId,
+        records: [goodTeam, { ...badTeam, data: { name: 'Team Inc Fixed' } }],
+      }),
+    ).rejects.toThrow('Resume run is not eligible for this manifest');
+
+    const isolated = await runPayloadRecords(payload, {
+      manifestId: 'inc-resume-manifest',
+      sourceTimestamp: '2026-01-11T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      continueOnError: true,
+      records: badAndGood,
+    });
+    expect(isolated.summary.errors).toBe(1);
+    expect(isolated.summary.creates).toBe(1);
+    expect(isolated.summary.recordErrors).toHaveLength(1);
+    expect(isolated.summary.recordErrors[0]?.sourceId).toBe('inc-bad');
+    const failedRun = (
+      await payload.find({
+        collection: 'import-runs',
+        where: { runId: { equals: isolated.runId } },
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as { status: string };
+    expect(failedRun.status).toBe('failed');
+
+    const resumed = await runPayloadRecords(payload, {
+      manifestId: 'inc-resume-manifest',
+      sourceTimestamp: '2026-01-11T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      resumeRunId: isolated.runId,
+      records: [{ ...badTeam, data: { name: 'Team Inc Fixed' } }, goodTeam],
+    });
+    expect(resumed.summary.resumedSkipped).toBe(1);
+    expect(resumed.summary.creates).toBe(1);
+    expect(resumed.summary.errors).toBe(0);
+
+    const originalCreate = payload.create.bind(payload);
+    const createSpy = vi
+      .spyOn(payload, 'create')
+      .mockImplementationOnce(originalCreate)
+      .mockRejectedValueOnce(new Error('Transient write error'));
+    try {
+      const retried = await runPayloadRecords(payload, {
+        manifestId: 'inc-retry',
+        sourceTimestamp: '2026-01-12T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        maxRetries: 1,
+        records: [
+          {
+            sourceType: 'team',
+            sourceId: 'inc-retried',
+            collection: 'teams',
+            data: { name: 'Team Inc Retried' },
+          },
+        ],
+      });
+      expect(retried.summary.creates).toBe(1);
+      expect(retried.summary.errors).toBe(0);
+    } finally {
+      createSpy.mockRestore();
+    }
+  }, 30_000);
 });
