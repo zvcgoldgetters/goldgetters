@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import { Barlow, Oswald } from 'next/font/google';
 import './globals.css';
-import { nl } from '@/lib/i18n/nl';
 import { GoldgettersShell } from '@/components/goldgetters/layout/shell';
 import { GoldgettersHeader } from '@/components/goldgetters/site/header';
 import { GoldgettersFooter } from '@/components/goldgetters/site/footer';
+import { buildDefaultMetadata } from '@/lib/seo';
 
 const sans = Barlow({
   variable: '--font-sans',
@@ -20,14 +20,7 @@ const display = Oswald({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: nl.frontend.metadata.title,
-  description: nl.frontend.metadata.description,
-  icons: {
-    icon: [{ url: '/icon.png', sizes: 'any', type: 'image/png' }],
-    apple: [{ url: '/apple-icon.png', sizes: '180x180', type: 'image/png' }],
-  },
-};
+export const metadata: Metadata = buildDefaultMetadata();
 
 export default function RootLayout({
   children,

@@ -1,3 +1,11 @@
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildPageMetadata({
+  title: 'Wedstrijden',
+  path: '/wedstrijden',
+});
+
 export default function WedstrijdenPage() {
   return (
     <section className="py-8">
