@@ -1,0 +1,16 @@
+node_modules
+.next
+out
+build
+dist
+coverage
+pnpm-lock.yaml
+yarn.lock
+package-lock.json
+.idea
+.env
+.vercel
+
+# Payload generated files
+app/(payload)/admin/importMap.js
+payload-types.ts

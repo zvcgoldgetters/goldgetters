@@ -1,0 +1,156 @@
+# Migration configuration and security contract
+
+## Payload foundation (local, development, and staging)
+
+The Payload importer accepts a private manifest and configuration. It
+currently supports `teams`, `venues`, `leagues`, `seasons`, and `players`. Supported
+source relationships are `teams.league` to `leagues` and `players.team` to
+`teams`. Player data accepts `name`, `status`, and `shirtNumber` (a
+non-negative integer or null). Set `data.team` to null to clear a player team;
+omit both `data.team` and the team reference to preserve it. A team reference
+assigns the team and must not be combined with `data.team: null`. User links
+and user accounts are not imported. Other entities and
+relationships require their own importer work. Each record must include
+`source_type`, `source_id`, and `data` with a `name`. Optional `references`
+entries use `field`, `source_type`, `source_id`, and `target_collection`.
+Paths must match checksum-verified artifacts; duplicate source identities are
+rejected. Except for the explicit player team clear, relationship values cannot
+be supplied directly in `data`; use supported source references. Process dependencies before their dependants.
+
+## Reviewed Drupal user-to-player projection
+
+The importer also accepts `drupal-user-players` as an input collection. Each
+record is a **reviewed projection** of a Drupal user selected as a player,
+for example `{"uid": 901, "player_name": "Example", "player_status": "reserve"}`
+(the example is synthetic). `uid` must be a positive safe integer. The reviewed
+name must be non-empty and status must be one of `active`, `reserve`, `inactive`,
+or `historical`. No other properties are accepted; never include email,
+passwords, hashes or other user data. The importer maps each UID to a Payload
+player with source type `drupal-user-player`, so a repeat import updates the
+same player. Use a distinct source type for any future Payload account mapping.
+
+This is not a raw Drupal SQL exporter and does not determine who is a player,
+choose display names, translate source reserve/active values, infer team links,
+or create accounts. Those selections must be prepared and reviewed separately;
+all historical players need to be considered.
+
+For both dry run and apply, the importer refuses a projection if any existing
+player lacks exactly one `drupal-user-player` mapping, if any player mapping uses
+another namespace, or if a player mapping points to a missing target. Start with
+an empty player target or reconcile existing data separately with a verified
+crosswalk; this importer does not provide a crosswalk tool. A target consisting
+only of correctly mapped prior projection imports can be rerun and extended.
+Generic player imports are also blocked when any `drupal-user-player` mapping
+exists. The `drupal-user-player` source type is reserved for the reviewed
+projection input; generic collection inputs may not use it. The importer
+validates canonical positive UIDs and the player target even for internal
+callers that bypass input parsing.
+Do not run other player writes or other import jobs concurrently: the check is
+repeated inside each record transaction, but the complete applied run is not one
+transaction. A failure may leave earlier records committed and requires report
+review. Never delete existing data merely to bypass this guard. Apply the same
+private manifest, checksums, dry-run, audit and production-write restrictions
+below.
+
+For the Payload importer, store a private manifest JSON containing
+`schema_version: 1`, `exported_at` (an ISO timestamp), and an `artifacts` array
+of objects with `path`, byte `size`, and `sha256`. Calculate the SHA-256 of
+the exact manifest bytes and use `sha256:<digest>` as `manifest_id` in a
+separate private configuration:
+
+```json
+{
+  "schema_version": 1,
+  "environment": "staging",
+  "manifest_path": "/private/migration/manifest.json",
+  "manifest_id": "sha256:<manifest-byte-digest>",
+  "collections": [{ "name": "teams", "path": "/private/migration/teams.json" }]
+}
+```
+
+Retain the reviewed manifest digest independently; changing the manifest or
+an artifact without updating the reviewed digest causes validation to fail.
+
+After migrating a disposable or approved target database and setting
+`DATABASE_URI` and `PAYLOAD_SECRET` through the environment, run:
+
+```bash
+PAYLOAD_MIGRATING=true PAYLOAD_IMPORT_TRANSACTIONS=true npx payload run scripts/migration/payload-import.ts /private/migration/import-config.json
+```
+
+The default is a dry run: it validates the supported records using Payload in
+a transaction and rolls that transaction back. Add the positional argument
+`apply` after the path to commit records. The command refuses production apply. It persists an
+administrator-only `import-runs` record even for a dry run; that report can
+contain source identifiers and must be treated as private. It records counts
+per collection and unresolved references. A run left in `running` was interrupted and
+requires reconciliation before retry. Domain writes, mappings, and per-record
+progress are committed together; no missing source records are deleted.
+Manifest or configuration failures happen before the database opens and are
+reported by the command; they do not create an `import-runs` record.
+
+The Python checkpoint described below is a separate preparation tool and does
+not write Payload records. It uses its own configuration format below.
+
+The importer accepts a private JSON configuration file. Keep it outside the
+repository because it contains local source paths and may identify private
+migration workspaces. It must not contain credentials, password hashes,
+invitation tokens, or source record values.
+
+```json
+{
+  "schema_version": 1,
+  "environment": "staging",
+  "manifest_id": "sha256:reviewed-export-manifest-id",
+  "artifacts": [
+    {
+      "name": "normalized-users",
+      "path": "/private/migration/users.json",
+      "size": 1234,
+      "sha256": "<64 hexadecimal characters>"
+    }
+  ],
+  "collections": [{ "name": "users", "path": "/private/migration/users.json" }],
+  "state_path": "/private/migration/state.json",
+  "report_path": "/private/migration/reports/latest.json"
+}
+```
+
+`environment` is one of `local`, `development`, `staging`, or `production`.
+Every artifact is checked for existence, byte size, and SHA-256 before records
+are read. A record must have a stable `source_id`, an optional
+`updated_at`, and a `data` object. Input may be a JSON array or newline-
+delimited JSON objects.
+
+Each collection path must match an artifact in the manifest; parsing uses the
+verified bytes. State and report paths must be distinct from source artifacts
+and each other. An optional `references` array may contain objects with
+`collection` and `source_id`. The checkpoint reports and skips records whose
+references are absent from the previously saved state. This is a preliminary
+check: it does not resolve or persist Payload relationships or mappings, and
+referenced records must already be in the checkpoint from an earlier run.
+
+## Running an import
+
+From the repository root:
+
+```bash
+python3 scripts/migration/importer.py \
+  --config /private/migration/import-config.json \
+  --dry-run
+```
+
+A dry run never writes the state store. It reports creates, updates, unchanged
+and skipped records, unresolved references, warnings, a run ID, and the
+manifest ID. To apply the normalized records to the local reconciliation state
+store, omit `--dry-run` after reviewing the report:
+
+```bash
+python3 scripts/migration/importer.py \
+  --config /private/migration/import-config.json
+```
+
+The state store is an implementation-neutral checkpoint for the future Payload
+adapter. Imports are upserts and never delete records that are absent from the
+source. Production writes require a reviewed dry run and the backup/rollback
+approval described in `import-runbook.md`.

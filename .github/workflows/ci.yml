@@ -1,0 +1,167 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  checks: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - name: Cache node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+
+  lint:
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Restore node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+      - run: npm run lint
+      - run: npm run typecheck
+
+  format:
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Restore node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+      - run: npm run format:check
+
+  test:
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Restore node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+      - run: npm run test -- --run
+
+      - name: Publish Vitest test report
+        if: always()
+        uses: dorny/test-reporter@v3
+        with:
+          name: Vitest Test Report
+          path: test-results/vitest.xml
+          reporter: java-junit
+
+      - name: Append Vitest coverage markdown summary
+        if: always()
+        run: |
+          if [ -d "coverage" ]; then
+            MD_FILE=$(find coverage -type f -name "coverage-summary.md" | head -n 1)
+          else
+            MD_FILE=""
+          fi
+          if [ -n "$MD_FILE" ]; then
+            cat "$MD_FILE" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Coverage summary file not found in coverage/" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Vitest coverage report artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vitest-coverage-report
+          path: coverage/
+          retention-days: 30
+
+  e2e:
+    needs: setup
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Restore node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+
+      - name: Get installed Playwright version
+        run: |
+          node -e "const lock=require('./package-lock.json'); console.log('PLAYWRIGHT_VERSION=' + lock.packages['node_modules/@playwright/test'].version)" >> "$GITHUB_ENV"
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}
+
+      - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium webkit
+
+      - name: Run Playwright tests
+        run: npm run e2e
+
+      - name: Append coverage markdown summary
+        if: always()
+        run: |
+          if [ -d "monocart-report" ]; then
+            MD_FILE=$(find monocart-report -type f -name "coverage-summary.md" | head -n 1)
+          else
+            MD_FILE=""
+          fi
+          if [ -n "$MD_FILE" ]; then
+            cat "$MD_FILE" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Coverage summary file not found in monocart-report/" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload Monocart report artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: monocart-report
+          path: monocart-report/
+          retention-days: 30

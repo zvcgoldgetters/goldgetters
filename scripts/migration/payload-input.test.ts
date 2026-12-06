@@ -1,0 +1,179 @@
+// @vitest-environment node
+import { createHash } from 'node:crypto';
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { loadPayloadInput } from './payload-input';
+
+const directory = mkdtempSync(join(tmpdir(), 'goldgetters-import-input-'));
+afterEach(() => rmSync(directory, { recursive: true, force: true }));
+
+describe('Payload importer input', () => {
+  it('only reads collections covered by a matching artifact checksum', async () => {
+    const source = join(directory, 'teams.json');
+    const config = join(directory, 'config.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const content = JSON.stringify([
+      {
+        ['source_type']: 'team',
+        ['source_id']: '1',
+        data: { name: 'Example' },
+      },
+    ]);
+    writeFileSync(source, content);
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: source,
+          size: Buffer.byteLength(content),
+          sha256: createHash('sha256').update(content).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    const raw = {
+      ['schema_version']: 1,
+      environment: 'local',
+      ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+      ['manifest_path']: manifestPath,
+      collections: [{ name: 'teams', path: source }],
+    };
+    writeFileSync(config, JSON.stringify(raw));
+    expect((await loadPayloadInput(config)).records).toHaveLength(1);
+    const unsafeContent = JSON.stringify([
+      {
+        ['source_type']: 'team',
+        ['source_id']: '1',
+        data: { name: 'Example', league: 42 },
+      },
+    ]);
+    const unsafeManifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: source,
+          size: Buffer.byteLength(unsafeContent),
+          sha256: createHash('sha256').update(unsafeContent).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(source, unsafeContent);
+    writeFileSync(manifestPath, unsafeManifest);
+    writeFileSync(
+      config,
+      JSON.stringify({
+        ...raw,
+        ['manifest_id']: `sha256:${createHash('sha256').update(unsafeManifest).digest('hex')}`,
+      }),
+    );
+    await expect(loadPayloadInput(config)).rejects.toThrow(
+      'Relationship values must use source references',
+    );
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(config, JSON.stringify(raw));
+    writeFileSync(source, '[]');
+    await expect(loadPayloadInput(config)).rejects.toThrow('mismatch');
+    writeFileSync(manifestPath, '{}');
+    await expect(loadPayloadInput(config)).rejects.toThrow(
+      'Manifest ID mismatch',
+    );
+  });
+  it('accepts a player team source reference but rejects user links and unknown fields', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'players.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const load = async (
+      data: object,
+      references: object[],
+      sourceType = 'player',
+      collection = 'players',
+    ) => {
+      const content = JSON.stringify([
+        {
+          ['source_type']: sourceType,
+          ['source_id']: '0901',
+          data,
+          references,
+        },
+      ]);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: collection, path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    await expect(
+      load({ name: 'Example' }, [], 'drupal-user-player'),
+    ).rejects.toThrow('Reserved player source type');
+    await expect(
+      load({ name: 'Example' }, [], 'drupal-user-player', 'teams'),
+    ).rejects.toThrow('Reserved player source type');
+    const reference = {
+      field: 'team',
+      ['source_type']: 'team',
+      ['source_id']: 't1',
+      ['target_collection']: 'teams',
+    };
+    expect(
+      (await load({ name: 'Example', status: 'active' }, [reference]))
+        .records[0]?.references,
+    ).toMatchObject([{ field: 'team', sourceId: 't1' }]);
+    expect(
+      (await load({ name: 'Example', shirtNumber: 12, team: null }, []))
+        .records[0]?.data,
+    ).toMatchObject({ shirtNumber: 12, team: null });
+    await expect(
+      load({ name: 'Example', shirtNumber: '12x' }, []),
+    ).rejects.toThrow('Invalid shirt number');
+    await expect(
+      load({ name: 'Example', shirtNumber: '12' }, []),
+    ).rejects.toThrow('Invalid shirt number');
+    await expect(
+      load({ name: 'Example', shirtNumber: -1 }, []),
+    ).rejects.toThrow('Invalid shirt number');
+    await expect(
+      load({ name: 'Example', shirtNumber: true }, []),
+    ).rejects.toThrow('Invalid shirt number');
+    await expect(
+      load({ name: 'Example', team: null }, [reference]),
+    ).rejects.toThrow('Cannot clear and assign team together');
+    await expect(load({ name: 'Example', team: 42 }, [])).rejects.toThrow(
+      'Relationship values',
+    );
+    await expect(load({ name: 'Example', user: 7 }, [])).rejects.toThrow(
+      'Relationship values',
+    );
+    await expect(
+      load({ name: 'Example', password: 'secret' }, []),
+    ).rejects.toThrow('Unsupported player field');
+    await expect(
+      load({ name: 'Example' }, [
+        { ...reference, field: 'user', ['target_collection']: 'users' },
+      ]),
+    ).rejects.toThrow('Unsupported relationship');
+  });
+});

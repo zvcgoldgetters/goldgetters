@@ -1,0 +1,775 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getPayload } from 'payload';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { down as rollbackImportRuns } from '../../migrations/20261205_220038_import_runs_generated';
+import { applyPayloadRecord, type ImportRecord } from './payload-adapter';
+import { runPayloadRecords } from './payload-run';
+import { loadPayloadInput } from './payload-input';
+
+const directory = mkdtempSync(join(tmpdir(), 'goldgetters-import-'));
+// Assigned after the temporary database is migrated.
+// eslint-disable-next-line functional/no-let
+let payload: Awaited<ReturnType<typeof getPayload>>;
+
+describe('Payload importer adapter', () => {
+  beforeAll(async () => {
+    vi.stubEnv('DATABASE_URI', `file:${join(directory, 'payload.db')}`);
+    vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+    vi.stubEnv('PAYLOAD_IMPORT_TRANSACTIONS', 'true');
+    execFileSync('npm', ['run', 'migrate'], {
+      env: process.env,
+      stdio: 'pipe',
+    });
+    vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+    const { default: config } = await import('../../payload.config');
+    payload = await getPayload({ config: await config });
+  }, 120_000);
+
+  afterAll(async () => {
+    if (payload) {
+      await payload.destroy();
+    }
+    vi.unstubAllEnvs();
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  it('creates a mapping atomically and updates the same target on repeat', async () => {
+    const record = {
+      sourceType: 'team',
+      sourceId: '1',
+      collection: 'teams',
+      data: { name: 'First' },
+    } as const;
+    expect(
+      (await applyPayloadRecord(payload, record, 'run-1', true)).action,
+    ).toBe('create');
+    expect((await payload.count({ collection: 'teams' })).totalDocs).toBe(0);
+    expect(
+      (await applyPayloadRecord(payload, record, 'run-1', false)).action,
+    ).toBe('create');
+    expect(
+      (await applyPayloadRecord(payload, record, 'run-2', false)).action,
+    ).toBe('unchanged');
+    expect(
+      (
+        await applyPayloadRecord(
+          payload,
+          { ...record, data: { name: 'Updated' } },
+          'run-2',
+          false,
+        )
+      ).action,
+    ).toBe('update');
+    expect((await payload.count({ collection: 'teams' })).totalDocs).toBe(1);
+    expect(
+      (await payload.count({ collection: 'source-records' })).totalDocs,
+    ).toBe(1);
+  }, 30_000);
+
+  it('leaves target and mapping untouched when a reference is missing', async () => {
+    const result = await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'team',
+        sourceId: '2',
+        collection: 'teams',
+        data: { name: 'Unresolved' },
+        references: [
+          {
+            field: 'league',
+            sourceType: 'league',
+            sourceId: 'missing',
+            targetCollection: 'leagues',
+          },
+        ],
+      },
+      'run-3',
+      false,
+    );
+    expect(result.action).toBe('skipped');
+    expect(result.unresolved).toHaveLength(1);
+    expect((await payload.count({ collection: 'teams' })).totalDocs).toBe(1);
+    expect(
+      (await payload.count({ collection: 'source-records' })).totalDocs,
+    ).toBe(1);
+  }, 30_000);
+
+  it('rolls back a newly created target when saving its mapping fails', async () => {
+    await expect(
+      applyPayloadRecord(
+        payload,
+        {
+          sourceType: '',
+          sourceId: '3',
+          collection: 'teams',
+          data: { name: 'Rollback' },
+        },
+        'run-4',
+        false,
+      ),
+    ).rejects.toThrow();
+    expect((await payload.count({ collection: 'teams' })).totalDocs).toBe(1);
+    expect(
+      (await payload.count({ collection: 'source-records' })).totalDocs,
+    ).toBe(1);
+  }, 30_000);
+
+  it('rolls back target and mapping if transactional run progress fails', async () => {
+    await expect(
+      applyPayloadRecord(
+        payload,
+        {
+          sourceType: 'team',
+          sourceId: 'audit-failure',
+          collection: 'teams',
+          data: { name: 'Audit failure' },
+        },
+        'run-audit',
+        false,
+        undefined,
+        () => Promise.reject(new Error('audit write failed')),
+      ),
+    ).rejects.toThrow('audit write failed');
+    const targets = await payload.find({
+      collection: 'teams',
+      where: { name: { equals: 'Audit failure' } },
+    });
+    const maps = await payload.find({
+      collection: 'source-records',
+      where: { sourceId: { equals: 'audit-failure' } },
+    });
+    expect(targets.totalDocs).toBe(0);
+    expect(maps.totalDocs).toBe(0);
+  }, 30_000);
+
+  it('does not report success when the adapter silently rolls a commit back', async () => {
+    const rollback = payload.db.rollbackTransaction.bind(payload.db);
+    const spy = vi
+      .spyOn(payload.db, 'commitTransaction')
+      .mockImplementationOnce(rollback);
+    try {
+      await expect(
+        applyPayloadRecord(
+          payload,
+          {
+            sourceType: 'team',
+            sourceId: 'commit-failure',
+            collection: 'teams',
+            data: { name: 'Commit failure' },
+          },
+          'run-commit-failure',
+          false,
+        ),
+      ).rejects.toThrow('Could not verify committed source mapping');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(
+      (
+        await payload.find({
+          collection: 'teams',
+          where: { name: { equals: 'Commit failure' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+  }, 30_000);
+
+  it('resolves a relationship using the saved source mapping', async () => {
+    await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'league',
+        sourceId: '4',
+        collection: 'leagues',
+        data: { name: 'League' },
+      },
+      'run-5',
+      false,
+    );
+    await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'team',
+        sourceId: '5',
+        collection: 'teams',
+        data: { name: 'Linked' },
+        references: [
+          {
+            field: 'league',
+            sourceType: 'league',
+            sourceId: '4',
+            targetCollection: 'leagues',
+          },
+        ],
+      },
+      'run-5',
+      false,
+    );
+    const teams = await payload.find({
+      collection: 'teams',
+      where: { name: { equals: 'Linked' } },
+      depth: 1,
+    });
+    expect(teams.docs[0]?.league).toMatchObject({ name: 'League' });
+  }, 30_000);
+
+  it('reports a mapping whose relationship target was deleted as unresolved', async () => {
+    await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'league',
+        sourceId: 'stale',
+        collection: 'leagues',
+        data: { name: 'Deleted league' },
+      },
+      'run-stale',
+      false,
+    );
+    const mapping = await payload.find({
+      collection: 'source-records',
+      where: { sourceId: { equals: 'stale' } },
+    });
+    const firstMapping = mapping.docs[0] as { targetId?: string } | undefined;
+    const targetId = firstMapping?.targetId;
+    if (!targetId) {
+      throw new Error('Missing fixture mapping');
+    }
+    await payload.delete({ collection: 'leagues', id: targetId });
+    const result = await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'team',
+        sourceId: 'stale-team',
+        collection: 'teams',
+        data: { name: 'Stale reference' },
+        references: [
+          {
+            field: 'league',
+            sourceType: 'league',
+            sourceId: 'stale',
+            targetCollection: 'leagues',
+          },
+        ],
+      },
+      'run-stale',
+      false,
+    );
+    expect(result.action).toBe('skipped');
+    expect(result.unresolved).toHaveLength(1);
+  }, 30_000);
+
+  it('persists dry-run and failure status without storing source data', async () => {
+    const result = await runPayloadRecords(payload, {
+      manifestId: 'fixture',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [
+        {
+          sourceType: 'team',
+          sourceId: '6',
+          collection: 'teams',
+          data: { name: 'Private fixture' },
+        },
+      ],
+    });
+    const runs = await payload.find({
+      collection: 'import-runs',
+      where: { runId: { equals: result.runId } },
+    });
+    expect(runs.docs[0]?.status).toBe('completed');
+    expect(JSON.stringify(runs.docs[0])).not.toContain('Private fixture');
+    await expect(
+      payload.find({ collection: 'import-runs', overrideAccess: false }),
+    ).rejects.toThrow();
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'fixture',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        records: [
+          {
+            sourceType: '',
+            sourceId: '7',
+            collection: 'teams',
+            data: { name: 'Failed fixture' },
+          },
+        ],
+      }),
+    ).rejects.toThrow();
+    const failed = await payload.find({
+      collection: 'import-runs',
+      where: { status: { equals: 'failed' } },
+    });
+    expect(failed.totalDocs).toBe(1);
+    const db = (payload.db as unknown as { drizzle: unknown }).drizzle;
+    await expect(
+      rollbackImportRuns({ db: db as never, payload, req: {} as never }),
+    ).rejects.toThrow('Cannot remove import run history');
+    expect(
+      (await payload.count({ collection: 'import-runs' })).totalDocs,
+    ).toBeGreaterThan(0);
+  }, 30_000);
+
+  it('plans references to records created earlier in the same dry run', async () => {
+    const result = await runPayloadRecords(payload, {
+      manifestId: 'fixture',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [
+        {
+          sourceType: 'league',
+          sourceId: 'planned',
+          collection: 'leagues',
+          data: { name: 'Planned league' },
+        },
+        {
+          sourceType: 'team',
+          sourceId: 'planned',
+          collection: 'teams',
+          data: { name: 'Planned team' },
+          references: [
+            {
+              field: 'league',
+              sourceType: 'league',
+              sourceId: 'planned',
+              targetCollection: 'leagues',
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.summary.creates).toBe(2);
+    expect(result.summary.byCollection['leagues']).toMatchObject({
+      seen: 1,
+      creates: 1,
+    });
+    expect(result.summary.byCollection['teams']).toMatchObject({
+      seen: 1,
+      creates: 1,
+    });
+    expect(result.summary.unresolvedReferences).toBe(0);
+    expect(
+      (
+        await payload.find({
+          collection: 'leagues',
+          where: { name: { equals: 'Planned league' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+  }, 30_000);
+
+  it('validates a dry run through Payload and rolls back earlier simulated records', async () => {
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'invalid-fixture',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun: true,
+        records: [
+          {
+            sourceType: 'team',
+            sourceId: 'dry-first',
+            collection: 'teams',
+            data: { name: 'Dry first' },
+          },
+          {
+            sourceType: 'team',
+            sourceId: 'dry-invalid',
+            collection: 'teams',
+            data: { name: 'Invalid', contactEmail: 'not-an-email' },
+          },
+        ],
+      }),
+    ).rejects.toThrow();
+    const targets = await payload.find({
+      collection: 'teams',
+      where: { name: { equals: 'Dry first' } },
+    });
+    const runs = await payload.find({
+      collection: 'import-runs',
+      where: { manifestId: { equals: 'invalid-fixture' } },
+    });
+    expect(targets.totalDocs).toBe(0);
+    expect(runs.docs[0]?.status).toBe('failed');
+  }, 30_000);
+  it('plans, imports and repeats players using their team source mapping', async () => {
+    const records = [
+      {
+        sourceType: 'team',
+        sourceId: 'player-team',
+        collection: 'teams',
+        data: { name: 'Player team' },
+      },
+      {
+        sourceType: 'player',
+        sourceId: 'player-1',
+        collection: 'players',
+        data: { name: 'Private player', status: 'active', shirtNumber: 12 },
+        references: [
+          {
+            field: 'team',
+            sourceType: 'team',
+            sourceId: 'player-team',
+            targetCollection: 'teams',
+          },
+        ],
+      },
+    ] as const;
+    const options = {
+      manifestId: 'player-fixture',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      records: [
+        { ...records[0] },
+        { ...records[1], references: [...records[1].references] },
+      ],
+    };
+    const dry = await runPayloadRecords(payload, { ...options, dryRun: true });
+    expect(dry.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Private player' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    const report = await payload.find({
+      collection: 'import-runs',
+      where: { runId: { equals: dry.runId } },
+    });
+    expect(JSON.stringify(report.docs)).not.toContain('Private player');
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .creates,
+    ).toBe(2);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .unchanged,
+    ).toBe(2);
+    const players = await payload.find({
+      collection: 'players',
+      where: { name: { equals: 'Private player' } },
+      depth: 1,
+    });
+    expect(players.totalDocs).toBe(1);
+    expect(players.docs[0]?.team).toMatchObject({ name: 'Player team' });
+    const playerId = players.docs[0]?.id;
+    if (!playerId) {
+      throw new Error('Missing fixture player');
+    }
+    const player = { ...records[1], references: [...records[1].references] };
+    const applyPlayer = (record: ImportRecord) =>
+      runPayloadRecords(payload, {
+        ...options,
+        dryRun: false,
+        records: [record],
+      });
+    const omitted = { ...player, references: [] };
+    expect((await applyPlayer(omitted)).summary.unchanged).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Player team' });
+    expect(
+      (await applyPlayer({ ...omitted, data: { ...omitted.data, team: null } }))
+        .summary.updates,
+    ).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toBeNull();
+    await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'team',
+        sourceId: 'player-team-2',
+        collection: 'teams',
+        data: { name: 'Other team' },
+      },
+      'team-reassignment',
+      false,
+    );
+    const reassigned = {
+      ...player,
+      references: [{ ...player.references[0], sourceId: 'player-team-2' }],
+    };
+    expect((await applyPlayer(reassigned)).summary.updates).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Other team' });
+    const missing = await runPayloadRecords(payload, {
+      ...options,
+      dryRun: false,
+      records: [
+        {
+          ...records[1],
+          references: [{ ...records[1].references[0], sourceId: 'missing' }],
+        },
+      ],
+    });
+    expect(missing.summary.skipped).toBe(1);
+    expect(missing.summary.unresolvedReferences).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Other team' });
+  }, 30_000);
+  it('imports a reviewed Drupal user projection and reuses the UID mapping', async () => {
+    // Remove only fixtures created by the preceding player test in this disposable database.
+    await payload.delete({
+      collection: 'source-records',
+      where: { sourceId: { equals: 'player-1' } },
+    });
+    await payload.delete({
+      collection: 'players',
+      where: { name: { equals: 'Private player' } },
+    });
+
+    const path = join(directory, 'synthetic-users.json');
+    const manifestPath = join(directory, 'synthetic-manifest.json');
+    const configPath = join(directory, 'synthetic-config.json');
+    const load = async (rows: object[]) => {
+      const content = JSON.stringify(rows);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(path, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        configPath,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'drupal-user-players', path }],
+        }),
+      );
+      return loadPayloadInput(configPath);
+    };
+    const fixture = [
+      {
+        uid: 901,
+        ['player_name']: 'Synthetic One',
+        ['player_status']: 'reserve',
+      },
+      {
+        uid: 902,
+        ['player_name']: 'Synthetic Two',
+        ['player_status']: 'historical',
+      },
+    ];
+    const options = await load(fixture);
+
+    const existing = await payload.create({
+      collection: 'players',
+      data: { name: 'Existing fixture', status: 'active' },
+    });
+    const firstProjection = options.records[0];
+    if (!firstProjection) {
+      throw new Error('Missing projection fixture');
+    }
+    await expect(
+      applyPayloadRecord(payload, firstProjection, 'guard-fixture', false),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: true }),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: false }),
+    ).rejects.toThrow('requires reconciliation');
+    await payload.delete({ collection: 'players', id: existing.id });
+    const generic = {
+      sourceType: 'player',
+      sourceId: '901',
+      collection: 'players',
+      data: { name: 'Existing fixture' },
+    } as const;
+    const genericOptions = { ...options, records: [generic] };
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: true }))
+        .summary.creates,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: false }))
+        .summary.creates,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: true }))
+        .summary.unchanged,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: false }))
+        .summary.unchanged,
+    ).toBe(1);
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: true }),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: false }),
+    ).rejects.toThrow('requires reconciliation');
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Synthetic One' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    await payload.delete({
+      collection: 'source-records',
+      where: { sourceType: { equals: 'player' }, sourceId: { equals: '901' } },
+    });
+    await payload.delete({
+      collection: 'players',
+      where: { name: { equals: 'Existing fixture' } },
+    });
+    const dry = await runPayloadRecords(payload, { ...options, dryRun: true });
+    expect(dry.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: { sourceType: { equals: 'drupal-user-player' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .creates,
+    ).toBe(2);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .unchanged,
+    ).toBe(2);
+    await expect(
+      runPayloadRecords(payload, { ...genericOptions, dryRun: true }),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    await expect(
+      runPayloadRecords(payload, { ...genericOptions, dryRun: false }),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    await expect(
+      applyPayloadRecord(payload, generic, 'generic-bypass', false),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    const badId = { ...firstProjection, sourceId: '0901' };
+    const badTarget = { ...firstProjection, collection: 'teams' as const };
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badId],
+        dryRun: true,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badId],
+        dryRun: false,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      applyPayloadRecord(payload, badTarget, 'bad-target', false),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badTarget],
+        dryRun: true,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badTarget],
+        dryRun: false,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    const changed = await load([
+      { ...fixture[0], ['player_name']: 'Synthetic Changed' },
+    ]);
+    expect(
+      (await runPayloadRecords(payload, { ...changed, dryRun: false })).summary
+        .updates,
+    ).toBe(1);
+    const mappings = await payload.find({
+      collection: 'source-records',
+      where: { sourceType: { equals: 'drupal-user-player' } },
+    });
+    expect(mappings.totalDocs).toBe(2);
+    expect(mappings.docs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceId: '901',
+          targetCollection: 'players',
+        }),
+        expect.objectContaining({
+          sourceId: '902',
+          targetCollection: 'players',
+        }),
+      ]),
+    );
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Synthetic Two' } },
+        })
+      ).totalDocs,
+    ).toBe(1);
+    const report = await payload.find({
+      collection: 'import-runs',
+      where: { runId: { equals: dry.runId } },
+    });
+    expect(JSON.stringify(report.docs)).not.toContain('Synthetic One');
+    await expect(load([{ ...fixture[0], password: 'secret' }])).rejects.toThrow(
+      'Invalid Drupal user projection',
+    );
+    await expect(load([fixture[0], fixture[0]])).rejects.toThrow(
+      'Duplicate source identity',
+    );
+    await expect(load([{ ...fixture[0], uid: 0 }])).rejects.toThrow(
+      'Invalid Drupal user ID',
+    );
+    await expect(
+      load([{ ...fixture[0], ['player_status']: 'unknown' }]),
+    ).rejects.toThrow('Invalid reviewed player status');
+  }, 30_000);
+});
