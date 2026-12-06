@@ -23,6 +23,7 @@ export type ImportRecord = {
   collection: 'teams' | 'venues' | 'leagues' | 'seasons' | 'players';
   data: Record<string, unknown> & { name: string };
   references?: SourceReference[];
+  reconcileTeams?: boolean;
 };
 
 /** Fail rather than report a dry run successful if its rollback fails. */
@@ -151,6 +152,9 @@ async function guardProjectionRecord(
   record: ImportRecord,
 ): Promise<void> {
   assertImportIdentity(record);
+  if (record.reconcileTeams && record.collection !== 'seasons') {
+    throw new Error('Invalid season team reconciliation');
+  }
   if (record.collection === 'players') {
     if (record.sourceType === 'drupal-user-player') {
       await assertProjectionTargetSafe(payload, req);
@@ -167,6 +171,7 @@ async function resolveReferences(
 ) {
   const data: Record<string, unknown> = { ...record.data };
   const unresolved: SourceReference[] = [];
+  const seasonTeams: number[] = [];
   for (const reference of record.references ?? []) {
     const referenceMapping = await findMapping(
       payload,
@@ -195,9 +200,19 @@ async function resolveReferences(
       if (target.docs.length === 0) {
         unresolved.push(reference);
       } else {
-        data[reference.field] = id;
+        if (record.collection === 'seasons' && reference.field === 'teams') {
+          if (seasonTeams.includes(id)) {
+            throw new Error('Duplicate mapped season team');
+          }
+          seasonTeams.push(id);
+        } else {
+          data[reference.field] = id;
+        }
       }
     }
+  }
+  if (record.reconcileTeams || seasonTeams.length) {
+    data.teams = seasonTeams;
   }
   return { data, unresolved };
 }
@@ -275,6 +290,89 @@ async function verifyCommittedMapping(
   }
 }
 
+async function reconcileSeasonTeams(
+  payload: Payload,
+  req: PayloadRequest,
+  record: ImportRecord,
+  mapping: Awaited<ReturnType<typeof findMapping>>,
+  resolved: Awaited<ReturnType<typeof resolveReferences>>,
+) {
+  if (
+    !mapping ||
+    resolved.unresolved.length > 0 ||
+    record.collection !== 'seasons' ||
+    !Array.isArray(resolved.data.teams)
+  ) {
+    return { data: resolved.data, retainedTeams: 0 };
+  }
+  const current = await payload.findByID({
+    collection: 'seasons',
+    id: mapping.targetId,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+  const prior = ((current.teams ?? []) as (number | { id: number })[]).map(
+    (item) => (typeof item === 'object' ? item.id : item),
+  );
+  const imported = resolved.data.teams as number[];
+  const extras = prior.filter((id) => !imported.includes(id));
+  return {
+    data: { ...resolved.data, teams: [...imported, ...extras] },
+    retainedTeams: extras.length,
+  };
+}
+
+async function upsertRecordAndMapping(
+  payload: Payload,
+  req: PayloadRequest,
+  record: ImportRecord,
+  mapping: Awaited<ReturnType<typeof findMapping>>,
+  data: Record<string, unknown>,
+  runId: string,
+) {
+  const collection = record.collection;
+  const target = mapping
+    ? await payload.update({
+        collection,
+        id: mapping.targetId,
+        data,
+        req,
+        overrideAccess: true,
+      })
+    : await payload.create({
+        collection,
+        data: data as never,
+        req,
+        overrideAccess: true,
+      });
+  const mappingData = {
+    sourceId: record.sourceId,
+    sourceType: record.sourceType,
+    sourceUpdatedAt: record.sourceUpdatedAt,
+    targetCollection: collection,
+    targetId: String(target.id),
+    importRun: runId,
+  };
+  if (mapping) {
+    await payload.update({
+      collection: 'source-records',
+      id: mapping.id,
+      data: mappingData,
+      req,
+      overrideAccess: true,
+    });
+  } else {
+    await payload.create({
+      collection: 'source-records',
+      data: mappingData,
+      req,
+      overrideAccess: true,
+    });
+  }
+  return target;
+}
+
 /** Apply one source record and its mapping in the same database transaction. */
 export async function applyPayloadRecord(
   payload: Payload,
@@ -285,6 +383,7 @@ export async function applyPayloadRecord(
   beforeCommit?: (
     req: PayloadRequest,
     action: 'create' | 'update',
+    retainedTeams: number,
   ) => Promise<void>,
 ) {
   const req = await transactionRequest(payload, sharedReq);
@@ -299,68 +398,51 @@ export async function applyPayloadRecord(
     if (mapping && mapping.targetCollection !== record.collection) {
       throw new Error('Source mapping points to a different target collection');
     }
-    const { data, unresolved } = await resolveReferences(payload, req, record);
-    if (mapping && unresolved.length === 0) {
-      if (await targetUnchanged(payload, req, record, mapping, data)) {
-        if (!sharedReq) {
-          await killTransaction(req);
-        }
-        return { action: 'unchanged', unresolved } as const;
+    const resolved = await resolveReferences(payload, req, record);
+    const { unresolved } = resolved;
+    const { data, retainedTeams } = await reconcileSeasonTeams(
+      payload,
+      req,
+      record,
+      mapping,
+      resolved,
+    );
+    if (
+      mapping &&
+      unresolved.length === 0 &&
+      (await targetUnchanged(payload, req, record, mapping, data))
+    ) {
+      if (!sharedReq) {
+        await killTransaction(req);
       }
+      return { action: 'unchanged', unresolved, retainedTeams } as const;
     }
     if (unresolved.length) {
       if (!sharedReq) {
         await killTransaction(req);
       }
-      return { action: 'skipped', unresolved } as const;
+      return { action: 'skipped', unresolved, retainedTeams } as const;
     }
-    const collection = record.collection;
-    const target = mapping
-      ? await payload.update({
-          collection,
-          id: mapping.targetId,
-          data,
-          req,
-          overrideAccess: true,
-        })
-      : await payload.create({
-          collection,
-          data: data as never,
-          req,
-          overrideAccess: true,
-        });
-    const mappingData = {
-      sourceId: record.sourceId,
-      sourceType: record.sourceType,
-      sourceUpdatedAt: record.sourceUpdatedAt,
-      targetCollection: collection,
-      targetId: String(target.id),
-      importRun: runId,
-    };
-    if (mapping) {
-      await payload.update({
-        collection: 'source-records',
-        id: mapping.id,
-        data: mappingData,
-        req,
-        overrideAccess: true,
-      });
-    } else {
-      await payload.create({
-        collection: 'source-records',
-        data: mappingData,
-        req,
-        overrideAccess: true,
-      });
-    }
+    const target = await upsertRecordAndMapping(
+      payload,
+      req,
+      record,
+      mapping,
+      data,
+      runId,
+    );
     if (beforeCommit && !dryRun) {
-      await beforeCommit(req, mapping ? 'update' : 'create');
+      await beforeCommit(req, mapping ? 'update' : 'create', retainedTeams);
     }
     await finishOwnedTransaction(req, sharedReq, dryRun);
     if (!sharedReq && !dryRun) {
       await verifyCommittedMapping(payload, record, String(target.id), runId);
     }
-    return { action: mapping ? 'update' : 'create', unresolved } as const;
+    return {
+      action: mapping ? 'update' : 'create',
+      unresolved,
+      retainedTeams,
+    } as const;
   } catch (error) {
     if (!sharedReq) {
       await killTransaction(req);

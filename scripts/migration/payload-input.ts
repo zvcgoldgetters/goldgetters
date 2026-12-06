@@ -154,6 +154,12 @@ export async function loadPayloadInput(configPath: string) {
         throw new Error('Invalid source record');
       }
       const data = row.data;
+      if (
+        row.reconcile_teams !== undefined &&
+        (name !== 'seasons' || row.reconcile_teams !== true)
+      ) {
+        throw new Error('Invalid season team reconciliation');
+      }
       const relationshipFields: Record<string, string[]> = {
         teams: ['league', 'players'],
         seasons: ['teams'],
@@ -211,6 +217,11 @@ export async function loadPayloadInput(configPath: string) {
         const targetCollection = required(reference.target_collection);
         if (
           !(
+            name === 'seasons' &&
+            field === 'teams' &&
+            targetCollection === 'teams'
+          ) &&
+          !(
             name === 'teams' &&
             field === 'league' &&
             targetCollection === 'leagues'
@@ -237,11 +248,17 @@ export async function loadPayloadInput(configPath: string) {
       ) {
         throw new Error('Cannot clear and assign team together');
       }
-      if (
-        new Set(references.map((reference) => reference.field)).size !==
-        references.length
-      ) {
-        throw new Error('Duplicate relationship field');
+      const keys = references.map((reference) =>
+        name === 'seasons' && reference.field === 'teams'
+          ? JSON.stringify([
+              reference.field,
+              reference.sourceType,
+              reference.sourceId,
+            ])
+          : reference.field,
+      );
+      if (new Set(keys).size !== keys.length) {
+        throw new Error('Duplicate relationship reference');
       }
       records.push({
         collection: name as ImportRecord['collection'],
@@ -251,6 +268,7 @@ export async function loadPayloadInput(configPath: string) {
           row.updated_at === undefined ? undefined : required(row.updated_at),
         data: { ...data, name: nameValue },
         references,
+        reconcileTeams: row.reconcile_teams === true,
       });
     }
   }

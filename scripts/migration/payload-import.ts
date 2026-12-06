@@ -13,6 +13,12 @@ if (input.environment === 'production' && apply) {
     'Production apply requires a separately approved cutover procedure',
   );
 }
+if (
+  process.env.PAYLOAD_DROP_DATABASE === 'true' ||
+  process.env.NODE_ENV === 'production'
+) {
+  throw new Error('Database drop and production mode are not permitted');
+}
 if (process.env.PAYLOAD_MIGRATING !== 'true') {
   throw new Error('PAYLOAD_MIGRATING=true is required');
 }
