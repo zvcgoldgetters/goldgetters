@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { down as rollbackImportRuns } from '../../migrations/20261205_220038_import_runs_generated';
-import { applyPayloadRecord } from './payload-adapter';
+import { applyPayloadRecord, type ImportRecord } from './payload-adapter';
 import { runPayloadRecords } from './payload-run';
 
 const directory = mkdtempSync(join(tmpdir(), 'goldgetters-import-'));
@@ -397,5 +397,149 @@ describe('Payload importer adapter', () => {
     });
     expect(targets.totalDocs).toBe(0);
     expect(runs.docs[0]?.status).toBe('failed');
+  }, 30_000);
+  it('plans, imports and repeats players using their team source mapping', async () => {
+    const records = [
+      {
+        sourceType: 'team',
+        sourceId: 'player-team',
+        collection: 'teams',
+        data: { name: 'Player team' },
+      },
+      {
+        sourceType: 'player',
+        sourceId: 'player-1',
+        collection: 'players',
+        data: { name: 'Private player', status: 'active', shirtNumber: 12 },
+        references: [
+          {
+            field: 'team',
+            sourceType: 'team',
+            sourceId: 'player-team',
+            targetCollection: 'teams',
+          },
+        ],
+      },
+    ] as const;
+    const options = {
+      manifestId: 'player-fixture',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      records: [
+        { ...records[0] },
+        { ...records[1], references: [...records[1].references] },
+      ],
+    };
+    const dry = await runPayloadRecords(payload, { ...options, dryRun: true });
+    expect(dry.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Private player' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    const report = await payload.find({
+      collection: 'import-runs',
+      where: { runId: { equals: dry.runId } },
+    });
+    expect(JSON.stringify(report.docs)).not.toContain('Private player');
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .creates,
+    ).toBe(2);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .unchanged,
+    ).toBe(2);
+    const players = await payload.find({
+      collection: 'players',
+      where: { name: { equals: 'Private player' } },
+      depth: 1,
+    });
+    expect(players.totalDocs).toBe(1);
+    expect(players.docs[0]?.team).toMatchObject({ name: 'Player team' });
+    const playerId = players.docs[0]?.id;
+    if (!playerId) {
+      throw new Error('Missing fixture player');
+    }
+    const player = { ...records[1], references: [...records[1].references] };
+    const applyPlayer = (record: ImportRecord) =>
+      runPayloadRecords(payload, {
+        ...options,
+        dryRun: false,
+        records: [record],
+      });
+    const omitted = { ...player, references: [] };
+    expect((await applyPlayer(omitted)).summary.unchanged).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Player team' });
+    expect(
+      (await applyPlayer({ ...omitted, data: { ...omitted.data, team: null } }))
+        .summary.updates,
+    ).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toBeNull();
+    await applyPayloadRecord(
+      payload,
+      {
+        sourceType: 'team',
+        sourceId: 'player-team-2',
+        collection: 'teams',
+        data: { name: 'Other team' },
+      },
+      'team-reassignment',
+      false,
+    );
+    const reassigned = {
+      ...player,
+      references: [{ ...player.references[0], sourceId: 'player-team-2' }],
+    };
+    expect((await applyPlayer(reassigned)).summary.updates).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Other team' });
+    const missing = await runPayloadRecords(payload, {
+      ...options,
+      dryRun: false,
+      records: [
+        {
+          ...records[1],
+          references: [{ ...records[1].references[0], sourceId: 'missing' }],
+        },
+      ],
+    });
+    expect(missing.summary.skipped).toBe(1);
+    expect(missing.summary.unresolvedReferences).toBe(1);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'players',
+          id: playerId,
+          depth: 1,
+        })
+      ).team,
+    ).toMatchObject({ name: 'Other team' });
   }, 30_000);
 });

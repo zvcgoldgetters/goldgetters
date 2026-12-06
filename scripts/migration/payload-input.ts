@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { ImportRecord } from './payload-adapter';
 
-const supported = new Set(['teams', 'venues', 'leagues', 'seasons']);
+const supported = new Set(['teams', 'venues', 'leagues', 'seasons', 'players']);
 const environments = new Set(['local', 'development', 'staging', 'production']);
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -106,16 +106,38 @@ export async function loadPayloadInput(configPath: string) {
       if (!object(row) || !object(row.data)) {
         throw new Error('Invalid source record');
       }
+      const data = row.data;
       const relationshipFields: Record<string, string[]> = {
         teams: ['league', 'players'],
         seasons: ['teams'],
+        players: ['team', 'user'],
       };
       if (
-        (relationshipFields[name] ?? []).some((field) =>
-          Object.hasOwn(row.data as object, field),
+        (relationshipFields[name] ?? []).some(
+          (field) =>
+            Object.hasOwn(data as object, field) &&
+            !(name === 'players' && field === 'team' && data.team === null),
         )
       ) {
         throw new Error('Relationship values must use source references');
+      }
+      if (
+        name === 'players' &&
+        Object.keys(data).some(
+          (field) => !['name', 'status', 'shirtNumber', 'team'].includes(field),
+        )
+      ) {
+        throw new Error('Unsupported player field');
+      }
+      if (
+        name === 'players' &&
+        data.shirtNumber !== undefined &&
+        data.shirtNumber !== null &&
+        (typeof data.shirtNumber !== 'number' ||
+          !Number.isSafeInteger(data.shirtNumber) ||
+          data.shirtNumber < 0)
+      ) {
+        throw new Error('Invalid shirt number');
       }
       const sourceType = required(row.source_type);
       const sourceId = required(row.source_id);
@@ -124,7 +146,7 @@ export async function loadPayloadInput(configPath: string) {
         throw new Error('Duplicate source identity');
       }
       identities.add(identity);
-      const nameValue = required(row.data.name);
+      const nameValue = required(data.name);
       if (row.references !== undefined && !Array.isArray(row.references)) {
         throw new Error('Invalid references');
       }
@@ -135,9 +157,16 @@ export async function loadPayloadInput(configPath: string) {
         const field = required(reference.field);
         const targetCollection = required(reference.target_collection);
         if (
-          name !== 'teams' ||
-          field !== 'league' ||
-          targetCollection !== 'leagues'
+          !(
+            name === 'teams' &&
+            field === 'league' &&
+            targetCollection === 'leagues'
+          ) &&
+          !(
+            name === 'players' &&
+            field === 'team' &&
+            targetCollection === 'teams'
+          )
         ) {
           throw new Error('Unsupported relationship');
         }
@@ -148,6 +177,13 @@ export async function loadPayloadInput(configPath: string) {
           targetCollection,
         };
       });
+      if (
+        name === 'players' &&
+        data.team === null &&
+        references.some((reference) => reference.field === 'team')
+      ) {
+        throw new Error('Cannot clear and assign team together');
+      }
       if (
         new Set(references.map((reference) => reference.field)).size !==
         references.length
@@ -160,7 +196,7 @@ export async function loadPayloadInput(configPath: string) {
         sourceId,
         sourceUpdatedAt:
           row.updated_at === undefined ? undefined : required(row.updated_at),
-        data: { ...row.data, name: nameValue },
+        data: { ...data, name: nameValue },
         references,
       });
     }
