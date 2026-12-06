@@ -43,7 +43,33 @@ publicPages.forEach(({ path, heading }) => {
         document.body.scrollWidth > window.innerWidth + 1,
     );
     expect(hasOverflow).toBe(false);
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      /.+/,
+    );
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute(
+      'content',
+      /.+/,
+    );
   });
+});
+
+test('robots.txt and sitemap.xml are served with public routes and private disallows', async ({
+  request,
+}) => {
+  const robotsResponse = await request.get('/robots.txt');
+  expect(robotsResponse.status()).toBe(OK_STATUS);
+  const robotsText = await robotsResponse.text();
+  expect(robotsText).toContain('Disallow: /admin');
+  expect(robotsText).toContain('Disallow: /api');
+  expect(robotsText).toContain('Sitemap:');
+
+  const sitemapResponse = await request.get('/sitemap.xml');
+  expect(sitemapResponse.status()).toBe(OK_STATUS);
+  const sitemapXml = await sitemapResponse.text();
+  expect(sitemapXml).toContain('<urlset');
+  expect(sitemapXml).toContain('/nieuws</loc>');
+  expect(sitemapXml).toContain('/wedstrijden</loc>');
 });
 
 test('unknown routes return 404', async ({ page }) => {
