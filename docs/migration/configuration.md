@@ -3,9 +3,9 @@
 ## Payload foundation (local, development, and staging)
 
 The Payload importer accepts a private manifest and configuration. It
-currently supports `teams`, `venues`, `leagues`, `seasons`, and `players`. Supported
-source relationships are `teams.league` to `leagues` and `players.team` to
-`teams`. Player data accepts `name`, `status`, and `shirtNumber` (a
+currently supports `teams`, `venues`, `leagues`, `seasons`, `players`, `users`, and `matches`. Supported
+source relationships are `teams.league` to `leagues`, `seasons.teams` to `teams`, `players.team` to
+`teams`, and `matches.{season,league,homeTeam,awayTeam,venue}` to their respective reference collections. Player data accepts `name`, `status`, and `shirtNumber` (a
 non-negative integer or null). Set `data.team` to null to clear a player team;
 omit both `data.team` and the team reference to preserve it. A team reference
 assigns the team and must not be combined with `data.team: null`. User accounts and `Players.user` links use the reviewed `drupal-users` projection documented below. Other entities and
@@ -187,3 +187,20 @@ The state store is an implementation-neutral checkpoint for the future Payload
 adapter. Imports are upserts and never delete records that are absent from the
 source. Production writes require a reviewed dry run and the backup/rollback
 approval described in `import-runbook.md`.
+
+### Drupal match extraction safeguards
+
+The inspected historical Drupal export configures `field_wedstrijd_datum` with
+`tz_handling=site` and UTC database storage. The extractor interprets its
+naive database timestamps as UTC and emits canonical UTC timestamps; match
+input requires an explicit timezone. Before staging, recheck this field's
+configuration in the export being imported. Do not assume a different source
+configuration also stores UTC.
+
+The extractor rejects conflicting nonempty translated values and invalid
+boolean flags. Postponed matches are marked postponed when not forfeited.
+Forfeits, including matches also marked postponed, are excluded from the input
+and listed by source ID and reason in `skipped_for_review` in the extraction
+report. Review and reconcile these omissions before an apply; a mapping decision
+is required before they can be imported. Missing boolean rows are treated as
+false, consistent with the inspected legacy Views.

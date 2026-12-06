@@ -23,8 +23,15 @@ export type ImportRecord = {
   sourceId: string;
   sourceUpdatedAt?: string;
   existingTargetId?: string;
-  collection: 'teams' | 'venues' | 'leagues' | 'seasons' | 'players' | 'users';
-  data: Record<string, unknown> & { name: string };
+  collection:
+    | 'teams'
+    | 'venues'
+    | 'leagues'
+    | 'seasons'
+    | 'players'
+    | 'users'
+    | 'matches';
+  data: Record<string, unknown> & { name?: string; title?: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
 };

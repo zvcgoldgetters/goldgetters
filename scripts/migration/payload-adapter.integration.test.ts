@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPayload } from 'payload';
@@ -1193,5 +1193,278 @@ describe('Payload importer adapter', () => {
       records: [unmappedBootstrapped],
     });
     expect(repeatCrosswalked.summary.unchanged).toBe(1);
+  }, 30_000);
+
+  it('imports matches with resolved references, reports unresolved links, and reconciles repeat runs', async () => {
+    const refs: ImportRecord[] = [
+      {
+        sourceType: 'league',
+        sourceId: 'm-league',
+        collection: 'leagues',
+        data: { name: 'Match League' },
+      },
+      {
+        sourceType: 'venue',
+        sourceId: 'm-venue',
+        collection: 'venues',
+        data: { name: 'Match Venue' },
+      },
+      {
+        sourceType: 'season',
+        sourceId: 'm-season',
+        collection: 'seasons',
+        data: { name: '2025-2026' },
+      },
+      {
+        sourceType: 'team',
+        sourceId: 'm-home',
+        collection: 'teams',
+        data: { name: 'Match Home' },
+      },
+      {
+        sourceType: 'team',
+        sourceId: 'm-away',
+        collection: 'teams',
+        data: { name: 'Match Away' },
+      },
+    ];
+    expect(
+      (
+        await runPayloadRecords(payload, {
+          manifestId: 'match-refs-setup',
+          sourceTimestamp: '2026-01-01T00:00:00Z',
+          environment: 'local',
+          dryRun: false,
+          records: refs,
+        })
+      ).summary.creates,
+    ).toBe(5);
+
+    const matchRecord: ImportRecord = {
+      sourceType: 'match',
+      sourceId: 'm-100',
+      collection: 'matches',
+      data: {
+        title: 'Match Home - Match Away',
+        date: '2025-09-10T20:00:00.000Z',
+        status: 'played',
+        homeScore: 4,
+        awayScore: 2,
+      },
+      references: [
+        {
+          field: 'season',
+          sourceType: 'season',
+          sourceId: 'm-season',
+          targetCollection: 'seasons',
+        },
+        {
+          field: 'league',
+          sourceType: 'league',
+          sourceId: 'm-league',
+          targetCollection: 'leagues',
+        },
+        {
+          field: 'homeTeam',
+          sourceType: 'team',
+          sourceId: 'm-home',
+          targetCollection: 'teams',
+        },
+        {
+          field: 'awayTeam',
+          sourceType: 'team',
+          sourceId: 'm-away',
+          targetCollection: 'teams',
+        },
+        {
+          field: 'venue',
+          sourceType: 'venue',
+          sourceId: 'm-venue',
+          targetCollection: 'venues',
+        },
+      ],
+    };
+
+    const dry = await runPayloadRecords(payload, {
+      manifestId: 'match-dry',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [matchRecord],
+    });
+    expect(dry.summary.creates).toBe(1);
+    expect(
+      (
+        await payload.find({
+          collection: 'matches',
+          where: { title: { equals: 'Match Home - Match Away' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+
+    const applied = await runPayloadRecords(payload, {
+      manifestId: 'match-apply',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [matchRecord],
+    });
+    expect(applied.summary.creates).toBe(1);
+
+    const repeat = await runPayloadRecords(payload, {
+      manifestId: 'match-repeat',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [matchRecord],
+    });
+    expect(repeat.summary.unchanged).toBe(1);
+
+    const unresolved = await runPayloadRecords(payload, {
+      manifestId: 'match-unresolved',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...matchRecord,
+          sourceId: 'm-101',
+          references: [
+            {
+              field: 'venue',
+              sourceType: 'venue',
+              sourceId: 'missing-venue',
+              targetCollection: 'venues',
+            },
+          ],
+        },
+      ],
+    });
+    expect(unresolved.summary.skipped).toBe(1);
+    expect(unresolved.summary.unresolvedReferences).toBe(1);
+  }, 30_000);
+  it('extracts UTC Drupal dates and keeps repeated imports unchanged across timezones', async () => {
+    const sqlPath = join(directory, 'synthetic-matches.sql');
+    const extractedPaths = ['UTC', 'Europe/Brussels'].map((tz, index) => {
+      const output = join(directory, `extracted-${index}.json`);
+      const report = join(directory, `extracted-report-${index}.json`);
+      if (index === 0) {
+        const fixture = execFileSync('python3', [
+          '-c',
+          "import sys; sys.path.insert(0, 'scripts/migration'); from test_extract_drupal_matches import FIXTURE_SQL; sys.stdout.buffer.write(FIXTURE_SQL)",
+        ]);
+        writeFileSync(sqlPath, fixture);
+      }
+      execFileSync(
+        'python3',
+        [
+          'scripts/migration/extract_drupal_matches.py',
+          '--sql',
+          sqlPath,
+          '--output',
+          output,
+          '--report',
+          report,
+        ],
+        { env: { ...process.env, ['TZ']: tz } },
+      );
+      return output;
+    });
+    const bytes = readFileSync(extractedPaths[0]);
+    expect(bytes.equals(readFileSync(extractedPaths[1]))).toBe(true);
+    const manifestPath = join(directory, 'extracted-manifest.json');
+    const configPath = join(directory, 'extracted-config.json');
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: extractedPaths[0],
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [{ name: 'matches', path: extractedPaths[0] }],
+      }),
+    );
+    const loaded = await loadPayloadInput(configPath);
+    const match = loaded.records.find((record) => record.sourceId === '100');
+    expect(match?.data.date).toBe('2025-09-10T20:00:00.000Z');
+    expect(match).toBeDefined();
+    if (!match) {
+      throw new Error('Missing fixture match');
+    }
+    const refs: ImportRecord[] = [
+      {
+        sourceType: 'season',
+        sourceId: '30',
+        collection: 'seasons',
+        data: { name: 'Extract Season' },
+      },
+      {
+        sourceType: 'league',
+        sourceId: '10',
+        collection: 'leagues',
+        data: { name: 'Extract League' },
+      },
+      {
+        sourceType: 'team',
+        sourceId: '40',
+        collection: 'teams',
+        data: { name: 'Extract Home' },
+      },
+      {
+        sourceType: 'team',
+        sourceId: '41',
+        collection: 'teams',
+        data: { name: 'Extract Away' },
+      },
+      {
+        sourceType: 'venue',
+        sourceId: '20',
+        collection: 'venues',
+        data: { name: 'Extract Venue' },
+      },
+    ];
+    await runPayloadRecords(payload, {
+      manifestId: 'extracted-refs',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: refs,
+    });
+    const priorTz = process.env.TZ;
+    try {
+      vi.stubEnv('TZ', 'UTC');
+      const first = await runPayloadRecords(payload, {
+        manifestId: 'extracted-first',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        records: [match],
+      });
+      vi.stubEnv('TZ', 'Europe/Brussels');
+      const second = await runPayloadRecords(payload, {
+        manifestId: 'extracted-repeat',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        records: [match],
+      });
+      expect(first.summary.creates).toBe(1);
+      expect(second.summary.unchanged).toBe(1);
+      expect(second.summary.updates).toBe(0);
+    } finally {
+      vi.stubEnv('TZ', priorTz);
+    }
   }, 30_000);
 });

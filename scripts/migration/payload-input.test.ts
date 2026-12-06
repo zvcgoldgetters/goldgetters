@@ -338,4 +338,108 @@ describe('Payload importer input', () => {
       ),
     ).rejects.toThrow('Reserved user source type');
   });
+
+  it('validates match records and supported match relationships', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'matches.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const loadMatch = async (row: Record<string, unknown>) => {
+      const content = JSON.stringify([row]);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'matches', path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const loaded = await loadMatch({
+      ['source_type']: 'match',
+      ['source_id']: '100',
+      data: {
+        title: 'Home FC - Away FC',
+        date: '2025-09-10T20:00:00Z',
+        status: 'played',
+        homeScore: 3,
+        awayScore: 1,
+      },
+      references: [
+        {
+          field: 'season',
+          ['source_type']: 'season',
+          ['source_id']: '30',
+          ['target_collection']: 'seasons',
+        },
+        {
+          field: 'homeTeam',
+          ['source_type']: 'team',
+          ['source_id']: '40',
+          ['target_collection']: 'teams',
+        },
+      ],
+    });
+    expect(loaded.records[0]).toMatchObject({
+      collection: 'matches',
+      sourceType: 'match',
+      sourceId: '100',
+      data: {
+        title: 'Home FC - Away FC',
+        date: '2025-09-10T20:00:00.000Z',
+        status: 'played',
+      },
+    });
+    const offsetMatch = await loadMatch({
+      ['source_type']: 'match',
+      ['source_id']: '100',
+      data: { title: 'Offset date', date: '2025-09-10T22:00:00+02:00' },
+    });
+    expect(offsetMatch.records[0].data.date).toBe('2025-09-10T20:00:00.000Z');
+    await expect(
+      loadMatch({
+        ['source_type']: 'match',
+        ['source_id']: '100',
+        data: { title: 'Ambiguous date', date: '2025-09-10T20:00:00' },
+      }),
+    ).rejects.toThrow('Invalid match date');
+    await expect(
+      loadMatch({
+        ['source_type']: 'match',
+        ['source_id']: '100',
+        data: {
+          title: 'Bad Match',
+          date: '2025-09-10T20:00:00Z',
+          homeScore: -1,
+        },
+      }),
+    ).rejects.toThrow('Invalid match score');
+    await expect(
+      loadMatch({
+        ['source_type']: 'match',
+        ['source_id']: '100',
+        data: {
+          title: 'Bad Match',
+          date: '2025-09-10T20:00:00Z',
+          season: 30,
+        },
+      }),
+    ).rejects.toThrow('Relationship values must use source references');
+  });
 });
