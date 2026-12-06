@@ -3,14 +3,19 @@
 ## Payload foundation (local, development, and staging)
 
 The Payload importer accepts a private manifest and configuration. It
-currently supports `teams`, `venues`, `leagues`, and `seasons`; its supported
-source relationship is `teams.league` to `leagues`. Other entities and
+currently supports `teams`, `venues`, `leagues`, `seasons`, and `players`. Supported
+source relationships are `teams.league` to `leagues` and `players.team` to
+`teams`. Player data accepts `name`, `status`, and `shirtNumber` (a
+non-negative integer or null). Set `data.team` to null to clear a player team;
+omit both `data.team` and the team reference to preserve it. A team reference
+assigns the team and must not be combined with `data.team: null`. User links
+and user accounts are not imported. Other entities and
 relationships require their own importer work. Each record must include
 `source_type`, `source_id`, and `data` with a `name`. Optional `references`
 entries use `field`, `source_type`, `source_id`, and `target_collection`.
 Paths must match checksum-verified artifacts; duplicate source identities are
-rejected. Relationship values cannot be supplied directly in `data`; use
-supported source references. Process dependencies before their dependants.
+rejected. Except for the explicit player team clear, relationship values cannot
+be supplied directly in `data`; use supported source references. Process dependencies before their dependants.
 
 For the Payload importer, store a private manifest JSON containing
 `schema_version: 1`, `exported_at` (an ISO timestamp), and an `artifacts` array

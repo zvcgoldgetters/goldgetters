@@ -20,7 +20,7 @@ export type ImportRecord = {
   sourceType: string;
   sourceId: string;
   sourceUpdatedAt?: string;
-  collection: 'teams' | 'venues' | 'leagues' | 'seasons';
+  collection: 'teams' | 'venues' | 'leagues' | 'seasons' | 'players';
   data: Record<string, unknown> & { name: string };
   references?: SourceReference[];
 };
