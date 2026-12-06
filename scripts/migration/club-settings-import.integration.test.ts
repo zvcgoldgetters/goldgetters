@@ -546,3 +546,58 @@ it('audits malformed and tampered inputs before database startup and distinguish
   expect(existsSync(absentDatabase)).toBe(false);
   expect(readdirSync(auditDir)).toHaveLength(0);
 }, 90_000);
+
+it('loads the fictional example through its manifest and dry-runs it against synthetic mappings', async () => {
+  const projectionPath = join(
+    process.cwd(),
+    'scripts/migration/examples/club-settings.example.json',
+  );
+  const bytes = readFileSync(projectionPath);
+  const manifestPath = join(dir, 'example-manifest.json');
+  const configPath = join(dir, 'example-config.json');
+  const manifest = JSON.stringify({
+    schema_version: 1,
+    exported_at: '2026-01-01T00:00:00Z',
+    artifacts: [
+      {
+        path: projectionPath,
+        size: bytes.length,
+        sha256: createHash('sha256').update(bytes).digest('hex'),
+      },
+    ],
+  });
+  writeFileSync(manifestPath, manifest);
+  writeFileSync(
+    configPath,
+    JSON.stringify({
+      schema_version: 1,
+      environment: 'local',
+      manifest_path: manifestPath,
+      manifest_id: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+      projection_path: projectionPath,
+    }),
+  );
+  const records = [
+    { collection: 'teams', sourceType: 'team', sourceId: '901' },
+    { collection: 'seasons', sourceType: 'season', sourceId: '902' },
+    { collection: 'leagues', sourceType: 'league', sourceId: '903' },
+    { collection: 'venues', sourceType: 'venue', sourceId: '904' },
+  ] as const;
+  // Import one record at a time to avoid overlapping SQLite transactions.
+  // eslint-disable-next-line functional/no-loop-statements
+  for (const record of records) {
+    await applyPayloadRecord(
+      payload,
+      { ...record, data: { name: `Fictional ${record.collection}` } },
+      'example-test',
+      false,
+    );
+  }
+  const before = await payload.findGlobal({ slug: 'club-settings', depth: 0 });
+  const input = await loadClubSettingsInput(configPath);
+  expect(
+    (await importClubSettings(payload, input.projection, true)).action,
+  ).toBe('update');
+  const after = await payload.findGlobal({ slug: 'club-settings', depth: 0 });
+  expect(after).toEqual(before);
+}, 30_000);

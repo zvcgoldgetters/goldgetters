@@ -1,0 +1,14 @@
+{
+  "data": {
+    "clubName": "Example Athletic (fictional)",
+    "contactEmail": "club@example.com",
+    "contactPhone": "+0 000 000 000",
+    "timezone": "Europe/Brussels"
+  },
+  "references": {
+    "currentTeam": { "source_type": "team", "source_id": "901" },
+    "currentSeason": { "source_type": "season", "source_id": "902" },
+    "currentLeague": { "source_type": "league", "source_id": "903" },
+    "defaultVenue": { "source_type": "venue", "source_id": "904" }
+  }
+}
