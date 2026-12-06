@@ -49,6 +49,16 @@ python3 scripts/migration/extract_drupal_user_players.py \
   --report /private/migration/drupal-user-players-report.json
 ```
 
+To extract published `leagues`, `venues`, `seasons`, and `teams` (without contact
+PII) from the private SQL export:
+
+```bash
+python3 scripts/migration/extract_drupal_reference_entities.py \
+  --sql /path/to/mysql.sql.gz \
+  --output-dir /private/migration/reference-entities \
+  --report /private/migration/reference-entities-report.json
+```
+
 The Python checkpoint validates private artifacts and produces a preparation
 report:
 

@@ -17,6 +17,14 @@ Paths must match checksum-verified artifacts; duplicate source identities are
 rejected. Except for the explicit player team clear, relationship values cannot
 be supplied directly in `data`; use supported source references. Process dependencies before their dependants.
 
+To extract published `leagues` (`liga`), `venues` (`zaal`), `seasons` (`seizoen`),
+and `teams` (`ploeg`) from a private Drupal SQL dump into Payload-ready JSON
+artifacts, run `scripts/migration/extract_drupal_reference_entities.py`. It skips
+binary cache tables, decodes needed tables as strict UTF-8, excludes unpublished
+nodes, and omits team contact PII (`contactEmail`, `contactPhone`) and
+`seasons.teams` relationships (which require separate many-to-many reference
+support).
+
 ## Reviewed Drupal user-to-player projection
 
 The importer also accepts `drupal-user-players` as an input collection. Each
