@@ -772,4 +772,187 @@ describe('Payload importer adapter', () => {
       load([{ ...fixture[0], ['player_status']: 'unknown' }]),
     ).rejects.toThrow('Invalid reviewed player status');
   }, 30_000);
+  it('reconciles ordered season team links non-destructively and reports unresolved or retained links', async () => {
+    const teamRecords: ImportRecord[] = [
+      {
+        sourceType: 'team',
+        sourceId: 'st-1',
+        collection: 'teams',
+        data: { name: 'Season Team Alpha' },
+      },
+      {
+        sourceType: 'team',
+        sourceId: 'st-2',
+        collection: 'teams',
+        data: { name: 'Season Team Beta' },
+      },
+    ];
+    const teamRun = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-setup',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: teamRecords,
+    });
+    expect(teamRun.summary.creates).toBe(2);
+    const manualTeam = await payload.create({
+      collection: 'teams',
+      overrideAccess: true,
+      data: { name: 'Manual Season Team', slug: 'manual-season-team' },
+    });
+    const seasonReferences = [
+      {
+        field: 'teams',
+        sourceType: 'team',
+        sourceId: 'st-2',
+        targetCollection: 'teams',
+      },
+      {
+        field: 'teams',
+        sourceType: 'team',
+        sourceId: 'st-1',
+        targetCollection: 'teams',
+      },
+    ];
+    const seasonRecord: ImportRecord = {
+      sourceType: 'season',
+      sourceId: 's-1',
+      collection: 'seasons',
+      reconcileTeams: true,
+      data: { name: '2026-2027' },
+      references: seasonReferences,
+    };
+    const drySeason = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-dry',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [seasonRecord],
+    });
+    expect(drySeason.summary.creates).toBe(1);
+    expect(
+      (
+        await payload.find({
+          collection: 'seasons',
+          where: { name: { equals: '2026-2027' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    const createdSeason = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-apply',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [seasonRecord],
+    });
+    expect(createdSeason.summary.creates).toBe(1);
+    const repeatSeason = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-repeat',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [seasonRecord],
+    });
+    expect(repeatSeason.summary.unchanged).toBe(1);
+    const foundSeason = await payload.find({
+      collection: 'seasons',
+      where: { name: { equals: '2026-2027' } },
+      depth: 1,
+    });
+    expect(foundSeason.totalDocs).toBe(1);
+    const seasonDoc = foundSeason.docs.at(0);
+    if (!seasonDoc) {
+      throw new Error('Missing season fixture');
+    }
+    const readTeams = (doc: unknown) => {
+      const teams =
+        typeof doc === 'object' && doc !== null && 'teams' in doc
+          ? doc.teams
+          : undefined;
+      return (Array.isArray(teams) ? teams : []) as (
+        number | { id: number; name?: string }
+      )[];
+    };
+    expect(
+      readTeams(seasonDoc).map((team) =>
+        typeof team === 'object' ? team.name : team,
+      ),
+    ).toEqual(['Season Team Beta', 'Season Team Alpha']);
+    await payload.update({
+      collection: 'seasons',
+      id: seasonDoc.id,
+      overrideAccess: true,
+      data: {
+        teams: [
+          ...readTeams(seasonDoc).map((team) =>
+            typeof team === 'object' ? team.id : team,
+          ),
+          manualTeam.id,
+        ],
+      },
+    });
+    const unresolvedSeason = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-unresolved',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...seasonRecord,
+          references: [
+            ...seasonReferences,
+            {
+              field: 'teams',
+              sourceType: 'team',
+              sourceId: 'st-missing',
+              targetCollection: 'teams',
+            },
+          ],
+        },
+      ],
+    });
+    expect(unresolvedSeason.summary.skipped).toBe(1);
+    expect(unresolvedSeason.summary.unresolvedReferences).toBe(1);
+    const reconciled = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-reconcile',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...seasonRecord,
+          references: [seasonReferences[1]],
+        },
+      ],
+    });
+    expect(reconciled.summary.updates).toBe(1);
+    expect(reconciled.summary.retainedTeamLinks).toBe(2);
+    expect(reconciled.summary.retainedSeasons).toEqual([
+      { sourceType: 'season', sourceId: 's-1', count: 2 },
+    ]);
+    const repeatReconciled = await runPayloadRecords(payload, {
+      manifestId: 'season-teams-reconcile-repeat',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...seasonRecord,
+          references: [seasonReferences[1]],
+        },
+      ],
+    });
+    expect(repeatReconciled.summary.unchanged).toBe(1);
+    expect(repeatReconciled.summary.retainedTeamLinks).toBe(2);
+    const updatedSeason = await payload.findByID({
+      collection: 'seasons',
+      id: seasonDoc.id,
+      depth: 1,
+    });
+    expect(
+      readTeams(updatedSeason).map((team) =>
+        typeof team === 'object' ? team.name : team,
+      ),
+    ).toEqual(['Season Team Alpha', 'Season Team Beta', 'Manual Season Team']);
+  }, 30_000);
 });

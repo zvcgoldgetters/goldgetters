@@ -176,4 +176,85 @@ describe('Payload importer input', () => {
       ]),
     ).rejects.toThrow('Unsupported relationship');
   });
+  it('accepts ordered season team references and reconcile_teams only on seasons', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'seasons.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const loadSeason = async (
+      row: Record<string, unknown>,
+      collection = 'seasons',
+    ) => {
+      const content = JSON.stringify([row]);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: collection, path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const teamRef = (sourceId: string) => ({
+      field: 'teams',
+      ['source_type']: 'team',
+      ['source_id']: sourceId,
+      ['target_collection']: 'teams',
+    });
+    const loaded = await loadSeason({
+      ['source_type']: 'season',
+      ['source_id']: '30',
+      ['reconcile_teams']: true,
+      data: { name: '2025-2026' },
+      references: [teamRef('40'), teamRef('41')],
+    });
+    expect(loaded.records[0]?.reconcileTeams).toBe(true);
+    expect(loaded.records[0]?.references).toHaveLength(2);
+    await expect(
+      loadSeason({
+        ['source_type']: 'season',
+        ['source_id']: '30',
+        ['reconcile_teams']: true,
+        data: { name: '2025-2026' },
+        references: [teamRef('40'), teamRef('40')],
+      }),
+    ).rejects.toThrow('Duplicate relationship reference');
+    await expect(
+      loadSeason({
+        ['source_type']: 'season',
+        ['source_id']: '30',
+        ['reconcile_teams']: false,
+        data: { name: '2025-2026' },
+        references: [],
+      }),
+    ).rejects.toThrow('Invalid season team reconciliation');
+    await expect(
+      loadSeason(
+        {
+          ['source_type']: 'team',
+          ['source_id']: '40',
+          ['reconcile_teams']: true,
+          data: { name: 'Example Team' },
+          references: [],
+        },
+        'teams',
+      ),
+    ).rejects.toThrow('Invalid season team reconciliation');
+  });
 });

@@ -105,6 +105,17 @@ CREATE TABLE `field_data_field_seizoen_klassement_url` (
   `field_seizoen_klassement_url_value` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE `field_data_field_seizoen_ploegen` (
+  `entity_type` varchar(128) NOT NULL,
+  `bundle` varchar(128) NOT NULL,
+  `deleted` tinyint(4) NOT NULL,
+  `entity_id` int(10) unsigned NOT NULL,
+  `revision_id` int(10) unsigned DEFAULT NULL,
+  `language` varchar(32) NOT NULL,
+  `delta` int(10) unsigned NOT NULL,
+  `field_seizoen_ploegen_nid` int(10) unsigned DEFAULT NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE `field_data_field_ploeg_website` (
   `entity_type` varchar(128) NOT NULL,
   `bundle` varchar(128) NOT NULL,
@@ -132,6 +143,7 @@ INSERT INTO `field_data_field_zaal_id` VALUES ('node','zaal',0,20,20,'und',0,42)
 INSERT INTO `field_data_field_seizoen_periode` VALUES ('node','seizoen',0,30,30,'und',0,'2025-07-01 00:00:00','2026-06-30 00:00:00');
 INSERT INTO `field_data_field_seizoen_reeks` VALUES ('node','seizoen',0,30,30,'und',0,'Reeks A');
 INSERT INTO `field_data_field_seizoen_klassement_url` VALUES ('node','seizoen',0,30,30,'und',0,'https://rank.example.invalid');
+INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',0,40);
 INSERT INTO `field_data_field_ploeg_website` VALUES ('node','ploeg',0,40,40,'und',0,'https://team.example.invalid');
 """
 
@@ -169,6 +181,8 @@ class ExtractDrupalReferenceEntitiesTests(unittest.TestCase):
                 {
                     "source_type": "season",
                     "source_id": "30",
+                    "reconcile_teams": True,
+                    "references": [{"field": "teams", "source_type": "team", "source_id": "40", "target_collection": "teams"}],
                     "data": {
                         "name": "2025-2026",
                         "period": "2025-07-01 / 2026-06-30",
@@ -205,6 +219,26 @@ class ExtractDrupalReferenceEntitiesTests(unittest.TestCase):
             extract_reference_entities(b"CREATE TABLE `other` (`id` int);")
         with self.assertRaises(UnicodeDecodeError):
             extract_reference_entities(FIXTURE_SQL.replace(b"Example Team", b"Bad\xffTeam"))
+
+    def test_season_team_references_are_ordered_and_fail_closed(self):
+        rows = b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',0,40);"
+        more = b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',2,999),('node','seizoen',0,30,30,'und',0,40);"
+        collections, report = extract_reference_entities(FIXTURE_SQL.replace(rows, more))
+        refs = collections["seasons"][0]["references"]
+        self.assertEqual([r["source_id"] for r in refs], ["40", "999"])
+        self.assertEqual(report["season_team_references"], 2)
+        cases = [
+            b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',0,40),('node','seizoen',0,30,30,'und',1,40);",
+            b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',0,10);",
+            b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,99,'und',0,40);",
+            b"INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'nl',0,40);",
+        ]
+        for invalid in cases:
+            with self.subTest(case=invalid), self.assertRaises(ValueError):
+                extract_reference_entities(FIXTURE_SQL.replace(rows, invalid))
+        empty, _ = extract_reference_entities(FIXTURE_SQL.replace(rows, b""))
+        self.assertTrue(empty["seasons"][0]["reconcile_teams"])
+        self.assertEqual(empty["seasons"][0]["references"], [])
 
     def test_cli_writes_outputs_and_sanitizes_errors(self):
         with tempfile.TemporaryDirectory() as tmp:

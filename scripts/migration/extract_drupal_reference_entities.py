@@ -34,6 +34,7 @@ NEEDED_TABLES = {
     "field_data_field_zaal_id",
     "field_data_field_seizoen_periode",
     "field_data_field_seizoen_reeks",
+    "field_data_field_seizoen_ploegen",
     "field_data_field_seizoen_klassement_url",
     "field_data_field_ploeg_website",
 }
@@ -211,6 +212,36 @@ def extract_reference_entities(
         parsed_nodes.append((nid, row))
     parsed_nodes.sort(key=lambda item: item[0])
 
+    # The current Drupal field table contains node references ordered by delta.
+    table = "field_data_field_seizoen_ploegen"
+    if table not in columns:
+        raise ValueError("Missing season team field schema")
+    indexes = {key: _require_col_index(columns, table, key) for key in (
+        "entity_type", "bundle", "deleted", "entity_id", "revision_id", "language", "delta", "field_seizoen_ploegen_nid"
+    )}
+    vid_idx = _require_col_index(columns, "node", "vid")
+    nodes = {nid: row for nid, row in parsed_nodes}
+    season_teams: dict[int, list[tuple[int, int]]] = {}
+    for field_row in rows[table]:
+        if field_row[indexes["deleted"]] == "1":
+            continue
+        if (field_row[indexes["deleted"]] != "0" or field_row[indexes["entity_type"]] != "node"
+                or field_row[indexes["bundle"]] != "seizoen" or field_row[indexes["language"]] != "und"):
+            raise ValueError("Unsupported season team field row")
+        season_id = _parse_int(field_row[indexes["entity_id"]], "season team entity_id")
+        target_id = _parse_int(field_row[indexes["field_seizoen_ploegen_nid"]], "season team target")
+        delta = _parse_int(field_row[indexes["delta"]], "season team delta")
+        parent = nodes.get(season_id)
+        target = nodes.get(target_id)
+        if (season_id <= 0 or target_id <= 0 or delta < 0 or parent is None
+                or parent[type_idx] != "seizoen" or parent[vid_idx] != field_row[indexes["revision_id"]]
+                or (target is not None and target[type_idx] != "ploeg")):
+            raise ValueError("Invalid season team reference")
+        values = season_teams.setdefault(season_id, [])
+        if any(old_delta == delta or old_id == target_id for old_delta, old_id in values):
+            raise ValueError("Duplicate season team reference")
+        values.append((delta, target_id))
+
     for nid, row in parsed_nodes:
         bundle = row[type_idx] or ""
         if bundle not in TARGET_BUNDLES:
@@ -252,6 +283,12 @@ def extract_reference_entities(
             "source_id": str(nid),
             "data": data,
         }
+        if bundle == "seizoen":
+            record["reconcile_teams"] = True
+            record["references"] = [
+                {"field": "teams", "source_type": "team", "source_id": str(team_id), "target_collection": "teams"}
+                for _, team_id in sorted(season_teams.get(nid, []))
+            ]
         changed_raw = row[changed_idx]
         if changed_raw is not None:
             changed_ts = _parse_int(changed_raw, "node.changed")
@@ -266,6 +303,7 @@ def extract_reference_entities(
         "counts": {key: len(val) for key, val in collections.items()},
         "nids_by_collection": nids_by_collection,
         "skipped_unpublished_count": skipped_unpublished,
+        "season_team_references": sum(len(record.get("references", [])) for record in collections["seasons"]),
     }
     return collections, report
 
