@@ -197,4 +197,47 @@ describe('Payload importer CLI guards', () => {
     );
     expect(destroy).toHaveBeenCalledTimes(1);
   });
+
+  it('forwards incremental, missing-record, retry, and resume flags and rejects invalid flags', async () => {
+    const configPath = writeFixtureConfig('staging');
+    const destroy = vi.fn().mockResolvedValue(undefined);
+    const getPayload = vi.fn().mockResolvedValue({ destroy });
+    const runPayloadRecords = vi
+      .fn()
+      .mockResolvedValue({ runId: 'run-2', summary: { errors: 0 } });
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    vi.doMock('payload', () => ({ getPayload }));
+    vi.doMock('../../payload.config', () => ({ default: { id: 'mock' } }));
+    vi.doMock('./payload-run', () => ({ runPayloadRecords }));
+    vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+    vi.stubEnv('PAYLOAD_IMPORT_TRANSACTIONS', 'true');
+    stubArgv(
+      configPath,
+      'apply',
+      '--since=2026-01-01T00:00:00Z',
+      '--continue-on-error',
+      '--retries=2',
+      '--resume=run-1',
+    );
+    vi.resetModules();
+
+    await import('./payload-import');
+
+    expect(runPayloadRecords).toHaveBeenCalledWith(
+      { destroy },
+      expect.objectContaining({
+        dryRun: false,
+        since: '2026-01-01T00:00:00Z',
+        continueOnError: true,
+        maxRetries: 2,
+        resumeRunId: 'run-1',
+      }),
+    );
+
+    stubArgv(configPath, '--retries=-1');
+    vi.resetModules();
+    await expect(import('./payload-import')).rejects.toThrow(
+      'Invalid --retries value',
+    );
+  });
 });
