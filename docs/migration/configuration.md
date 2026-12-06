@@ -8,8 +8,7 @@ source relationships are `teams.league` to `leagues` and `players.team` to
 `teams`. Player data accepts `name`, `status`, and `shirtNumber` (a
 non-negative integer or null). Set `data.team` to null to clear a player team;
 omit both `data.team` and the team reference to preserve it. A team reference
-assigns the team and must not be combined with `data.team: null`. User links
-and user accounts are not imported. Other entities and
+assigns the team and must not be combined with `data.team: null`. User accounts and `Players.user` links use the reviewed `drupal-users` projection documented below. Other entities and
 relationships require their own importer work. Each record must include
 `source_type`, `source_id`, and `data` with a `name`. Optional `references`
 entries use `field`, `source_type`, `source_id`, and `target_collection`.
@@ -55,6 +54,18 @@ run `scripts/migration/extract_drupal_user_players.py`:
 - Never reads or writes emails, password hashes, or session data; `Players.user`
   account linking remains deferred to auth user migration under a separate
   source namespace.
+
+## Reviewed Drupal users and role-grants projection
+
+The importer also accepts `drupal-users` as an input collection for active (`uid > 0`, `status = 1`) `speler` and editorial/board/admin Drupal users (excluding `supporter`-only and role-less accounts). Each record is a **reviewed projection** with `uid` (positive integer), `email`, `display_name`, `roles` (non-empty unique Payload roles), and optional `existing_user_id` (an explicit crosswalk ID for an already-bootstrapped Payload user matching that email). Never include password hashes or session data.
+
+To prepare the projection from a private Drupal SQL dump, run `scripts/migration/extract_drupal_users.py`:
+
+- Maps `penningmeester` → `treasurer`; `verslaggever`, `artikelschrijver`, `fotograaf` → `editor`; `organisator`, `afgevaardigde` → `team-manager` (`director` assigned via `--role-overrides`); and `speler` → `member`.
+- Requires `--allow-admin-uids` for any user holding the Drupal `administrator` role (fails closed otherwise).
+- Emits a private projection JSON and a non-PII `--report` (no emails, names, or hashes).
+
+The Payload importer maps each `uid` with `sourceType: 'drupal-user'`, creates new auth users with `skipFirstUserBootstrap: true` and an unshared ephemeral random password (so users sign in via password reset), syncs `role-grants` via Payload's `Users` hooks, refuses unmapped existing emails unless `existing_user_id` is explicitly provided, and non-destructively links `Players.user` by matching `uid` (`drupal-user-player` ↔ `drupal-user`) when `Players.user` is unset—preserving any manually set `Players.user` link and reporting `linkedPlayers` and `preservedPlayerLinks`.
 
 For both dry run and apply, the importer refuses a projection if any existing
 player lacks exactly one `drupal-user-player` mapping, if any player mapping uses

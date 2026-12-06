@@ -955,4 +955,243 @@ describe('Payload importer adapter', () => {
       ),
     ).toEqual(['Season Team Alpha', 'Season Team Beta', 'Manual Season Team']);
   }, 30_000);
+  it('imports drupal-users with role-grants, explicit email crosswalks, and non-destructive Players.user linking', async () => {
+    await payload.delete({
+      collection: 'source-records',
+      where: { id: { exists: true } },
+      overrideAccess: true,
+    });
+    await payload.delete({
+      collection: 'players',
+      where: { id: { exists: true } },
+      overrideAccess: true,
+    });
+    await payload.delete({
+      collection: 'users',
+      where: { id: { exists: true } },
+      overrideAccess: true,
+    });
+
+    const manualUser = await payload.create({
+      collection: 'users',
+      overrideAccess: true,
+      context: { skipFirstUserBootstrap: true },
+      data: {
+        email: 'manual.keeper@example.invalid',
+        password: 'synthetic-test-password-1',
+        displayName: 'Manual Keeper',
+        roles: ['member'],
+      },
+    });
+    const bootstrappedUser = await payload.create({
+      collection: 'users',
+      overrideAccess: true,
+      data: {
+        email: 'bootstrap.admin@example.invalid',
+        password: 'synthetic-test-password-2',
+        displayName: 'Bootstrap Admin',
+        roles: ['administrator'],
+      },
+    });
+
+    const playerRun = await runPayloadRecords(payload, {
+      manifestId: 'users-player-setup',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          sourceType: 'drupal-user-player',
+          sourceId: '101',
+          collection: 'players',
+          data: { name: 'Player Auto', status: 'active' },
+        },
+        {
+          sourceType: 'drupal-user-player',
+          sourceId: '102',
+          collection: 'players',
+          data: { name: 'Player Manual', status: 'active' },
+        },
+      ],
+    });
+    expect(playerRun.summary.creates).toBe(2);
+
+    const manualPlayer = await payload.find({
+      collection: 'players',
+      where: { name: { equals: 'Player Manual' } },
+    });
+    const manualPlayerId = manualPlayer.docs.at(0)?.id;
+    if (!manualPlayerId) {
+      throw new Error('Missing manual player');
+    }
+    await payload.update({
+      collection: 'players',
+      id: manualPlayerId,
+      overrideAccess: true,
+      data: { user: manualUser.id },
+    });
+
+    const userRecords: ImportRecord[] = [
+      {
+        sourceType: 'drupal-user',
+        sourceId: '101',
+        collection: 'users',
+        data: {
+          name: 'Player Auto',
+          displayName: 'Player Auto',
+          email: 'player.auto@example.invalid',
+          roles: ['treasurer', 'member'],
+        },
+      },
+      {
+        sourceType: 'drupal-user',
+        sourceId: '102',
+        collection: 'users',
+        data: {
+          name: 'Player Manual',
+          displayName: 'Player Manual',
+          email: 'player.manual@example.invalid',
+          roles: ['member'],
+        },
+      },
+    ];
+
+    const dryUsers = await runPayloadRecords(payload, {
+      manifestId: 'users-dry',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: userRecords,
+    });
+    expect(dryUsers.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'users',
+          where: { email: { equals: 'player.auto@example.invalid' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+
+    const appliedUsers = await runPayloadRecords(payload, {
+      manifestId: 'users-apply',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: userRecords,
+    });
+    expect(appliedUsers.summary.creates).toBe(2);
+    expect(appliedUsers.summary.linkedPlayers).toBe(1);
+    expect(appliedUsers.summary.preservedPlayerLinks).toBe(1);
+
+    const autoUserDoc = (
+      await payload.find({
+        collection: 'users',
+        where: { email: { equals: 'player.auto@example.invalid' } },
+      })
+    ).docs.at(0);
+    if (!autoUserDoc) {
+      throw new Error('Missing imported user');
+    }
+    const autoGrant = await payload.find({
+      collection: 'role-grants',
+      where: { user: { equals: autoUserDoc.id } },
+    });
+    expect(autoGrant.docs.at(0)?.roles).toEqual(['treasurer', 'member']);
+
+    const autoPlayerDoc = (
+      await payload.find({
+        collection: 'players',
+        where: { name: { equals: 'Player Auto' } },
+        depth: 0,
+      })
+    ).docs.at(0);
+    expect(autoPlayerDoc?.user).toBe(autoUserDoc.id);
+
+    const manualPlayerDoc = await payload.findByID({
+      collection: 'players',
+      id: manualPlayerId,
+      depth: 0,
+    });
+    expect(manualPlayerDoc.user).toBe(manualUser.id);
+
+    const repeatUsers = await runPayloadRecords(payload, {
+      manifestId: 'users-repeat',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: userRecords,
+    });
+    expect(repeatUsers.summary.unchanged).toBe(2);
+    expect(repeatUsers.summary.preservedPlayerLinks).toBe(1);
+
+    const updatedRoles = await runPayloadRecords(payload, {
+      manifestId: 'users-role-update',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...userRecords[0],
+          data: {
+            ...userRecords[0].data,
+            roles: ['director', 'treasurer', 'member'],
+          },
+        },
+      ],
+    });
+    expect(updatedRoles.summary.updates).toBe(1);
+    const updatedGrant = await payload.find({
+      collection: 'role-grants',
+      where: { user: { equals: autoUserDoc.id } },
+    });
+    expect(updatedGrant.docs.at(0)?.roles).toEqual([
+      'director',
+      'treasurer',
+      'member',
+    ]);
+
+    const unmappedBootstrapped: ImportRecord = {
+      sourceType: 'drupal-user',
+      sourceId: '103',
+      collection: 'users',
+      data: {
+        name: 'Bootstrap Admin',
+        displayName: 'Bootstrap Admin',
+        email: 'bootstrap.admin@example.invalid',
+        roles: ['administrator'],
+      },
+    };
+    await expect(
+      runPayloadRecords(payload, {
+        manifestId: 'users-crosswalk-missing',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun: false,
+        records: [unmappedBootstrapped],
+      }),
+    ).rejects.toThrow('Existing user email requires explicit crosswalk');
+
+    const crosswalked = await runPayloadRecords(payload, {
+      manifestId: 'users-crosswalk-apply',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...unmappedBootstrapped,
+          existingTargetId: String(bootstrappedUser.id),
+        },
+      ],
+    });
+    expect(crosswalked.summary.updates).toBe(1);
+    const repeatCrosswalked = await runPayloadRecords(payload, {
+      manifestId: 'users-crosswalk-repeat',
+      sourceTimestamp: '2026-01-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [unmappedBootstrapped],
+    });
+    expect(repeatCrosswalked.summary.unchanged).toBe(1);
+  }, 30_000);
 });
