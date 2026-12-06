@@ -87,9 +87,19 @@ describe('Payload importer input', () => {
     const source = join(directory, 'players.json');
     const manifestPath = join(directory, 'manifest.json');
     const config = join(directory, 'config.json');
-    const load = async (data: object, references: object[]) => {
+    const load = async (
+      data: object,
+      references: object[],
+      sourceType = 'player',
+      collection = 'players',
+    ) => {
       const content = JSON.stringify([
-        { ['source_type']: 'player', ['source_id']: 'p1', data, references },
+        {
+          ['source_type']: sourceType,
+          ['source_id']: '0901',
+          data,
+          references,
+        },
       ]);
       const manifest = JSON.stringify({
         ['schema_version']: 1,
@@ -111,11 +121,17 @@ describe('Payload importer input', () => {
           environment: 'local',
           ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
           ['manifest_path']: manifestPath,
-          collections: [{ name: 'players', path: source }],
+          collections: [{ name: collection, path: source }],
         }),
       );
       return loadPayloadInput(config);
     };
+    await expect(
+      load({ name: 'Example' }, [], 'drupal-user-player'),
+    ).rejects.toThrow('Reserved player source type');
+    await expect(
+      load({ name: 'Example' }, [], 'drupal-user-player', 'teams'),
+    ).rejects.toThrow('Reserved player source type');
     const reference = {
       field: 'team',
       ['source_type']: 'team',

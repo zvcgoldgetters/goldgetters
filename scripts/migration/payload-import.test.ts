@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,6 +64,52 @@ function writeFixtureConfig(environment: string): string {
 }
 
 describe('Payload importer CLI guards', () => {
+  it('does not expose malformed source values in the real CLI', () => {
+    const source = join(directory, 'malformed.jsonl');
+    const manifestPath = join(directory, 'malformed-manifest.json');
+    const configPath = join(directory, 'malformed-config.json');
+    const sensitive = 'SYNTHETIC_PRIVATE_VALUE';
+    const content = `{"uid": 901, "player_name": "${sensitive}"`;
+    writeFileSync(source, content);
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: source,
+          size: Buffer.byteLength(content),
+          sha256: createHash('sha256').update(content).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [{ name: 'drupal-user-players', path: source }],
+      }),
+    );
+    const result = spawnSync(
+      'npx',
+      ['payload', 'run', 'scripts/migration/payload-import.ts', configPath],
+      {
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          ['PAYLOAD_MIGRATING']: 'true',
+          ['PAYLOAD_IMPORT_TRANSACTIONS']: 'true',
+        },
+      },
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('Invalid JSON input');
+    expect(result.stderr + result.stdout).not.toContain(sensitive);
+  }, 30_000);
+
   it('requires PAYLOAD_MIGRATING=true before importing payload.config', async () => {
     const configPath = writeFixtureConfig('staging');
     const configLoaded = vi.fn();

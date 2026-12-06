@@ -4,7 +4,14 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { ImportRecord } from './payload-adapter';
 
-const supported = new Set(['teams', 'venues', 'leagues', 'seasons', 'players']);
+const supported = new Set([
+  'teams',
+  'venues',
+  'leagues',
+  'seasons',
+  'players',
+  'drupal-user-players',
+]);
 const environments = new Set(['local', 'development', 'staging', 'production']);
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -18,11 +25,48 @@ function required(value: unknown): string {
   return value;
 }
 
+function parseJson(content: string): unknown {
+  try {
+    return JSON.parse(content) as unknown;
+  } catch {
+    throw new Error('Invalid JSON input');
+  }
+}
+
+/** Convert an explicitly reviewed Drupal user projection, not a raw user dump. */
+function projectDrupalUser(value: unknown): Record<string, unknown> {
+  if (
+    !object(value) ||
+    Object.keys(value).some(
+      (key) => !['uid', 'player_name', 'player_status'].includes(key),
+    )
+  ) {
+    throw new Error('Invalid Drupal user projection');
+  }
+  if (
+    typeof value.uid !== 'number' ||
+    !Number.isSafeInteger(value.uid) ||
+    value.uid <= 0
+  ) {
+    throw new Error('Invalid Drupal user ID');
+  }
+  const playerName = required(value.player_name);
+  const status = required(value.player_status);
+  if (!['active', 'reserve', 'inactive', 'historical'].includes(status)) {
+    throw new Error('Invalid reviewed player status');
+  }
+  return {
+    ['source_type']: 'drupal-user-player',
+    ['source_id']: String(value.uid),
+    data: { name: playerName, status },
+  };
+}
+
 /** Load the same bytes whose digest was verified, without logging source values. */
 // The checks form one fail-closed validation boundary for untrusted input.
 // eslint-disable-next-line complexity
 export async function loadPayloadInput(configPath: string) {
-  const raw: unknown = JSON.parse(await readFile(configPath, 'utf8'));
+  const raw = parseJson(await readFile(configPath, 'utf8'));
   if (
     !object(raw) ||
     raw.schema_version !== 1 ||
@@ -40,7 +84,7 @@ export async function loadPayloadInput(configPath: string) {
   if (manifestId !== actualManifestId) {
     throw new Error('Manifest ID mismatch');
   }
-  const manifest: unknown = JSON.parse(
+  const manifest = parseJson(
     new TextDecoder('utf-8', { fatal: true }).decode(manifestBytes),
   );
   if (
@@ -81,10 +125,11 @@ export async function loadPayloadInput(configPath: string) {
     if (!object(collection)) {
       throw new Error('Invalid collection');
     }
-    const name = required(collection.name);
-    if (!supported.has(name)) {
-      throw new Error(`Unsupported target collection: ${name}`);
+    const inputName = required(collection.name);
+    if (!supported.has(inputName)) {
+      throw new Error(`Unsupported target collection: ${inputName}`);
     }
+    const name = inputName === 'drupal-user-players' ? 'players' : inputName;
     const content = verified.get(resolve(required(collection.path)));
     if (!content) {
       throw new Error('Collection input is not a verified artifact');
@@ -94,15 +139,17 @@ export async function loadPayloadInput(configPath: string) {
       .trim();
     let values: unknown;
     try {
-      values = text ? JSON.parse(text) : [];
+      values = text ? parseJson(text) : [];
     } catch {
       values = text
         .split('\n')
         .filter(Boolean)
-        .map((line): unknown => JSON.parse(line) as unknown);
+        .map((line): unknown => parseJson(line));
     }
-    const rows = Array.isArray(values) ? values : [values];
-    for (const row of rows) {
+    const rows: unknown[] = Array.isArray(values) ? values : [values];
+    for (const input of rows) {
+      const row =
+        inputName === 'drupal-user-players' ? projectDrupalUser(input) : input;
       if (!object(row) || !object(row.data)) {
         throw new Error('Invalid source record');
       }
@@ -141,6 +188,12 @@ export async function loadPayloadInput(configPath: string) {
       }
       const sourceType = required(row.source_type);
       const sourceId = required(row.source_id);
+      if (
+        sourceType === 'drupal-user-player' &&
+        inputName !== 'drupal-user-players'
+      ) {
+        throw new Error('Reserved player source type');
+      }
       const identity = JSON.stringify([sourceType, sourceId]);
       if (identities.has(identity)) {
         throw new Error('Duplicate source identity');
