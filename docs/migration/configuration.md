@@ -17,6 +17,41 @@ Paths must match checksum-verified artifacts; duplicate source identities are
 rejected. Except for the explicit player team clear, relationship values cannot
 be supplied directly in `data`; use supported source references. Process dependencies before their dependants.
 
+## Reviewed Drupal user-to-player projection
+
+The importer also accepts `drupal-user-players` as an input collection. Each
+record is a **reviewed projection** of a Drupal user selected as a player,
+for example `{"uid": 901, "player_name": "Example", "player_status": "reserve"}`
+(the example is synthetic). `uid` must be a positive safe integer. The reviewed
+name must be non-empty and status must be one of `active`, `reserve`, `inactive`,
+or `historical`. No other properties are accepted; never include email,
+passwords, hashes or other user data. The importer maps each UID to a Payload
+player with source type `drupal-user-player`, so a repeat import updates the
+same player. Use a distinct source type for any future Payload account mapping.
+
+This is not a raw Drupal SQL exporter and does not determine who is a player,
+choose display names, translate source reserve/active values, infer team links,
+or create accounts. Those selections must be prepared and reviewed separately;
+all historical players need to be considered.
+
+For both dry run and apply, the importer refuses a projection if any existing
+player lacks exactly one `drupal-user-player` mapping, if any player mapping uses
+another namespace, or if a player mapping points to a missing target. Start with
+an empty player target or reconcile existing data separately with a verified
+crosswalk; this importer does not provide a crosswalk tool. A target consisting
+only of correctly mapped prior projection imports can be rerun and extended.
+Generic player imports are also blocked when any `drupal-user-player` mapping
+exists. The `drupal-user-player` source type is reserved for the reviewed
+projection input; generic collection inputs may not use it. The importer
+validates canonical positive UIDs and the player target even for internal
+callers that bypass input parsing.
+Do not run other player writes or other import jobs concurrently: the check is
+repeated inside each record transaction, but the complete applied run is not one
+transaction. A failure may leave earlier records committed and requires report
+review. Never delete existing data merely to bypass this guard. Apply the same
+private manifest, checksums, dry-run, audit and production-write restrictions
+below.
+
 For the Payload importer, store a private manifest JSON containing
 `schema_version: 1`, `exported_at` (an ISO timestamp), and an `artifacts` array
 of objects with `path`, byte `size`, and `sha256`. Calculate the SHA-256 of

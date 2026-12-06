@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPayload } from 'payload';
@@ -8,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { down as rollbackImportRuns } from '../../migrations/20261205_220038_import_runs_generated';
 import { applyPayloadRecord, type ImportRecord } from './payload-adapter';
 import { runPayloadRecords } from './payload-run';
+import { loadPayloadInput } from './payload-input';
 
 const directory = mkdtempSync(join(tmpdir(), 'goldgetters-import-'));
 // Assigned after the temporary database is migrated.
@@ -541,5 +543,233 @@ describe('Payload importer adapter', () => {
         })
       ).team,
     ).toMatchObject({ name: 'Other team' });
+  }, 30_000);
+  it('imports a reviewed Drupal user projection and reuses the UID mapping', async () => {
+    // Remove only fixtures created by the preceding player test in this disposable database.
+    await payload.delete({
+      collection: 'source-records',
+      where: { sourceId: { equals: 'player-1' } },
+    });
+    await payload.delete({
+      collection: 'players',
+      where: { name: { equals: 'Private player' } },
+    });
+
+    const path = join(directory, 'synthetic-users.json');
+    const manifestPath = join(directory, 'synthetic-manifest.json');
+    const configPath = join(directory, 'synthetic-config.json');
+    const load = async (rows: object[]) => {
+      const content = JSON.stringify(rows);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(path, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        configPath,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'drupal-user-players', path }],
+        }),
+      );
+      return loadPayloadInput(configPath);
+    };
+    const fixture = [
+      {
+        uid: 901,
+        ['player_name']: 'Synthetic One',
+        ['player_status']: 'reserve',
+      },
+      {
+        uid: 902,
+        ['player_name']: 'Synthetic Two',
+        ['player_status']: 'historical',
+      },
+    ];
+    const options = await load(fixture);
+
+    const existing = await payload.create({
+      collection: 'players',
+      data: { name: 'Existing fixture', status: 'active' },
+    });
+    const firstProjection = options.records[0];
+    if (!firstProjection) {
+      throw new Error('Missing projection fixture');
+    }
+    await expect(
+      applyPayloadRecord(payload, firstProjection, 'guard-fixture', false),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: true }),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: false }),
+    ).rejects.toThrow('requires reconciliation');
+    await payload.delete({ collection: 'players', id: existing.id });
+    const generic = {
+      sourceType: 'player',
+      sourceId: '901',
+      collection: 'players',
+      data: { name: 'Existing fixture' },
+    } as const;
+    const genericOptions = { ...options, records: [generic] };
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: true }))
+        .summary.creates,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: false }))
+        .summary.creates,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: true }))
+        .summary.unchanged,
+    ).toBe(1);
+    expect(
+      (await runPayloadRecords(payload, { ...genericOptions, dryRun: false }))
+        .summary.unchanged,
+    ).toBe(1);
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: true }),
+    ).rejects.toThrow('requires reconciliation');
+    await expect(
+      runPayloadRecords(payload, { ...options, dryRun: false }),
+    ).rejects.toThrow('requires reconciliation');
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Synthetic One' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    await payload.delete({
+      collection: 'source-records',
+      where: { sourceType: { equals: 'player' }, sourceId: { equals: '901' } },
+    });
+    await payload.delete({
+      collection: 'players',
+      where: { name: { equals: 'Existing fixture' } },
+    });
+    const dry = await runPayloadRecords(payload, { ...options, dryRun: true });
+    expect(dry.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: { sourceType: { equals: 'drupal-user-player' } },
+        })
+      ).totalDocs,
+    ).toBe(0);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .creates,
+    ).toBe(2);
+    expect(
+      (await runPayloadRecords(payload, { ...options, dryRun: false })).summary
+        .unchanged,
+    ).toBe(2);
+    await expect(
+      runPayloadRecords(payload, { ...genericOptions, dryRun: true }),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    await expect(
+      runPayloadRecords(payload, { ...genericOptions, dryRun: false }),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    await expect(
+      applyPayloadRecord(payload, generic, 'generic-bypass', false),
+    ).rejects.toThrow('Cannot mix player import namespaces');
+    const badId = { ...firstProjection, sourceId: '0901' };
+    const badTarget = { ...firstProjection, collection: 'teams' as const };
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badId],
+        dryRun: true,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badId],
+        dryRun: false,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      applyPayloadRecord(payload, badTarget, 'bad-target', false),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badTarget],
+        dryRun: true,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    await expect(
+      runPayloadRecords(payload, {
+        ...options,
+        records: [badTarget],
+        dryRun: false,
+      }),
+    ).rejects.toThrow('Invalid Drupal user player identity');
+    const changed = await load([
+      { ...fixture[0], ['player_name']: 'Synthetic Changed' },
+    ]);
+    expect(
+      (await runPayloadRecords(payload, { ...changed, dryRun: false })).summary
+        .updates,
+    ).toBe(1);
+    const mappings = await payload.find({
+      collection: 'source-records',
+      where: { sourceType: { equals: 'drupal-user-player' } },
+    });
+    expect(mappings.totalDocs).toBe(2);
+    expect(mappings.docs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          sourceId: '901',
+          targetCollection: 'players',
+        }),
+        expect.objectContaining({
+          sourceId: '902',
+          targetCollection: 'players',
+        }),
+      ]),
+    );
+    expect(
+      (
+        await payload.find({
+          collection: 'players',
+          where: { name: { equals: 'Synthetic Two' } },
+        })
+      ).totalDocs,
+    ).toBe(1);
+    const report = await payload.find({
+      collection: 'import-runs',
+      where: { runId: { equals: dry.runId } },
+    });
+    expect(JSON.stringify(report.docs)).not.toContain('Synthetic One');
+    await expect(load([{ ...fixture[0], password: 'secret' }])).rejects.toThrow(
+      'Invalid Drupal user projection',
+    );
+    await expect(load([fixture[0], fixture[0]])).rejects.toThrow(
+      'Duplicate source identity',
+    );
+    await expect(load([{ ...fixture[0], uid: 0 }])).rejects.toThrow(
+      'Invalid Drupal user ID',
+    );
+    await expect(
+      load([{ ...fixture[0], ['player_status']: 'unknown' }]),
+    ).rejects.toThrow('Invalid reviewed player status');
   }, 30_000);
 });

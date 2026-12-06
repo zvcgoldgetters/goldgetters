@@ -70,6 +70,96 @@ async function findMapping(
   return result.docs[0] as SourceMappingDoc | undefined;
 }
 
+/** Fail closed unless every existing player belongs only to this UID namespace. */
+export async function assertProjectionTargetSafe(
+  payload: Payload,
+  req: PayloadRequest,
+): Promise<void> {
+  const players = await payload.find({
+    collection: 'players',
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+  const mappings = await payload.find({
+    collection: 'source-records',
+    where: { targetCollection: { equals: 'players' } },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+  const ids = new Set(players.docs.map((player) => String(player.id)));
+  const mapped = new Set<string>();
+  for (const mapping of mappings.docs as SourceMappingDoc[]) {
+    if (
+      mapping.sourceType !== 'drupal-user-player' ||
+      !Number.isSafeInteger(Number(mapping.sourceId)) ||
+      Number(mapping.sourceId) <= 0 ||
+      String(Number(mapping.sourceId)) !== mapping.sourceId ||
+      !ids.has(mapping.targetId) ||
+      mapped.has(mapping.targetId)
+    ) {
+      throw new Error(
+        'Player target requires reconciliation before Drupal user import',
+      );
+    }
+    mapped.add(mapping.targetId);
+  }
+  if (mapped.size !== ids.size) {
+    throw new Error(
+      'Player target requires reconciliation before Drupal user import',
+    );
+  }
+}
+
+/** Protect the reserved UID namespace even when callers bypass the JSON loader. */
+export function assertImportIdentity(record: ImportRecord): void {
+  if (
+    record.sourceType === 'drupal-user-player' &&
+    (record.collection !== 'players' ||
+      !Number.isSafeInteger(Number(record.sourceId)) ||
+      Number(record.sourceId) <= 0 ||
+      String(Number(record.sourceId)) !== record.sourceId)
+  ) {
+    throw new Error('Invalid Drupal user player identity');
+  }
+}
+
+/** A generic player import must never run after any projection mappings exist. */
+export async function assertGenericPlayerTargetSafe(
+  payload: Payload,
+  req: PayloadRequest,
+): Promise<void> {
+  const projection = await payload.find({
+    collection: 'source-records',
+    where: { sourceType: { equals: 'drupal-user-player' } },
+    limit: 1,
+    depth: 0,
+    overrideAccess: true,
+    req,
+  });
+  if (projection.docs.length > 0) {
+    throw new Error('Cannot mix player import namespaces');
+  }
+}
+
+async function guardProjectionRecord(
+  payload: Payload,
+  req: PayloadRequest,
+  record: ImportRecord,
+): Promise<void> {
+  assertImportIdentity(record);
+  if (record.collection === 'players') {
+    if (record.sourceType === 'drupal-user-player') {
+      await assertProjectionTargetSafe(payload, req);
+    } else {
+      await assertGenericPlayerTargetSafe(payload, req);
+    }
+  }
+}
+
 async function resolveReferences(
   payload: Payload,
   req: PayloadRequest,
@@ -199,6 +289,7 @@ export async function applyPayloadRecord(
 ) {
   const req = await transactionRequest(payload, sharedReq);
   try {
+    await guardProjectionRecord(payload, req, record);
     const mapping = await findMapping(
       payload,
       req,

@@ -9,6 +9,9 @@ import {
 } from 'payload';
 import {
   applyPayloadRecord,
+  assertProjectionTargetSafe,
+  assertGenericPlayerTargetSafe,
+  assertImportIdentity,
   rollbackDryRun,
   type ImportRecord,
 } from './payload-adapter';
@@ -90,6 +93,45 @@ function addResult(
   };
 }
 
+/** Verify player namespace isolation before starting record writes. */
+async function preflightPlayerNamespaces(
+  payload: Payload,
+  records: ImportRecord[],
+  dryRunReq?: PayloadRequest,
+): Promise<void> {
+  const hasGenericPlayer = records.some(
+    (record) =>
+      record.collection === 'players' &&
+      record.sourceType !== 'drupal-user-player',
+  );
+  const hasProjectionPlayer = records.some(
+    (record) =>
+      record.collection === 'players' &&
+      record.sourceType === 'drupal-user-player',
+  );
+  if (hasGenericPlayer && hasProjectionPlayer) {
+    throw new Error('Cannot mix player import namespaces in one run');
+  }
+  if (!hasGenericPlayer && !hasProjectionPlayer) {
+    return;
+  }
+  const preflightReq = dryRunReq ?? (await createLocalReq({}, payload));
+  if (!dryRunReq && !(await initTransaction(preflightReq))) {
+    throw new Error('A database transaction is required');
+  }
+  try {
+    if (hasProjectionPlayer) {
+      await assertProjectionTargetSafe(payload, preflightReq);
+    } else {
+      await assertGenericPlayerTargetSafe(payload, preflightReq);
+    }
+  } finally {
+    if (!dryRunReq) {
+      await killTransaction(preflightReq);
+    }
+  }
+}
+
 /** Record each run separately; interrupted runs remain visible as running. */
 export async function runPayloadRecords(
   payload: Payload,
@@ -136,6 +178,10 @@ export async function runPayloadRecords(
         throw new Error('A database transaction is required');
       }
     }
+    for (const record of options.records) {
+      assertImportIdentity(record);
+    }
+    await preflightPlayerNamespaces(payload, options.records, dryRunReq);
     for (const record of options.records) {
       let savedWithRecord = false;
       const result = await applyPayloadRecord(
