@@ -230,3 +230,17 @@ report. The Payload importer creates reports as drafts, preserves source IDs,
 rolls back dry runs, and reports changed, edited, or deleted mapped targets for
 review instead of overwriting or recreating them. Match-report source content
 and extraction reports remain private (`0700` directory, `0600` files).
+
+### News articles
+
+`extract_drupal_news.py` converts published Drupal `article` nodes into
+Lexical drafts for `news`, deriving unique URL-safe `slug` values from
+`node.title` (disambiguated with the node ID on collision) and `publishedAt`
+from `node.created`, with references to the Drupal author/owner UID.
+`field_artikel_image` and `field_blikvanger` media references are deferred
+until M4 media (#94) and listed in `deferred_for_review` in the private
+extraction report. The Payload importer validates `slug` uniqueness within the
+batch, creates articles as drafts, preserves source IDs, rolls back dry runs,
+and reports changed, edited, or deleted mapped targets (`news_changed` /
+`news_missing`) for review without blocking subsequent records. News source
+content and extraction reports remain private (`0700` directory, `0600` files).

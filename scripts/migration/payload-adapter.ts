@@ -32,7 +32,8 @@ export type ImportRecord = {
     | 'users'
     | 'matches'
     | 'previews'
-    | 'reports';
+    | 'reports'
+    | 'news';
   data: Record<string, unknown> & { name?: string; title?: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
@@ -258,8 +259,12 @@ function recordComparisonData(
 
 function isDraftNarrative(
   collection: ImportRecord['collection'],
-): collection is 'previews' | 'reports' {
-  return collection === 'previews' || collection === 'reports';
+): collection is 'previews' | 'reports' | 'news' {
+  return (
+    collection === 'previews' ||
+    collection === 'reports' ||
+    collection === 'news'
+  );
 }
 
 async function targetUnchanged(
@@ -720,7 +725,12 @@ export async function applyPayloadRecord(
       if (!sharedReq) {
         await killTransaction(req);
       }
-      const prefix = record.collection === 'previews' ? 'preview' : 'report';
+      const prefixMap = {
+        previews: 'preview',
+        reports: 'report',
+        news: 'news',
+      } as const;
+      const prefix = prefixMap[record.collection];
       return {
         action: 'skipped',
         unresolved,

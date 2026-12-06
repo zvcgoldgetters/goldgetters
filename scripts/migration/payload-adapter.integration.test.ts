@@ -1861,4 +1861,193 @@ describe('Payload importer adapter', () => {
     await assertAfterDelete(true);
     await assertAfterDelete(false);
   }, 30_000);
+
+  it('extracts news, defers image/blikvanger, creates drafts with slugs, preserves edits, and handles deleted news', async () => {
+    const sqlPath = join(directory, 'news-fixture.sql');
+    const outDir = join(directory, 'news-out');
+    const output = join(outDir, 'news.json');
+    const reportPath = join(outDir, 'report.json');
+    const manifestPath = join(directory, 'news-manifest.json');
+    const configPath = join(directory, 'news-config.json');
+    const fixture = execFileSync('python3', [
+      '-c',
+      "import sys; sys.path.insert(0,'scripts/migration'); from test_extract_drupal_news import FIXTURE; sys.stdout.buffer.write(FIXTURE)",
+    ]);
+    writeFileSync(sqlPath, fixture);
+    execFileSync('python3', [
+      join(process.cwd(), 'scripts/migration/extract_drupal_news.py'),
+      '--sql',
+      sqlPath,
+      '--output',
+      output,
+      '--report',
+      reportPath,
+    ]);
+    const extractionReport = JSON.parse(readFileSync(reportPath, 'utf8')) as {
+      ['deferred_for_review']: {
+        nid: number;
+        field: string;
+        ['target_fid']?: number;
+        ['target_nid']?: number;
+      }[];
+    };
+    expect(extractionReport['deferred_for_review']).toEqual([
+      {
+        nid: 3100,
+        field: 'field_artikel_image',
+        ['target_fid']: 501,
+        reason: 'deferred_until_m4_media',
+      },
+      {
+        nid: 3100,
+        field: 'field_blikvanger',
+        ['target_nid']: 3012,
+        reason: 'deferred_until_m4_media',
+      },
+    ]);
+    const content = readFileSync(output);
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: output,
+          size: content.length,
+          sha256: createHash('sha256').update(content).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [{ name: 'news', path: output }],
+      }),
+    );
+    const records = (await loadPayloadInput(configPath)).records;
+    expect(records).toHaveLength(2);
+    const run = (dryRun: boolean) =>
+      runPayloadRecords(payload, {
+        manifestId: 'news-fixture',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records,
+      });
+    const missing = await run(false);
+    expect(missing.summary.skipped).toBe(2);
+    expect(missing.summary.unresolvedReferences).toBe(4);
+    const author = await payload.create({
+      collection: 'users',
+      data: {
+        email: 'news-fixture@example.test',
+        password: 'synthetic-password',
+        roles: ['editor'],
+      },
+      overrideAccess: true,
+      context: { skipFirstUserBootstrap: true },
+    });
+    await payload.create({
+      collection: 'source-records',
+      data: {
+        sourceType: 'drupal-user',
+        sourceId: '3002',
+        targetCollection: 'users',
+        targetId: String(author.id),
+        importRun: missing.runId,
+      },
+      overrideAccess: true,
+    });
+    const dry = await run(true);
+    expect(dry.summary.creates).toBe(2);
+    expect(
+      (
+        await payload.find({
+          collection: 'news',
+          draft: true,
+          overrideAccess: true,
+        })
+      ).totalDocs,
+    ).toBe(0);
+    expect((await run(false)).summary.creates).toBe(2);
+    await expect(
+      payload.find({ collection: 'news', overrideAccess: false }),
+    ).rejects.toThrow();
+    expect((await run(false)).summary.unchanged).toBe(2);
+
+    const created = (
+      await payload.find({
+        collection: 'news',
+        draft: true,
+        where: { slug: { equals: 'season-kickoff' } },
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as {
+      id: number;
+      slug: string;
+      publishedAt: string;
+      _status?: string;
+    };
+    expect(created._status).toBe('draft');
+    expect(created.publishedAt).toBe('2023-11-14T22:13:20.000Z');
+
+    await payload.update({
+      collection: 'news',
+      id: created.id,
+      draft: true,
+      data: { title: 'Edited news' },
+      overrideAccess: true,
+    });
+    const edited = await run(false);
+    expect(edited.summary.skipped).toBe(1);
+    expect(edited.summary.unchanged).toBe(1);
+    expect(edited.summary.reviews).toEqual([
+      { sourceType: 'news', sourceId: '3100', reason: 'news_changed' },
+    ]);
+
+    await payload.delete({
+      collection: 'news',
+      id: created.id,
+      overrideAccess: true,
+    });
+    const following: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'after-deleted-news',
+      collection: 'teams',
+      data: { name: 'Team after deleted news' },
+    };
+    const assertAfterDelete = async (dryRun: boolean) => {
+      const result = await runPayloadRecords(payload, {
+        manifestId: 'news-after-delete',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records: [...records, following],
+      });
+      expect(result.summary.skipped).toBe(1);
+      expect(result.summary.unchanged).toBe(1);
+      expect(result.summary.creates).toBe(1);
+      expect(result.summary.errors).toBe(0);
+      expect(result.summary.reviews).toEqual([
+        { sourceType: 'news', sourceId: '3100', reason: 'news_missing' },
+      ]);
+      const followingMappings = await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'team' } },
+            { sourceId: { equals: 'after-deleted-news' } },
+          ],
+        },
+        overrideAccess: true,
+      });
+      expect(followingMappings.totalDocs).toBe(dryRun ? 0 : 1);
+    };
+    await assertAfterDelete(true);
+    await assertAfterDelete(false);
+  }, 30_000);
 });

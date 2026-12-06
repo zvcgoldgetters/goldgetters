@@ -655,4 +655,113 @@ describe('Payload importer input', () => {
       }),
     ).rejects.toThrow('Invalid report data');
   });
+
+  it('validates news Lexical bodies, unique slugs, publishedAt, and references', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'news.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const load = async (rows: Record<string, unknown>[]) => {
+      const content = JSON.stringify(rows);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'news', path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const references = [
+      {
+        field: 'author',
+        ['source_type']: 'drupal-user',
+        ['source_id']: '2',
+        ['target_collection']: 'users',
+      },
+      {
+        field: 'owner',
+        ['source_type']: 'drupal-user',
+        ['source_id']: '2',
+        ['target_collection']: 'users',
+      },
+    ];
+    const row = {
+      ['source_type']: 'news',
+      ['source_id']: '3100',
+      data: {
+        title: 'Kickoff',
+        slug: 'kickoff',
+        publishedAt: '2023-11-14T22:13:20Z',
+        body: {
+          root: {
+            type: 'root',
+            version: 1,
+            direction: null,
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'paragraph',
+                version: 1,
+                direction: null,
+                format: '',
+                indent: 0,
+                textFormat: 0,
+                textStyle: '',
+                children: [
+                  {
+                    type: 'text',
+                    version: 1,
+                    text: 'Hello',
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      references,
+    };
+    const loaded = await load([row]);
+    expect(loaded.records).toHaveLength(1);
+    expect(loaded.records[0]?.data.publishedAt).toBe(
+      '2023-11-14T22:13:20.000Z',
+    );
+    await expect(
+      load([row, { ...row, ['source_id']: '3101' }]),
+    ).rejects.toThrow('Duplicate news slug');
+    await expect(
+      load([{ ...row, data: { ...row.data, publishedAt: 'bad-date' } }]),
+    ).rejects.toThrow('Invalid news publishedAt');
+    await expect(
+      load([{ ...row, data: { ...row.data, extra: 'x' } }]),
+    ).rejects.toThrow('Invalid news data');
+    await expect(
+      load([{ ...row, data: { ...row.data, image: 'x' } }]),
+    ).rejects.toThrow('Relationship values must use source references');
+    await expect(load([{ ...row, ['source_type']: 'report' }])).rejects.toThrow(
+      'Invalid news references',
+    );
+  });
 });

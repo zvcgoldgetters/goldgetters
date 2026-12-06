@@ -16,9 +16,14 @@ const supported = new Set([
   'matches',
   'previews',
   'reports',
+  'news',
 ]);
 const narrativeRefs = new Map([
   ['match', 'matches'],
+  ['author', 'users'],
+  ['owner', 'users'],
+]);
+const newsRefs = new Map([
   ['author', 'users'],
   ['owner', 'users'],
 ]);
@@ -28,6 +33,7 @@ const supportedReferences = new Map<string, Map<string, string>>([
   ['players', new Map([['team', 'teams']])],
   ['previews', narrativeRefs],
   ['reports', narrativeRefs],
+  ['news', newsRefs],
   [
     'matches',
     new Map([
@@ -297,6 +303,7 @@ export async function loadPayloadInput(configPath: string) {
   }
   const records: ImportRecord[] = [];
   const identities = new Set<string>();
+  const newsSlugs = new Set<string>();
   for (const collection of raw.collections) {
     if (!object(collection)) {
       throw new Error('Invalid collection');
@@ -353,6 +360,7 @@ export async function loadPayloadInput(configPath: string) {
         players: ['team', 'user'],
         previews: ['match', 'author', 'owner'],
         reports: ['match', 'author', 'owner'],
+        news: ['author', 'owner', 'image'],
         matches: [
           'season',
           'league',
@@ -447,6 +455,31 @@ export async function loadPayloadInput(configPath: string) {
           throw new Error(`Invalid ${label} body`);
         }
       }
+      if (name === 'news') {
+        if (
+          Object.keys(data).some(
+            (field) =>
+              !['title', 'slug', 'body', 'publishedAt'].includes(field),
+          ) ||
+          !object(data.body)
+        ) {
+          throw new Error('Invalid news data');
+        }
+        required(data.title);
+        const slug = required(data.slug);
+        if (newsSlugs.has(slug)) {
+          throw new Error('Duplicate news slug');
+        }
+        newsSlugs.add(slug);
+        if (!isPreviewBody(data.body)) {
+          throw new Error('Invalid news body');
+        }
+        const publishedAt = required(data.publishedAt);
+        if (!Number.isFinite(Date.parse(publishedAt))) {
+          throw new Error('Invalid news publishedAt');
+        }
+        data.publishedAt = new Date(publishedAt).toISOString();
+      }
       const sourceType = required(row.source_type);
       const sourceId = required(row.source_id);
       if (
@@ -464,7 +497,10 @@ export async function loadPayloadInput(configPath: string) {
       }
       identities.add(identity);
       const labelData =
-        name === 'matches' || name === 'previews' || name === 'reports'
+        name === 'matches' ||
+        name === 'previews' ||
+        name === 'reports' ||
+        name === 'news'
           ? { ...data, title: required(data.title) }
           : { ...data, name: required(data.name) };
       if (row.references !== undefined && !Array.isArray(row.references)) {
@@ -492,6 +528,21 @@ export async function loadPayloadInput(configPath: string) {
         references.some((reference) => reference.field === 'team')
       ) {
         throw new Error('Cannot clear and assign team together');
+      }
+      if (
+        name === 'news' &&
+        (sourceType !== 'news' ||
+          references.length !== 2 ||
+          !references.some(
+            (ref) => ref.field === 'author' && ref.sourceType === 'drupal-user',
+          ) ||
+          !references.some(
+            (ref) => ref.field === 'owner' && ref.sourceType === 'drupal-user',
+          ) ||
+          references.find((ref) => ref.field === 'author')?.sourceId !==
+            references.find((ref) => ref.field === 'owner')?.sourceId)
+      ) {
+        throw new Error('Invalid news references');
       }
       const narrativeSourceType =
         new Map([
