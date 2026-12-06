@@ -1676,4 +1676,189 @@ describe('Payload importer adapter', () => {
     await assertAfterDelete(true);
     await assertAfterDelete(false);
   }, 30_000);
+
+  it('extracts reports, defers blikvanger, creates a draft, preserves edits, and handles deleted reports', async () => {
+    const sqlPath = join(directory, 'report-fixture.sql');
+    const outDir = join(directory, 'report-out');
+    const output = join(outDir, 'reports.json');
+    const reportPath = join(outDir, 'report.json');
+    const manifestPath = join(directory, 'report-manifest.json');
+    const configPath = join(directory, 'report-config.json');
+    const fixture = execFileSync('python3', [
+      '-c',
+      "import sys; sys.path.insert(0,'scripts/migration'); from test_extract_drupal_reports import FIXTURE; sys.stdout.buffer.write(FIXTURE)",
+    ]);
+    writeFileSync(sqlPath, fixture);
+    execFileSync('python3', [
+      join(process.cwd(), 'scripts/migration/extract_drupal_reports.py'),
+      '--sql',
+      sqlPath,
+      '--output',
+      output,
+      '--report',
+      reportPath,
+    ]);
+    const extractionReport = JSON.parse(readFileSync(reportPath, 'utf8')) as {
+      ['deferred_for_review']: {
+        nid: number;
+        field: string;
+        ['target_nid']: number;
+      }[];
+    };
+    expect(extractionReport['deferred_for_review']).toEqual([
+      {
+        nid: 2100,
+        field: 'field_blikvanger',
+        ['target_nid']: 1012,
+        reason: 'deferred_until_m4_media',
+      },
+    ]);
+    const content = readFileSync(output);
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: output,
+          size: content.length,
+          sha256: createHash('sha256').update(content).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [{ name: 'reports', path: output }],
+      }),
+    );
+    const records = (await loadPayloadInput(configPath)).records;
+    expect(records).toHaveLength(1);
+    const run = (dryRun: boolean) =>
+      runPayloadRecords(payload, {
+        manifestId: 'report-fixture',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records,
+      });
+    const missing = await run(false);
+    expect(missing.summary.skipped).toBe(1);
+    expect(missing.summary.unresolvedReferences).toBe(3);
+    const match = await payload.create({
+      collection: 'matches',
+      data: { title: 'Report Match', date: '2025-01-01T00:00:00Z' },
+      overrideAccess: true,
+    });
+    const author = await payload.create({
+      collection: 'users',
+      data: {
+        email: 'report-fixture@example.test',
+        password: 'synthetic-password',
+        roles: ['editor'],
+      },
+      overrideAccess: true,
+      context: { skipFirstUserBootstrap: true },
+    });
+    await payload.create({
+      collection: 'source-records',
+      data: {
+        sourceType: 'match',
+        sourceId: '1010',
+        targetCollection: 'matches',
+        targetId: String(match.id),
+        importRun: missing.runId,
+      },
+      overrideAccess: true,
+    });
+    await payload.create({
+      collection: 'source-records',
+      data: {
+        sourceType: 'drupal-user',
+        sourceId: '2002',
+        targetCollection: 'users',
+        targetId: String(author.id),
+        importRun: missing.runId,
+      },
+      overrideAccess: true,
+    });
+    const dry = await run(true);
+    expect(dry.summary.creates).toBe(1);
+    expect(
+      (
+        await payload.find({
+          collection: 'reports',
+          draft: true,
+          overrideAccess: true,
+        })
+      ).totalDocs,
+    ).toBe(0);
+    expect((await run(false)).summary.creates).toBe(1);
+    await expect(
+      payload.find({ collection: 'reports', overrideAccess: false }),
+    ).rejects.toThrow();
+    const created = (
+      await payload.find({
+        collection: 'reports',
+        draft: true,
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as { id: number; _status?: string };
+    const id = created.id;
+    expect(created._status).toBe('draft');
+    expect((await run(false)).summary.unchanged).toBe(1);
+
+    await payload.update({
+      collection: 'reports',
+      id,
+      draft: true,
+      data: { title: 'Edited report' },
+      overrideAccess: true,
+    });
+    const edited = await run(false);
+    expect(edited.summary.skipped).toBe(1);
+    expect(edited.summary.reviews).toEqual([
+      { sourceType: 'report', sourceId: '2100', reason: 'report_changed' },
+    ]);
+
+    await payload.delete({ collection: 'reports', id, overrideAccess: true });
+    const following: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'after-deleted-report',
+      collection: 'teams',
+      data: { name: 'Following team' },
+    };
+    const assertAfterDelete = async (dryRun: boolean) => {
+      const result = await runPayloadRecords(payload, {
+        manifestId: 'report-after-delete',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records: [...records, following],
+      });
+      expect(result.summary.skipped).toBe(1);
+      expect(result.summary.creates).toBe(1);
+      expect(result.summary.errors).toBe(0);
+      expect(result.summary.reviews).toEqual([
+        { sourceType: 'report', sourceId: '2100', reason: 'report_missing' },
+      ]);
+      const followingMappings = await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'team' } },
+            { sourceId: { equals: 'after-deleted-report' } },
+          ],
+        },
+        overrideAccess: true,
+      });
+      expect(followingMappings.totalDocs).toBe(dryRun ? 0 : 1);
+    };
+    await assertAfterDelete(true);
+    await assertAfterDelete(false);
+  }, 30_000);
 });

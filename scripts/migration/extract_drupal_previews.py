@@ -23,18 +23,19 @@ TABLES = {'node', 'field_data_body', 'field_data_field_voorbeschouwing_wedstrijd
 MARKERS = tuple(f'`{name}`'.encode() for name in TABLES)
 
 
-def collect_tables(dump: bytes):
+def collect_tables(dump: bytes, tables: set[str] = TABLES, label: str = 'preview'):
+    markers = tuple(f'`{name}`'.encode() for name in tables)
     columns = {}
-    rows = {name: [] for name in TABLES}
+    rows = {name: [] for name in tables}
     for raw in sql_statements_bytes(dump):
-        if not any(marker in raw[:300] for marker in MARKERS):
+        if not any(marker in raw[:300] for marker in markers):
             continue
         statement = _strip_leading_comments(raw.decode('utf-8', errors='strict'))
         create = CREATE_TABLE_RE.match(statement)
         insert = INSERT_WITH_COLS_RE.match(statement)
-        if create and create.group('name') in TABLES:
+        if create and create.group('name') in tables:
             columns[create.group('name')] = [c['name'] for c in parse_columns(create.group('body')) if c['name']]
-        elif insert and insert.group('name') in TABLES:
+        elif insert and insert.group('name') in tables:
             table = insert.group('name')
             if table not in columns:
                 raise ValueError(f'Missing schema for {table}')
@@ -47,8 +48,8 @@ def collect_tables(dump: bytes):
                     raise ValueError(f'Invalid row in {table}')
                 values = dict(zip(order, row))
                 rows[table].append([values.get(c) for c in columns[table]])
-    if set(columns) != TABLES:
-        raise ValueError('Missing preview source tables')
+    if set(columns) != tables:
+        raise ValueError(f'Missing {label} source tables')
     return columns, rows
 
 
@@ -121,8 +122,21 @@ class SimpleHTML(HTMLParser):
         return {'root': {'type': 'root', 'version': 1, 'children': children, 'direction': None, 'format': '', 'indent': 0}}
 
 
-def extract_previews(dump: bytes):
-    columns, rows = collect_tables(dump)
+def extract_match_narratives(
+    dump: bytes,
+    *,
+    bundle: str,
+    match_table: str,
+    match_column: str,
+    source_type: str,
+    count_key: str,
+    label: str,
+    blikvanger_table: str | None = None,
+):
+    tables = {'node', 'field_data_body', match_table}
+    if blikvanger_table is not None:
+        tables.add(blikvanger_table)
+    columns, rows = collect_tables(dump, tables=tables, label=label)
     ix = {key: _require_col_index(columns, 'node', key) for key in ('nid', 'type', 'title', 'uid', 'status', 'changed')}
     nodes = {}
     for row in rows['node']:
@@ -135,7 +149,7 @@ def extract_previews(dump: bytes):
         indices = {name: _require_col_index(columns, table, name) for name in ('entity_id', 'entity_type', 'bundle', 'deleted', 'delta', *names)}
         result = {}
         for row in rows[table]:
-            if row[indices['entity_type']] != 'node' or row[indices['bundle']] != 'voorbeschouwing' or row[indices['deleted']] != '0':
+            if row[indices['entity_type']] != 'node' or row[indices['bundle']] != bundle or row[indices['deleted']] != '0':
                 continue
             nid = _parse_int(row[indices['entity_id']], 'entity_id')
             if row[indices['delta']] != '0':
@@ -147,10 +161,11 @@ def extract_previews(dump: bytes):
         return result
 
     body = field_rows('field_data_body', ('body_value', 'body_format'))
-    matches = field_rows('field_data_field_voorbeschouwing_wedstrijd', ('field_voorbeschouwing_wedstrijd_nid',))
-    records, skipped = [], []
+    matches = field_rows(match_table, (match_column,))
+    blikvangers = field_rows(blikvanger_table, ('field_blikvanger_nid',)) if blikvanger_table else {}
+    records, skipped, deferred = [], [], []
     for nid, row in sorted(nodes.items()):
-        if row[ix['type']] != 'voorbeschouwing' or row[ix['status']] != '1':
+        if row[ix['type']] != bundle or row[ix['status']] != '1':
             continue
         title = (row[ix['title']] or '').strip()
         author = _parse_int(row[ix['uid']], 'node.uid')
@@ -161,7 +176,14 @@ def extract_previews(dump: bytes):
         match_id = _parse_int(match, 'match.nid')
         target = nodes.get(match_id)
         if match_id <= 0 or (target is not None and target[ix['type']] != 'wedstrijd'):
-            raise ValueError('Invalid preview match reference')
+            raise ValueError(f'Invalid {label} match reference')
+        blikvanger = blikvangers.get(nid, (None,))[0]
+        blikvanger_id = None
+        if blikvanger is not None:
+            blikvanger_id = _parse_int(blikvanger, 'blikvanger.nid')
+            blikvanger_target = nodes.get(blikvanger_id)
+            if blikvanger_id <= 0 or (blikvanger_target is not None and blikvanger_target[ix['type']] != 'blikvanger'):
+                raise ValueError(f'Invalid {label} blikvanger reference')
         text, fmt = body.get(nid, (None, None))
         if text is None or fmt not in ('filtered_html', 'full_html', 'plain_text'):
             skipped.append({'nid': nid, 'reason': 'unsupported_or_missing_body'})
@@ -178,13 +200,35 @@ def extract_previews(dump: bytes):
             skipped.append({'nid': nid, 'reason': 'unsupported_markup'})
             continue
         updated = datetime.fromtimestamp(_parse_int(row[ix['changed']], 'node.changed'), timezone.utc).isoformat().replace('+00:00', 'Z')
-        records.append({'source_type': 'preview', 'source_id': str(nid), 'updated_at': updated,
+        records.append({'source_type': source_type, 'source_id': str(nid), 'updated_at': updated,
                         'data': {'title': title, 'body': lexical}, 'references': [
                             {'field': 'match', 'source_type': 'match', 'source_id': str(match_id), 'target_collection': 'matches'},
                             {'field': 'author', 'source_type': 'drupal-user', 'source_id': str(author), 'target_collection': 'users'},
                             {'field': 'owner', 'source_type': 'drupal-user', 'source_id': str(author), 'target_collection': 'users'},
                         ]})
-    return records, {'preview_count': len(records), 'skipped_for_review': skipped}
+        if blikvanger_id is not None:
+            deferred.append({
+                'nid': nid,
+                'field': 'field_blikvanger',
+                'target_nid': blikvanger_id,
+                'reason': 'deferred_until_m4_media',
+            })
+    summary = {count_key: len(records), 'skipped_for_review': skipped}
+    if blikvanger_table is not None:
+        summary['deferred_for_review'] = deferred
+    return records, summary
+
+
+def extract_previews(dump: bytes):
+    return extract_match_narratives(
+        dump,
+        bundle='voorbeschouwing',
+        match_table='field_data_field_voorbeschouwing_wedstrijd',
+        match_column='field_voorbeschouwing_wedstrijd_nid',
+        source_type='preview',
+        count_key='preview_count',
+        label='preview',
+    )
 
 
 def open_private_directory(path: Path) -> int:
@@ -233,8 +277,8 @@ def write_private_artifacts(directory: Path, files: dict[str, str]) -> None:
         os.close(dir_fd)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_cli(extractor, description: str) -> None:
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument('--sql', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--report', type=Path, required=True)
@@ -244,12 +288,16 @@ def main():
     report = Path(os.path.abspath(args.report))
     if output.parent != report.parent or output == report or output == sql or report == sql:
         raise ValueError('Outputs must be distinct files in one private directory')
-    records, summary = extract_previews(read_sql_bytes(sql))
+    records, summary = extractor(read_sql_bytes(sql))
     summary['source_sha256'] = sha256(sql)
     write_private_artifacts(output.parent, {
         output.name: json.dumps(records, indent=2) + '\n',
         report.name: json.dumps(summary, indent=2) + '\n',
     })
+
+
+def main():
+    run_cli(extract_previews, __doc__)
 
 
 if __name__ == '__main__':

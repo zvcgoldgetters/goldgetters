@@ -218,3 +218,15 @@ leave identical previews unchanged; a changed imported source or a manually
 edited target is reported for review instead of overwriting an editor's work.
 Review omissions, source configuration, and mappings using the actual staging
 export before any apply. Preview source content and reports remain private.
+
+### Match reports
+
+`extract_drupal_reports.py` converts published Drupal match-report
+(`wedstrijdverslag`) bodies with the same supported markup rules into Lexical,
+emitting source node IDs and references to the match and Drupal author UID.
+`wedstrijdverslag.field_blikvanger` image references are deferred until M4
+media (#94) and listed in `deferred_for_review` in the private extraction
+report. The Payload importer creates reports as drafts, preserves source IDs,
+rolls back dry runs, and reports changed, edited, or deleted mapped targets for
+review instead of overwriting or recreating them. Match-report source content
+and extraction reports remain private (`0700` directory, `0600` files).

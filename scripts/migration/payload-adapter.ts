@@ -31,7 +31,8 @@ export type ImportRecord = {
     | 'players'
     | 'users'
     | 'matches'
-    | 'previews';
+    | 'previews'
+    | 'reports';
   data: Record<string, unknown> & { name?: string; title?: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
@@ -255,6 +256,12 @@ function recordComparisonData(
   };
 }
 
+function isDraftNarrative(
+  collection: ImportRecord['collection'],
+): collection is 'previews' | 'reports' {
+  return collection === 'previews' || collection === 'reports';
+}
+
 async function targetUnchanged(
   payload: Payload,
   req: PayloadRequest,
@@ -262,26 +269,27 @@ async function targetUnchanged(
   mapping: NonNullable<Awaited<ReturnType<typeof findMapping>>>,
   data: Record<string, unknown>,
 ) {
-  const current: Record<string, unknown> | null =
-    record.collection === 'previews'
-      ? (((
-          await payload.find({
-            collection: 'previews',
-            draft: true,
-            where: { id: { equals: mapping.targetId } },
-            limit: 1,
-            depth: 0,
-            req,
-            overrideAccess: true,
-          })
-        ).docs.at(0) as unknown as Record<string, unknown> | undefined) ?? null)
-      : ((await payload.findByID({
+  const current: Record<string, unknown> | null = isDraftNarrative(
+    record.collection,
+  )
+    ? (((
+        await payload.find({
           collection: record.collection,
-          id: mapping.targetId,
+          draft: true,
+          where: { id: { equals: mapping.targetId } },
+          limit: 1,
           depth: 0,
           req,
           overrideAccess: true,
-        })) as unknown as Record<string, unknown>);
+        })
+      ).docs.at(0) as unknown as Record<string, unknown> | undefined) ?? null)
+    : ((await payload.findByID({
+        collection: record.collection,
+        id: mapping.targetId,
+        depth: 0,
+        req,
+        overrideAccess: true,
+      })) as unknown as Record<string, unknown>);
   if (current === null) {
     return null;
   }
@@ -583,7 +591,7 @@ async function upsertRecordAndMapping(
     ? await payload.update({
         collection,
         id: targetId,
-        ...(collection === 'previews' ? { draft: true } : {}),
+        ...(isDraftNarrative(collection) ? { draft: true } : {}),
         data: writeData,
         req,
         overrideAccess: true,
@@ -593,7 +601,7 @@ async function upsertRecordAndMapping(
       })
     : await payload.create({
         collection,
-        ...(collection === 'previews' ? { draft: true } : {}),
+        ...(isDraftNarrative(collection) ? { draft: true } : {}),
         data: writeData as never,
         req,
         overrideAccess: true,
@@ -708,15 +716,15 @@ export async function applyPayloadRecord(
         preservedPlayerLinks: 0,
       } as const;
     }
-    if (mapping && record.collection === 'previews') {
+    if (mapping && isDraftNarrative(record.collection)) {
       if (!sharedReq) {
         await killTransaction(req);
       }
+      const prefix = record.collection === 'previews' ? 'preview' : 'report';
       return {
         action: 'skipped',
         unresolved,
-        reviewReason:
-          targetState === null ? 'preview_missing' : 'preview_changed',
+        reviewReason: `${prefix}_${targetState === null ? 'missing' : 'changed'}`,
         retainedTeams,
         linkedPlayers: 0,
         preservedPlayerLinks: 0,

@@ -15,19 +15,19 @@ const supported = new Set([
   'drupal-users',
   'matches',
   'previews',
+  'reports',
+]);
+const narrativeRefs = new Map([
+  ['match', 'matches'],
+  ['author', 'users'],
+  ['owner', 'users'],
 ]);
 const supportedReferences = new Map<string, Map<string, string>>([
   ['seasons', new Map([['teams', 'teams']])],
   ['teams', new Map([['league', 'leagues']])],
   ['players', new Map([['team', 'teams']])],
-  [
-    'previews',
-    new Map([
-      ['match', 'matches'],
-      ['author', 'users'],
-      ['owner', 'users'],
-    ]),
-  ],
+  ['previews', narrativeRefs],
+  ['reports', narrativeRefs],
   [
     'matches',
     new Map([
@@ -352,6 +352,7 @@ export async function loadPayloadInput(configPath: string) {
         seasons: ['teams'],
         players: ['team', 'user'],
         previews: ['match', 'author', 'owner'],
+        reports: ['match', 'author', 'owner'],
         matches: [
           'season',
           'league',
@@ -431,18 +432,19 @@ export async function loadPayloadInput(configPath: string) {
           }
         }
       }
-      if (name === 'previews') {
+      if (name === 'previews' || name === 'reports') {
+        const label = name === 'previews' ? 'preview' : 'report';
         if (
           Object.keys(data).some(
             (field) => !['title', 'body'].includes(field),
           ) ||
           !object(data.body)
         ) {
-          throw new Error('Invalid preview data');
+          throw new Error(`Invalid ${label} data`);
         }
         required(data.title);
         if (!isPreviewBody(data.body)) {
-          throw new Error('Invalid preview body');
+          throw new Error(`Invalid ${label} body`);
         }
       }
       const sourceType = required(row.source_type);
@@ -462,7 +464,7 @@ export async function loadPayloadInput(configPath: string) {
       }
       identities.add(identity);
       const labelData =
-        name === 'matches' || name === 'previews'
+        name === 'matches' || name === 'previews' || name === 'reports'
           ? { ...data, title: required(data.title) }
           : { ...data, name: required(data.name) };
       if (row.references !== undefined && !Array.isArray(row.references)) {
@@ -491,9 +493,14 @@ export async function loadPayloadInput(configPath: string) {
       ) {
         throw new Error('Cannot clear and assign team together');
       }
+      const narrativeSourceType =
+        new Map([
+          ['previews', 'preview'],
+          ['reports', 'report'],
+        ]).get(name) ?? null;
       if (
-        name === 'previews' &&
-        (sourceType !== 'preview' ||
+        narrativeSourceType !== null &&
+        (sourceType !== narrativeSourceType ||
           references.length !== 3 ||
           !references.some(
             (ref) => ref.field === 'match' && ref.sourceType === 'match',
@@ -507,7 +514,7 @@ export async function loadPayloadInput(configPath: string) {
           references.find((ref) => ref.field === 'author')?.sourceId !==
             references.find((ref) => ref.field === 'owner')?.sourceId)
       ) {
-        throw new Error('Invalid preview references');
+        throw new Error(`Invalid ${narrativeSourceType} references`);
       }
       const keys = references.map((reference) =>
         name === 'seasons' && reference.field === 'teams'
