@@ -13,7 +13,24 @@ const supported = new Set([
   'players',
   'drupal-user-players',
   'drupal-users',
+  'matches',
 ]);
+const supportedReferences = new Map<string, Map<string, string>>([
+  ['seasons', new Map([['teams', 'teams']])],
+  ['teams', new Map([['league', 'leagues']])],
+  ['players', new Map([['team', 'teams']])],
+  [
+    'matches',
+    new Map([
+      ['season', 'seasons'],
+      ['league', 'leagues'],
+      ['homeTeam', 'teams'],
+      ['awayTeam', 'teams'],
+      ['venue', 'venues'],
+    ]),
+  ],
+]);
+
 const environments = new Set(['local', 'development', 'staging', 'production']);
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -242,6 +259,15 @@ export async function loadPayloadInput(configPath: string) {
         teams: ['league', 'players'],
         seasons: ['teams'],
         players: ['team', 'user'],
+        matches: [
+          'season',
+          'league',
+          'homeTeam',
+          'awayTeam',
+          'venue',
+          'appearances',
+          'events',
+        ],
       };
       if (
         (relationshipFields[name] ?? []).some(
@@ -270,6 +296,48 @@ export async function loadPayloadInput(configPath: string) {
       ) {
         throw new Error('Invalid shirt number');
       }
+      if (name === 'matches') {
+        if (
+          Object.keys(data).some(
+            (field) =>
+              !['title', 'date', 'status', 'homeScore', 'awayScore'].includes(
+                field,
+              ),
+          )
+        ) {
+          throw new Error('Unsupported match field');
+        }
+        const matchDate = required(data.date);
+        if (
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(
+            matchDate,
+          ) ||
+          !Number.isFinite(Date.parse(matchDate))
+        ) {
+          throw new Error('Invalid match date');
+        }
+        data.date = new Date(matchDate).toISOString();
+        if (
+          data.status !== undefined &&
+          (typeof data.status !== 'string' ||
+            !['scheduled', 'played', 'postponed', 'cancelled'].includes(
+              data.status,
+            ))
+        ) {
+          throw new Error('Invalid match status');
+        }
+        for (const score of [data.homeScore, data.awayScore]) {
+          if (
+            score !== undefined &&
+            score !== null &&
+            (typeof score !== 'number' ||
+              !Number.isSafeInteger(score) ||
+              score < 0)
+          ) {
+            throw new Error('Invalid match score');
+          }
+        }
+      }
       const sourceType = required(row.source_type);
       const sourceId = required(row.source_id);
       if (
@@ -286,7 +354,10 @@ export async function loadPayloadInput(configPath: string) {
         throw new Error('Duplicate source identity');
       }
       identities.add(identity);
-      const nameValue = required(data.name);
+      const labelData =
+        name === 'matches'
+          ? { ...data, title: required(data.title) }
+          : { ...data, name: required(data.name) };
       if (row.references !== undefined && !Array.isArray(row.references)) {
         throw new Error('Invalid references');
       }
@@ -296,23 +367,7 @@ export async function loadPayloadInput(configPath: string) {
         }
         const field = required(reference.field);
         const targetCollection = required(reference.target_collection);
-        if (
-          !(
-            name === 'seasons' &&
-            field === 'teams' &&
-            targetCollection === 'teams'
-          ) &&
-          !(
-            name === 'teams' &&
-            field === 'league' &&
-            targetCollection === 'leagues'
-          ) &&
-          !(
-            name === 'players' &&
-            field === 'team' &&
-            targetCollection === 'teams'
-          )
-        ) {
+        if (supportedReferences.get(name)?.get(field) !== targetCollection) {
           throw new Error('Unsupported relationship');
         }
         return {
@@ -350,7 +405,7 @@ export async function loadPayloadInput(configPath: string) {
           : { existingTargetId: required(row.existing_target_id) }),
         sourceUpdatedAt:
           row.updated_at === undefined ? undefined : required(row.updated_at),
-        data: { ...data, name: nameValue },
+        data: labelData,
         references,
         reconcileTeams: row.reconcile_teams === true,
       });
