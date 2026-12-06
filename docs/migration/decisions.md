@@ -55,6 +55,7 @@
 - Migrate all teams, including historical opponents.
 - Store the current Goldgetters team in a `club-settings` Global rather than an `isGoldgetters` field.
 - Store current season, current league, club contact details, and current team relationship in that Global.
+- Migrate reviewed club settings with the private, repeatable [club settings import](club-settings-import.md) after the referenced entities have been imported.
 
 ## Finance
 
