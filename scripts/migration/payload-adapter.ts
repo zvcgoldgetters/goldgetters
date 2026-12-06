@@ -30,7 +30,8 @@ export type ImportRecord = {
     | 'seasons'
     | 'players'
     | 'users'
-    | 'matches';
+    | 'matches'
+    | 'previews';
   data: Record<string, unknown> & { name?: string; title?: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
@@ -261,13 +262,29 @@ async function targetUnchanged(
   mapping: NonNullable<Awaited<ReturnType<typeof findMapping>>>,
   data: Record<string, unknown>,
 ) {
-  const current = await payload.findByID({
-    collection: record.collection,
-    id: mapping.targetId,
-    depth: 0,
-    req,
-    overrideAccess: true,
-  });
+  const current: Record<string, unknown> | null =
+    record.collection === 'previews'
+      ? (((
+          await payload.find({
+            collection: 'previews',
+            draft: true,
+            where: { id: { equals: mapping.targetId } },
+            limit: 1,
+            depth: 0,
+            req,
+            overrideAccess: true,
+          })
+        ).docs.at(0) as unknown as Record<string, unknown> | undefined) ?? null)
+      : ((await payload.findByID({
+          collection: record.collection,
+          id: mapping.targetId,
+          depth: 0,
+          req,
+          overrideAccess: true,
+        })) as unknown as Record<string, unknown>);
+  if (current === null) {
+    return null;
+  }
   if (record.collection === 'users') {
     const grant = await findRoleGrantForUser({
       payload,
@@ -566,6 +583,7 @@ async function upsertRecordAndMapping(
     ? await payload.update({
         collection,
         id: targetId,
+        ...(collection === 'previews' ? { draft: true } : {}),
         data: writeData,
         req,
         overrideAccess: true,
@@ -575,6 +593,7 @@ async function upsertRecordAndMapping(
       })
     : await payload.create({
         collection,
+        ...(collection === 'previews' ? { draft: true } : {}),
         data: writeData as never,
         req,
         overrideAccess: true,
@@ -610,6 +629,7 @@ async function upsertRecordAndMapping(
 }
 
 /** Apply one source record and its mapping in the same database transaction. */
+// eslint-disable-next-line complexity -- Preserve atomicity and reject conflicting draft writes.
 export async function applyPayloadRecord(
   payload: Payload,
   record: ImportRecord,
@@ -653,11 +673,11 @@ export async function applyPayloadRecord(
       mapping,
       resolved,
     );
-    if (
-      mapping &&
-      unresolved.length === 0 &&
-      (await targetUnchanged(payload, req, record, mapping, data))
-    ) {
+    const targetState =
+      mapping && unresolved.length === 0
+        ? await targetUnchanged(payload, req, record, mapping, data)
+        : false;
+    if (mapping && targetState === true) {
       const unchangedLinkResult = await reconcilePlayerUserLink(
         payload,
         req,
@@ -683,6 +703,20 @@ export async function applyPayloadRecord(
       return {
         action: 'skipped',
         unresolved,
+        retainedTeams,
+        linkedPlayers: 0,
+        preservedPlayerLinks: 0,
+      } as const;
+    }
+    if (mapping && record.collection === 'previews') {
+      if (!sharedReq) {
+        await killTransaction(req);
+      }
+      return {
+        action: 'skipped',
+        unresolved,
+        reviewReason:
+          targetState === null ? 'preview_missing' : 'preview_changed',
         retainedTeams,
         linkedPlayers: 0,
         preservedPlayerLinks: 0,

@@ -33,6 +33,7 @@ type Summary = Counts & {
   errors: number;
   byCollection: Record<string, Counts>;
   retainedSeasons: { sourceType: string; sourceId: string; count: number }[];
+  reviews: { sourceType: string; sourceId: string; reason: string }[];
   unresolved: {
     sourceType: string;
     sourceId: string;
@@ -109,6 +110,18 @@ function addResult(
             },
           ]
         : summary.retainedSeasons,
+    reviews: [
+      ...summary.reviews,
+      ...(result.reviewReason !== undefined
+        ? [
+            {
+              sourceType: record.sourceType,
+              sourceId: record.sourceId,
+              reason: result.reviewReason,
+            },
+          ]
+        : []),
+    ],
     unresolved: [
       ...summary.unresolved,
       ...result.unresolved.map((reference) => ({
@@ -188,6 +201,7 @@ export async function runPayloadRecords(
     preservedPlayerLinks: 0,
     byCollection: {},
     retainedSeasons: [],
+    reviews: [],
     unresolved: [],
   };
   const run = await payload.create({

@@ -204,3 +204,17 @@ and listed by source ID and reason in `skipped_for_review` in the extraction
 report. Review and reconcile these omissions before an apply; a mapping decision
 is required before they can be imported. Missing boolean rows are treated as
 false, consistent with the inspected legacy Views.
+
+### Match previews
+
+`extract_drupal_previews.py` converts published Drupal match-preview bodies with
+plain text or unstyled paragraph and line-break markup into Lexical. It emits
+source node IDs and references to the match and Drupal author UID. Unsupported
+markup and missing source data appear in the private extraction report and are
+not imported. Conflicting translations abort extraction. The Payload importer
+requires both the match and the author/owner mappings; missing mappings are
+reported before any preview write. Previews are created as drafts. Repeat runs
+leave identical previews unchanged; a changed imported source or a manually
+edited target is reported for review instead of overwriting an editor's work.
+Review omissions, source configuration, and mappings using the actual staging
+export before any apply. Preview source content and reports remain private.

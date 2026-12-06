@@ -1467,4 +1467,213 @@ describe('Payload importer adapter', () => {
       vi.stubEnv('TZ', priorTz);
     }
   }, 30_000);
+  it('extracts previews, reports missing mappings, creates a draft and preserves edited drafts', async () => {
+    const sql = join(directory, 'preview-fixture.sql');
+    const output = join(directory, 'preview-extracted.json');
+    const report = join(directory, 'preview-report.json');
+    const fixture = execFileSync('python3', [
+      '-c',
+      "import sys; sys.path.insert(0,'scripts/migration'); from test_extract_drupal_previews import FIXTURE; sys.stdout.buffer.write(FIXTURE)",
+    ]);
+    writeFileSync(sql, fixture);
+    execFileSync('python3', [
+      'scripts/migration/extract_drupal_previews.py',
+      '--sql',
+      sql,
+      '--output',
+      output,
+      '--report',
+      report,
+    ]);
+    const bytes = readFileSync(output);
+    const manifestPath = join(directory, 'preview-manifest.json');
+    const configPath = join(directory, 'preview-config.json');
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: output,
+          size: bytes.length,
+          sha256: createHash('sha256').update(bytes).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [{ name: 'previews', path: output }],
+      }),
+    );
+    const records = (await loadPayloadInput(configPath)).records;
+    expect(records).toHaveLength(1);
+    const run = (dryRun: boolean) =>
+      runPayloadRecords(payload, {
+        manifestId: 'preview-fixture',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records,
+      });
+    const missing = await run(false);
+    expect(missing.summary.skipped).toBe(1);
+    expect(missing.summary.unresolvedReferences).toBe(3);
+    const match = await payload.create({
+      collection: 'matches',
+      data: { title: 'Preview Match', date: '2025-01-01T00:00:00Z' },
+      overrideAccess: true,
+    });
+    const author = await payload.create({
+      collection: 'users',
+      data: {
+        email: 'preview-fixture@example.test',
+        password: 'synthetic-password',
+        roles: ['editor'],
+      },
+      overrideAccess: true,
+      context: { skipFirstUserBootstrap: true },
+    });
+    await payload.create({
+      collection: 'source-records',
+      data: {
+        sourceType: 'match',
+        sourceId: '10',
+        targetCollection: 'matches',
+        targetId: String(match.id),
+      },
+      overrideAccess: true,
+    });
+    await payload.create({
+      collection: 'source-records',
+      data: {
+        sourceType: 'drupal-user',
+        sourceId: '2',
+        targetCollection: 'users',
+        targetId: String(author.id),
+      },
+      overrideAccess: true,
+    });
+    expect((await run(true)).summary.creates).toBe(1);
+    expect(
+      (await payload.count({ collection: 'previews', overrideAccess: true }))
+        .totalDocs,
+    ).toBe(0);
+    expect((await run(false)).summary.creates).toBe(1);
+    expect((await run(false)).summary.unchanged).toBe(1);
+    const mapping = await payload.find({
+      collection: 'source-records',
+      where: {
+        and: [
+          { sourceType: { equals: 'preview' } },
+          { sourceId: { equals: '100' } },
+        ],
+      },
+      overrideAccess: true,
+    });
+    const mappingDoc: unknown = mapping.docs[0];
+    if (
+      typeof mappingDoc !== 'object' ||
+      mappingDoc === null ||
+      !('targetId' in mappingDoc) ||
+      typeof mappingDoc.targetId !== 'string'
+    ) {
+      throw new Error('Missing preview mapping');
+    }
+    const id = mappingDoc.targetId;
+    const created = await payload.findByID({
+      collection: 'previews',
+      id,
+      draft: true,
+      depth: 0,
+      overrideAccess: true,
+    });
+    expect(created._status).toBe('draft');
+    expect(created.author).toBe(author.id);
+    expect(created.owner).toBe(author.id);
+    expect(created.match).toBe(match.id);
+    await payload.update({
+      collection: 'previews',
+      id,
+      draft: true,
+      data: { title: 'Manual edit' },
+      overrideAccess: true,
+    });
+    const changed = await run(false);
+    expect(changed.summary.skipped).toBe(1);
+    expect(changed.summary.reviews[0].reason).toBe('preview_changed');
+    expect(changed.summary.unresolvedReferences).toBe(0);
+    expect(
+      (
+        await payload.findByID({
+          collection: 'previews',
+          id,
+          draft: true,
+          overrideAccess: true,
+        })
+      ).title,
+    ).toBe('Manual edit');
+
+    await payload.delete({ collection: 'previews', id, overrideAccess: true });
+    const following: ImportRecord = {
+      sourceType: 'team',
+      sourceId: 'after-deleted-preview',
+      collection: 'teams',
+      data: { name: 'Following record' },
+    };
+    const assertAfterDelete = async (dryRun: boolean) => {
+      const result = await runPayloadRecords(payload, {
+        manifestId: 'preview-after-delete',
+        sourceTimestamp: '2026-01-01T00:00:00Z',
+        environment: 'local',
+        dryRun,
+        records: [...records, following],
+      });
+      expect(result.summary.skipped).toBe(1);
+      expect(result.summary.creates).toBe(1);
+      expect(result.summary.errors).toBe(0);
+      expect(result.summary.reviews).toEqual([
+        { sourceType: 'preview', sourceId: '100', reason: 'preview_missing' },
+      ]);
+      const mappings = await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'preview' } },
+            { sourceId: { equals: '100' } },
+          ],
+        },
+        overrideAccess: true,
+      });
+      expect(mappings.totalDocs).toBe(1);
+      expect(
+        (mappings.docs[0] as unknown as { targetId: string }).targetId,
+      ).toBe(id);
+      await expect(
+        payload.findByID({
+          collection: 'previews',
+          id,
+          draft: true,
+          overrideAccess: true,
+        }),
+      ).rejects.toThrow();
+      const followingMappings = await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'team' } },
+            { sourceId: { equals: 'after-deleted-preview' } },
+          ],
+        },
+        overrideAccess: true,
+      });
+      expect(followingMappings.totalDocs).toBe(dryRun ? 0 : 1);
+    };
+    await assertAfterDelete(true);
+    await assertAfterDelete(false);
+  }, 30_000);
 });
