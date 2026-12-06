@@ -442,4 +442,114 @@ describe('Payload importer input', () => {
       }),
     ).rejects.toThrow('Relationship values must use source references');
   });
+  it('rejects unsupported preview content and incomplete author references', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'preview-input.json');
+    const manifestPath = join(directory, 'preview-input-manifest.json');
+    const config = join(directory, 'preview-input-config.json');
+    const load = async (input: Record<string, unknown>) => {
+      const content = JSON.stringify([input]);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'previews', path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const references = [
+      {
+        field: 'match',
+        ['source_type']: 'match',
+        ['source_id']: '10',
+        ['target_collection']: 'matches',
+      },
+      {
+        field: 'author',
+        ['source_type']: 'drupal-user',
+        ['source_id']: '2',
+        ['target_collection']: 'users',
+      },
+      {
+        field: 'owner',
+        ['source_type']: 'drupal-user',
+        ['source_id']: '2',
+        ['target_collection']: 'users',
+      },
+    ];
+    const row = {
+      ['source_type']: 'preview',
+      ['source_id']: '100',
+      data: {
+        title: 'Preview',
+        body: {
+          root: {
+            type: 'root',
+            version: 1,
+            direction: null,
+            format: '',
+            indent: 0,
+            children: [
+              {
+                type: 'paragraph',
+                version: 1,
+                direction: null,
+                format: '',
+                indent: 0,
+                textFormat: 0,
+                textStyle: '',
+                children: [
+                  {
+                    type: 'text',
+                    version: 1,
+                    text: 'Hello',
+                    detail: 0,
+                    format: 0,
+                    mode: 'normal',
+                    style: '',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+      references,
+    };
+    expect((await load(row)).records).toHaveLength(1);
+    await expect(
+      load({ ...row, references: references.slice(0, 2) }),
+    ).rejects.toThrow('Invalid preview references');
+    await expect(
+      load({
+        ...row,
+        data: {
+          title: 'Preview',
+          body: {
+            root: {
+              type: 'root',
+              children: [{ type: 'paragraph', children: [{ type: 'link' }] }],
+            },
+          },
+        },
+      }),
+    ).rejects.toThrow('Invalid preview body');
+  });
 });

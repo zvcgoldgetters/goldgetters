@@ -14,11 +14,20 @@ const supported = new Set([
   'drupal-user-players',
   'drupal-users',
   'matches',
+  'previews',
 ]);
 const supportedReferences = new Map<string, Map<string, string>>([
   ['seasons', new Map([['teams', 'teams']])],
   ['teams', new Map([['league', 'leagues']])],
   ['players', new Map([['team', 'teams']])],
+  [
+    'previews',
+    new Map([
+      ['match', 'matches'],
+      ['author', 'users'],
+      ['owner', 'users'],
+    ]),
+  ],
   [
     'matches',
     new Map([
@@ -35,6 +44,89 @@ const environments = new Set(['local', 'development', 'staging', 'production']);
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function exactKeys(value: Record<string, unknown>, keys: string[]): boolean {
+  return (
+    Object.keys(value).length === keys.length &&
+    keys.every((key) => Object.hasOwn(value, key))
+  );
+}
+
+function isPreviewBody(value: unknown): boolean {
+  if (!object(value) || !exactKeys(value, ['root']) || !object(value.root)) {
+    return false;
+  }
+  const root = value.root;
+  if (
+    !exactKeys(root, [
+      'type',
+      'version',
+      'children',
+      'direction',
+      'format',
+      'indent',
+    ]) ||
+    root.type !== 'root' ||
+    root.version !== 1 ||
+    root.direction !== null ||
+    root.format !== '' ||
+    root.indent !== 0 ||
+    !Array.isArray(root.children)
+  ) {
+    return false;
+  }
+  return root.children.every((paragraph: unknown) => {
+    if (
+      !object(paragraph) ||
+      !exactKeys(paragraph, [
+        'type',
+        'version',
+        'children',
+        'direction',
+        'format',
+        'indent',
+        'textFormat',
+        'textStyle',
+      ]) ||
+      paragraph.type !== 'paragraph' ||
+      paragraph.version !== 1 ||
+      paragraph.direction !== null ||
+      paragraph.format !== '' ||
+      paragraph.indent !== 0 ||
+      paragraph.textFormat !== 0 ||
+      paragraph.textStyle !== '' ||
+      !Array.isArray(paragraph.children)
+    ) {
+      return false;
+    }
+    return paragraph.children.every((child: unknown) => {
+      if (!object(child)) {
+        return false;
+      }
+      if (child.type === 'linebreak') {
+        return exactKeys(child, ['type', 'version']) && child.version === 1;
+      }
+      return (
+        exactKeys(child, [
+          'type',
+          'version',
+          'text',
+          'detail',
+          'format',
+          'mode',
+          'style',
+        ]) &&
+        child.type === 'text' &&
+        child.version === 1 &&
+        typeof child.text === 'string' &&
+        child.detail === 0 &&
+        child.format === 0 &&
+        child.mode === 'normal' &&
+        child.style === ''
+      );
+    });
+  });
 }
 
 function required(value: unknown): string {
@@ -259,6 +351,7 @@ export async function loadPayloadInput(configPath: string) {
         teams: ['league', 'players'],
         seasons: ['teams'],
         players: ['team', 'user'],
+        previews: ['match', 'author', 'owner'],
         matches: [
           'season',
           'league',
@@ -338,6 +431,20 @@ export async function loadPayloadInput(configPath: string) {
           }
         }
       }
+      if (name === 'previews') {
+        if (
+          Object.keys(data).some(
+            (field) => !['title', 'body'].includes(field),
+          ) ||
+          !object(data.body)
+        ) {
+          throw new Error('Invalid preview data');
+        }
+        required(data.title);
+        if (!isPreviewBody(data.body)) {
+          throw new Error('Invalid preview body');
+        }
+      }
       const sourceType = required(row.source_type);
       const sourceId = required(row.source_id);
       if (
@@ -355,7 +462,7 @@ export async function loadPayloadInput(configPath: string) {
       }
       identities.add(identity);
       const labelData =
-        name === 'matches'
+        name === 'matches' || name === 'previews'
           ? { ...data, title: required(data.title) }
           : { ...data, name: required(data.name) };
       if (row.references !== undefined && !Array.isArray(row.references)) {
@@ -383,6 +490,24 @@ export async function loadPayloadInput(configPath: string) {
         references.some((reference) => reference.field === 'team')
       ) {
         throw new Error('Cannot clear and assign team together');
+      }
+      if (
+        name === 'previews' &&
+        (sourceType !== 'preview' ||
+          references.length !== 3 ||
+          !references.some(
+            (ref) => ref.field === 'match' && ref.sourceType === 'match',
+          ) ||
+          !references.some(
+            (ref) => ref.field === 'author' && ref.sourceType === 'drupal-user',
+          ) ||
+          !references.some(
+            (ref) => ref.field === 'owner' && ref.sourceType === 'drupal-user',
+          ) ||
+          references.find((ref) => ref.field === 'author')?.sourceId !==
+            references.find((ref) => ref.field === 'owner')?.sourceId)
+      ) {
+        throw new Error('Invalid preview references');
       }
       const keys = references.map((reference) =>
         name === 'seasons' && reference.field === 'teams'
