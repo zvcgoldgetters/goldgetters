@@ -39,17 +39,17 @@ python3 scripts/migration/inventory.py \
 
 Keep the generated report and source exports outside Git. The inventory
 parser is intentionally limited to metadata; it is not a Drupal importer.
-The repeatable importer foundation validates private artifact manifests, reads
-normalized JSON/JSONL records, and produces dry-run/reconciliation reports:
+The Python checkpoint validates private artifacts and produces a preparation
+report:
 
 ```bash
-python3 scripts/migration/importer.py \\
-  --config /private/migration/import-config.json \\
+python3 scripts/migration/importer.py \
+  --config /private/migration/import-config.json \
   --dry-run
 ```
 
-See [Migration configuration and security contract](configuration.md) for the
-private configuration schema and apply procedure. Run its standard-library
+See [Migration configuration and security contract](../../docs/migration/configuration.md)
+for the Payload importer, private configuration schema and apply procedure. Run its standard-library
 tests with:
 
 ```bash

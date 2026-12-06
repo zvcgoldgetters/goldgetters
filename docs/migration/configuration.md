@@ -1,5 +1,57 @@
 # Migration configuration and security contract
 
+## Payload foundation (local, development, and staging)
+
+The Payload importer accepts a private manifest and configuration. It
+currently supports `teams`, `venues`, `leagues`, and `seasons`; its supported
+source relationship is `teams.league` to `leagues`. Other entities and
+relationships require their own importer work. Each record must include
+`source_type`, `source_id`, and `data` with a `name`. Optional `references`
+entries use `field`, `source_type`, `source_id`, and `target_collection`.
+Paths must match checksum-verified artifacts; duplicate source identities are
+rejected. Relationship values cannot be supplied directly in `data`; use
+supported source references. Process dependencies before their dependants.
+
+For the Payload importer, store a private manifest JSON containing
+`schema_version: 1`, `exported_at` (an ISO timestamp), and an `artifacts` array
+of objects with `path`, byte `size`, and `sha256`. Calculate the SHA-256 of
+the exact manifest bytes and use `sha256:<digest>` as `manifest_id` in a
+separate private configuration:
+
+```json
+{
+  "schema_version": 1,
+  "environment": "staging",
+  "manifest_path": "/private/migration/manifest.json",
+  "manifest_id": "sha256:<manifest-byte-digest>",
+  "collections": [{ "name": "teams", "path": "/private/migration/teams.json" }]
+}
+```
+
+Retain the reviewed manifest digest independently; changing the manifest or
+an artifact without updating the reviewed digest causes validation to fail.
+
+After migrating a disposable or approved target database and setting
+`DATABASE_URI` and `PAYLOAD_SECRET` through the environment, run:
+
+```bash
+PAYLOAD_MIGRATING=true PAYLOAD_IMPORT_TRANSACTIONS=true npx payload run scripts/migration/payload-import.ts /private/migration/import-config.json
+```
+
+The default is a dry run: it validates the supported records using Payload in
+a transaction and rolls that transaction back. Add the positional argument
+`apply` after the path to commit records. The command refuses production apply. It persists an
+administrator-only `import-runs` record even for a dry run; that report can
+contain source identifiers and must be treated as private. It records counts
+per collection and unresolved references. A run left in `running` was interrupted and
+requires reconciliation before retry. Domain writes, mappings, and per-record
+progress are committed together; no missing source records are deleted.
+Manifest or configuration failures happen before the database opens and are
+reported by the command; they do not create an `import-runs` record.
+
+The Python checkpoint described below is a separate preparation tool and does
+not write Payload records. It uses its own configuration format below.
+
 The importer accepts a private JSON configuration file. Keep it outside the
 repository because it contains local source paths and may identify private
 migration workspaces. It must not contain credentials, password hashes,
@@ -18,9 +70,7 @@ invitation tokens, or source record values.
       "sha256": "<64 hexadecimal characters>"
     }
   ],
-  "collections": [
-    {"name": "users", "path": "/private/migration/users.json"}
-  ],
+  "collections": [{ "name": "users", "path": "/private/migration/users.json" }],
   "state_path": "/private/migration/state.json",
   "report_path": "/private/migration/reports/latest.json"
 }
@@ -31,6 +81,14 @@ Every artifact is checked for existence, byte size, and SHA-256 before records
 are read. A record must have a stable `source_id`, an optional
 `updated_at`, and a `data` object. Input may be a JSON array or newline-
 delimited JSON objects.
+
+Each collection path must match an artifact in the manifest; parsing uses the
+verified bytes. State and report paths must be distinct from source artifacts
+and each other. An optional `references` array may contain objects with
+`collection` and `source_id`. The checkpoint reports and skips records whose
+references are absent from the previously saved state. This is a preliminary
+check: it does not resolve or persist Payload relationships or mappings, and
+referenced records must already be in the checkpoint from an earlier run.
 
 ## Running an import
 

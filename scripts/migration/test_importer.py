@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from importer import build_report, load_config, run_import
+from importer import ImportConfigError, build_report, load_config, run_import
 
 
 class ImporterTests(unittest.TestCase):
@@ -44,6 +44,38 @@ class ImporterTests(unittest.TestCase):
         config = load_config(self.config)
         self.assertEqual(config.manifest_id, 'manifest-test')
         self.assertEqual(config.artifacts[0].name, 'users')
+
+    def test_collection_input_must_be_verified(self):
+        raw = json.loads(self.config.read_text())
+        raw['artifacts'] = []
+        self.config.write_text(json.dumps(raw))
+        with self.assertRaisesRegex(ImportConfigError, 'not a verified artifact'):
+            run_import(load_config(self.config), dry_run=True)
+
+    def test_changed_artifact_is_rejected(self):
+        config = load_config(self.config)
+        config.collections[0].path.write_text('[]')
+        with self.assertRaisesRegex(ImportConfigError, 'mismatch'):
+            run_import(config, dry_run=True)
+
+    def test_output_must_not_overwrite_source(self):
+        raw = json.loads(self.config.read_text())
+        raw['state_path'] = raw['collections'][0]['path']
+        self.config.write_text(json.dumps(raw))
+        with self.assertRaisesRegex(ImportConfigError, 'distinct'):
+            run_import(load_config(self.config), dry_run=False)
+
+    def test_unresolved_references_are_reported_and_not_written(self):
+        raw = json.loads(self.config.read_text())
+        source = Path(raw['collections'][0]['path'])
+        source.write_text(json.dumps([{'source_id': 'uid:1', 'data': {}, 'references': [{'collection': 'teams', 'source_id': 'tid:9'}]}]))
+        raw['artifacts'][0]['size'] = source.stat().st_size
+        raw['artifacts'][0]['sha256'] = hashlib.sha256(source.read_bytes()).hexdigest()
+        self.config.write_text(json.dumps(raw))
+        report = run_import(load_config(self.config), dry_run=False)
+        self.assertEqual(report['counts']['users']['unresolved_references'], 1)
+        self.assertEqual(report['counts']['users']['skipped'], 1)
+        self.assertEqual(json.loads((self.root / 'state.json').read_text())['collections']['users'], {})
 
     def test_dry_run_reports_creates_without_writing_state(self):
         report = run_import(load_config(self.config), dry_run=True)

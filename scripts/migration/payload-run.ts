@@ -1,0 +1,216 @@
+/* eslint-disable functional/no-loop-statements, functional/no-let -- Run sequential transactions and persist progress after each. */
+import { randomUUID } from 'node:crypto';
+import {
+  createLocalReq,
+  initTransaction,
+  killTransaction,
+  type Payload,
+  type PayloadRequest,
+} from 'payload';
+import {
+  applyPayloadRecord,
+  rollbackDryRun,
+  type ImportRecord,
+} from './payload-adapter';
+
+type Counts = {
+  seen: number;
+  creates: number;
+  updates: number;
+  unchanged: number;
+  skipped: number;
+  unresolvedReferences: number;
+};
+type Summary = Counts & {
+  importerVersion: string;
+  sourceTimestamp: string;
+  errors: number;
+  byCollection: Record<string, Counts>;
+  unresolved: {
+    sourceType: string;
+    sourceId: string;
+    field: string;
+    targetType: string;
+    targetId: string;
+  }[];
+};
+
+function addResult(
+  summary: Summary,
+  record: ImportRecord,
+  result: Awaited<ReturnType<typeof applyPayloadRecord>>,
+): Summary {
+  const delta = {
+    seen: 1,
+    creates: Number(result.action === 'create'),
+    updates: Number(result.action === 'update'),
+    unchanged: Number(result.action === 'unchanged'),
+    skipped: Number(result.action === 'skipped'),
+    unresolvedReferences: result.unresolved.length,
+  };
+  const previous = summary.byCollection[record.collection] ?? {
+    seen: 0,
+    creates: 0,
+    updates: 0,
+    unchanged: 0,
+    skipped: 0,
+    unresolvedReferences: 0,
+  };
+  return {
+    ...summary,
+    seen: summary.seen + delta.seen,
+    creates: summary.creates + delta.creates,
+    updates: summary.updates + delta.updates,
+    unchanged: summary.unchanged + delta.unchanged,
+    skipped: summary.skipped + delta.skipped,
+    unresolvedReferences:
+      summary.unresolvedReferences + delta.unresolvedReferences,
+    byCollection: {
+      ...summary.byCollection,
+      [record.collection]: {
+        seen: previous.seen + delta.seen,
+        creates: previous.creates + delta.creates,
+        updates: previous.updates + delta.updates,
+        unchanged: previous.unchanged + delta.unchanged,
+        skipped: previous.skipped + delta.skipped,
+        unresolvedReferences:
+          previous.unresolvedReferences + delta.unresolvedReferences,
+      },
+    },
+    unresolved: [
+      ...summary.unresolved,
+      ...result.unresolved.map((reference) => ({
+        sourceType: record.sourceType,
+        sourceId: record.sourceId,
+        field: reference.field,
+        targetType: reference.sourceType,
+        targetId: reference.sourceId,
+      })),
+    ],
+  };
+}
+
+/** Record each run separately; interrupted runs remain visible as running. */
+export async function runPayloadRecords(
+  payload: Payload,
+  options: {
+    manifestId: string;
+    sourceTimestamp: string;
+    environment: string;
+    dryRun: boolean;
+    records: ImportRecord[];
+  },
+) {
+  const runId = randomUUID();
+  let summary: Summary = {
+    importerVersion: '1',
+    sourceTimestamp: options.sourceTimestamp,
+    errors: 0,
+    seen: 0,
+    creates: 0,
+    updates: 0,
+    unchanged: 0,
+    skipped: 0,
+    unresolvedReferences: 0,
+    byCollection: {},
+    unresolved: [],
+  };
+  const run = await payload.create({
+    collection: 'import-runs',
+    overrideAccess: true,
+    data: {
+      runId,
+      manifestId: options.manifestId,
+      environment: options.environment,
+      dryRun: options.dryRun,
+      status: 'running',
+      startedAt: new Date().toISOString(),
+      summary,
+    },
+  });
+  let dryRunReq: PayloadRequest | undefined;
+  try {
+    if (options.dryRun) {
+      dryRunReq = await createLocalReq({}, payload);
+      if (!(await initTransaction(dryRunReq))) {
+        throw new Error('A database transaction is required');
+      }
+    }
+    for (const record of options.records) {
+      let savedWithRecord = false;
+      const result = await applyPayloadRecord(
+        payload,
+        record,
+        runId,
+        false,
+        dryRunReq,
+        options.dryRun
+          ? undefined
+          : async (req, action) => {
+              const next = addResult(summary, record, {
+                action,
+                unresolved: [],
+              });
+              await payload.update({
+                collection: 'import-runs',
+                id: run.id,
+                overrideAccess: true,
+                req,
+                data: { summary: next },
+              });
+              savedWithRecord = true;
+            },
+      );
+      summary = addResult(summary, record, result);
+      if (!options.dryRun && !savedWithRecord) {
+        await payload.update({
+          collection: 'import-runs',
+          id: run.id,
+          overrideAccess: true,
+          data: { summary },
+        });
+      }
+    }
+    if (dryRunReq) {
+      await rollbackDryRun(dryRunReq);
+      dryRunReq = undefined;
+    }
+    await payload.update({
+      collection: 'import-runs',
+      id: run.id,
+      overrideAccess: true,
+      data: {
+        status: 'completed',
+        finishedAt: new Date().toISOString(),
+        summary,
+      },
+    });
+    return { runId, summary };
+  } catch (error) {
+    if (dryRunReq) {
+      await killTransaction(dryRunReq);
+    }
+    const persisted = (await payload.findByID({
+      collection: 'import-runs',
+      id: run.id,
+      overrideAccess: true,
+    })) as { summary?: unknown };
+    const lastSummary =
+      persisted.summary &&
+      typeof persisted.summary === 'object' &&
+      !Array.isArray(persisted.summary)
+        ? (persisted.summary as Record<string, unknown>)
+        : summary;
+    await payload.update({
+      collection: 'import-runs',
+      id: run.id,
+      overrideAccess: true,
+      data: {
+        status: 'failed',
+        finishedAt: new Date().toISOString(),
+        summary: { ...lastSummary, errors: summary.errors + 1 },
+      },
+    });
+    throw error;
+  }
+}

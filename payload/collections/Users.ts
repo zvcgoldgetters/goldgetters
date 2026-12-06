@@ -33,7 +33,8 @@ import { findRoleGrantForUser } from '../access/roleGrants';
 import { grantRolesStrategy } from '../auth/grantRoles';
 
 type UserDoc = TypeWithID & {
-  roles?: unknown;
+  id: number;
+  roles: UserRole[];
 };
 
 const allowRolesWriteByReq = new WeakMap<object, boolean>();

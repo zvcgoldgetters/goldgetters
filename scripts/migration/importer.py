@@ -95,19 +95,31 @@ def load_config(path: Path) -> ImportConfig:
     return ImportConfig(environment, _required_string(raw.get('manifest_id'), 'manifest_id'), tuple(artifacts), collections, state_path, Path(report) if report else None)
 
 
-def verify_artifacts(config: ImportConfig) -> None:
+def verify_artifacts(config: ImportConfig) -> dict[Path, bytes]:
+    verified: dict[Path, bytes] = {}
     for artifact in config.artifacts:
         if not artifact.path.is_file():
             raise ImportConfigError(f'artifact does not exist: {artifact.name}')
-        if artifact.path.stat().st_size != artifact.size:
+        content = artifact.path.read_bytes()
+        if len(content) != artifact.size:
             raise ImportConfigError(f'artifact size mismatch: {artifact.name}')
-        digest = hashlib.sha256(artifact.path.read_bytes()).hexdigest()
-        if digest != artifact.sha256:
+        digest = hashlib.sha256(content).hexdigest()
+        if digest != artifact.sha256.lower():
             raise ImportConfigError(f'artifact checksum mismatch: {artifact.name}')
+        verified[artifact.path.resolve()] = content
+    for collection in config.collections:
+        if collection.path.resolve() not in verified:
+            raise ImportConfigError(f'collection input is not a verified artifact: {collection.name}')
+    outputs = [config.state_path.resolve()]
+    if config.report_path:
+        outputs.append(config.report_path.resolve())
+    if len(set(outputs)) != len(outputs) or any(path in verified for path in outputs):
+        raise ImportConfigError('state and report paths must be distinct from each other and source artifacts')
+    return verified
 
 
-def _records(path: Path) -> list[dict[str, Any]]:
-    text = path.read_text(encoding='utf-8').strip()
+def _records(path: Path, content: bytes) -> list[dict[str, Any]]:
+    text = content.decode('utf-8').strip()
     if not text:
         return []
     try:
@@ -150,20 +162,48 @@ def run_import(config: ImportConfig, *, dry_run: bool) -> dict[str, Any]:
 
 
 def _run(config: ImportConfig, *, dry_run: bool, write: bool) -> dict[str, Any]:
-    verify_artifacts(config)
+    verified = verify_artifacts(config)
     state = _load_state(config.state_path)
     next_state = json.loads(json.dumps(state))
     counts: dict[str, dict[str, int]] = {}
     warnings: list[str] = []
+    inputs = {
+        collection.name: _records(collection.path, verified[collection.path.resolve()])
+        for collection in config.collections
+    }
+    available = {name: set(records) for name, records in state.items()}
+    for name, records in inputs.items():
+        seen: set[str] = set()
+        for index, record in enumerate(records, start=1):
+            source_id = _record_id(record, index)
+            if source_id in seen:
+                raise ImportConfigError(f'duplicate source_id in {name}: {source_id}')
+            seen.add(source_id)
     for collection in config.collections:
         existing = state.setdefault(collection.name, {})
         target = next_state.setdefault(collection.name, {})
         collection_counts = counts.setdefault(collection.name, _counts())
-        for index, record in enumerate(_records(collection.path), start=1):
+        for index, record in enumerate(inputs[collection.name], start=1):
             source_id = _record_id(record, index)
             if not isinstance(record.get('data'), dict):
                 collection_counts['skipped'] += 1
                 warnings.append(f'{collection.name}:{source_id} has no data object')
+                continue
+            references = record.get('references', [])
+            if not isinstance(references, list):
+                raise ImportConfigError(f'{collection.name}:{source_id} references must be a list')
+            unresolved = []
+            for reference in references:
+                if not isinstance(reference, dict):
+                    raise ImportConfigError(f'{collection.name}:{source_id} reference must be an object')
+                target_collection = _required_string(reference.get('collection'), 'reference.collection')
+                target_id = _required_string(reference.get('source_id'), 'reference.source_id')
+                if target_id not in available.get(target_collection, set()):
+                    unresolved.append(f'{target_collection}:{target_id}')
+            if unresolved:
+                collection_counts['unresolved_references'] += len(unresolved)
+                collection_counts['skipped'] += 1
+                warnings.append(f'{collection.name}:{source_id} unresolved references: {", ".join(unresolved)}')
                 continue
             previous = existing.get(source_id)
             if previous is None:
