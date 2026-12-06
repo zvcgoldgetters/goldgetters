@@ -31,8 +31,22 @@ same player. Use a distinct source type for any future Payload account mapping.
 
 This is not a raw Drupal SQL exporter and does not determine who is a player,
 choose display names, translate source reserve/active values, infer team links,
-or create accounts. Those selections must be prepared and reviewed separately;
-all historical players need to be considered.
+or create accounts. To prepare the projection from a private Drupal SQL dump,
+run `scripts/migration/extract_drupal_user_players.py`:
+
+- Selects users with the Drupal `speler` role (excluding `uid <= 0`), plus any
+  explicitly reviewed `--include-uids`.
+- Maps `player_name` from `users.name` (failing closed if empty) and
+  `player_status` from `users.status` and `field_data_field_gebruiker_reserve`:
+  blocked accounts (`status != 1`) map to `historical`, active accounts with
+  `reserve == 1` map to `reserve`, and other active accounts map to `active`
+  (overridable via `--status-overrides`).
+- Emits a non-PII `--report` listing selected/excluded UIDs, status counts, and
+  `needs_review` UIDs for non-`speler` users referenced by `boeking`,
+  `wedstrijd_reserve`, or `field_gebruiker_reserve`.
+- Never reads or writes emails, password hashes, or session data; `Players.user`
+  account linking remains deferred to auth user migration under a separate
+  source namespace.
 
 For both dry run and apply, the importer refuses a projection if any existing
 player lacks exactly one `drupal-user-player` mapping, if any player mapping uses
