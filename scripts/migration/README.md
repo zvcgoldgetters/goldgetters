@@ -39,6 +39,16 @@ python3 scripts/migration/inventory.py \
 
 Keep the generated report and source exports outside Git. The inventory
 parser is intentionally limited to metadata; it is not a Drupal importer.
+To extract a reviewed `drupal-user-players` projection and non-PII review
+report from the private SQL export:
+
+```bash
+python3 scripts/migration/extract_drupal_user_players.py \
+  --sql /path/to/mysql.sql.gz \
+  --output /private/migration/drupal-user-players.json \
+  --report /private/migration/drupal-user-players-report.json
+```
+
 The Python checkpoint validates private artifacts and produces a preparation
 report:
 
@@ -53,5 +63,5 @@ for the Payload importer, private configuration schema and apply procedure. Run 
 tests with:
 
 ```bash
-python3 scripts/migration/test_inventory.py -v
+python3 -m unittest discover -s scripts/migration -p "test_*.py" -v
 ```
