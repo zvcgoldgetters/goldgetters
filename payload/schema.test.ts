@@ -108,7 +108,9 @@ describe('Payload schema setup', () => {
     const config = await payloadConfig;
 
     expect(typeof config.email).toBe('function');
-    expect(config.serverURL).toMatch(/^https?:\/\/[^/]+$/);
+    expect(
+      config.serverURL === '' || /^https?:\/\/[^/]+$/.test(config.serverURL),
+    ).toBe(true);
     expect(config.collections.map((collection) => collection.slug)).toEqual([
       'users',
       'role-grants',

@@ -85,8 +85,9 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
+  csrf: serverEnv.payloadCsrfOrigins,
   secret: serverEnv.payloadSecret,
-  serverURL: serverEnv.payloadServerUrl,
+  serverURL: serverEnv.payloadExplicitServerUrl,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },

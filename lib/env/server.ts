@@ -31,31 +31,53 @@ function normalizeServerOrigin(rawUrl: string | undefined): string | undefined {
   return undefined;
 }
 
+export function resolveExplicitPayloadServerUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return (
+    normalizeServerOrigin(readEnvFrom(env, 'PAYLOAD_SERVER_URL')) ??
+    normalizeServerOrigin(readEnvFrom(env, 'NEXT_PUBLIC_SITE_URL')) ??
+    ''
+  );
+}
+
 export function resolvePayloadServerUrl(
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  const explicitOrigin =
-    normalizeServerOrigin(readEnvFrom(env, 'PAYLOAD_SERVER_URL')) ??
-    normalizeServerOrigin(readEnvFrom(env, 'NEXT_PUBLIC_SITE_URL'));
+  const explicitOrigin = resolveExplicitPayloadServerUrl(env);
   if (explicitOrigin) {
     return explicitOrigin;
-  }
-
-  const vercelOrigin =
-    readEnvFrom(env, 'VERCEL_ENV') === 'preview'
-      ? (normalizeServerOrigin(readEnvFrom(env, 'VERCEL_BRANCH_URL')) ??
-        normalizeServerOrigin(readEnvFrom(env, 'VERCEL_URL')))
-      : (normalizeServerOrigin(
-          readEnvFrom(env, 'VERCEL_PROJECT_PRODUCTION_URL'),
-        ) ?? normalizeServerOrigin(readEnvFrom(env, 'VERCEL_URL')));
-
-  if (vercelOrigin) {
-    return vercelOrigin;
   }
 
   return readEnvFrom(env, 'NODE_ENV') === 'production'
     ? 'https://goldgetters.be'
     : 'http://localhost:3000';
+}
+
+function parseOriginList(rawList: string | undefined): string[] {
+  if (!rawList) {
+    return [];
+  }
+  return rawList
+    .split(',')
+    .map((entry) => normalizeServerOrigin(entry.trim()))
+    .filter((origin): origin is string => origin !== undefined);
+}
+
+export function resolvePayloadCsrfOrigins(
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  const explicitServerUrl = resolveExplicitPayloadServerUrl(env);
+  const configuredOrigins = parseOriginList(
+    readEnvFrom(env, 'PAYLOAD_CSRF_ORIGINS'),
+  );
+
+  return Array.from(
+    new Set([
+      ...(explicitServerUrl ? [explicitServerUrl] : []),
+      ...configuredOrigins,
+    ]),
+  );
 }
 
 function readEnvOrEmpty(name: string): string {
@@ -85,6 +107,8 @@ export const serverEnv = {
   payloadAdminEmail: readEnvOrEmpty('PAYLOAD_ADMIN_EMAIL'),
   payloadAdminPassword: readEnvOrEmpty('PAYLOAD_ADMIN_PASSWORD'),
   payloadAutoLoginEnabled: readEnvBool('PAYLOAD_AUTO_LOGIN_ENABLED'),
+  payloadCsrfOrigins: resolvePayloadCsrfOrigins(),
+  payloadExplicitServerUrl: resolveExplicitPayloadServerUrl(),
   payloadServerUrl: resolvePayloadServerUrl(),
   databaseUri:
     readEnv('DATABASE_URI') ?? readEnv('DATABASE_URL') ?? 'file:./payload.db',
