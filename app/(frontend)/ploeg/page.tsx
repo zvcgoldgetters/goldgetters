@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
+import { findPublicTeamRoster } from '@/features/team/data';
+import { TeamRoster } from '@/features/team/team-roster';
 import { buildPageMetadata } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Ploeg',
   path: '/ploeg',
 });
 
-export default function PloegPage() {
-  return (
-    <section className="py-8">
-      <h1 className="text-2xl font-semibold">Ploeg</h1>
-      <p className="text-muted-foreground mt-2">Dummy content for ploeg.</p>
-    </section>
-  );
+export default async function PloegPage() {
+  const roster = await findPublicTeamRoster();
+  return <TeamRoster roster={roster} />;
 }
