@@ -1,9 +1,17 @@
 import Link from 'next/link';
-import { GoldgettersCard } from '@/components/goldgetters/design/card';
-import { DisplayTitle } from '@/components/goldgetters/design/typography';
+import {
+  GoldgettersCard,
+  GoldgettersCardContent,
+  GoldgettersCardHeader,
+} from '@/components/goldgetters/design/card';
+import {
+  BodyText,
+  DisplayTitle,
+} from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
+import { Separator } from '@/components/ui/separator';
 import type { PublicNewsArticle } from './data';
 import { LexicalRichText } from './lexical';
 
@@ -24,35 +32,35 @@ export function NewsArticle({ article }: { article: PublicNewsArticle }) {
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="md">
         <GoldgettersStack gap="lg">
-          <div>
-            <Link
-              href="/nieuws"
-              className="text-sm font-medium text-brand-ink/70 underline-offset-4 hover:text-brand-ink hover:underline"
-            >
-              &larr; Terug naar nieuws
-            </Link>
-          </div>
+          <BodyText size="base" tone="muted">
+            <Link href="/nieuws">&larr; Terug naar nieuws</Link>
+          </BodyText>
 
           <GoldgettersCard>
-            <article className="space-y-6">
-              <header className="space-y-3 border-b border-brand-border pb-5">
-                <DisplayTitle asChild size="intro">
-                  <h1>{article.title}</h1>
-                </DisplayTitle>
-                {(formattedDate ?? article.authorName) ? (
-                  <p className="text-sm text-brand-ink/70">
-                    {formattedDate ? (
-                      <time dateTime={article.publishedAt ?? undefined}>
-                        {formattedDate}
-                      </time>
-                    ) : null}
-                    {formattedDate && article.authorName ? ' · ' : null}
-                    {article.authorName}
-                  </p>
-                ) : null}
-              </header>
+            <article>
+              <GoldgettersCardHeader>
+                <GoldgettersStack gap="md">
+                  <DisplayTitle asChild size="intro">
+                    <h1>{article.title}</h1>
+                  </DisplayTitle>
+                  {(formattedDate ?? article.authorName) ? (
+                    <BodyText size="base" tone="muted">
+                      {formattedDate ? (
+                        <time dateTime={article.publishedAt ?? undefined}>
+                          {formattedDate}
+                        </time>
+                      ) : null}
+                      {formattedDate && article.authorName ? ' · ' : null}
+                      {article.authorName}
+                    </BodyText>
+                  ) : null}
+                  <Separator />
+                </GoldgettersStack>
+              </GoldgettersCardHeader>
 
-              <LexicalRichText content={article.body} />
+              <GoldgettersCardContent>
+                <LexicalRichText content={article.body} />
+              </GoldgettersCardContent>
             </article>
           </GoldgettersCard>
         </GoldgettersStack>

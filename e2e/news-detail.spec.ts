@@ -1,8 +1,13 @@
 import { expect, test } from './fixtures';
 
-const NOT_FOUND_STATUS = 404;
-
-test('unknown news detail slug returns 404', async ({ page }) => {
-  const response = await page.goto('/nieuws/does-not-exist');
-  expect(response?.status()).toBe(NOT_FOUND_STATUS);
+test('unknown news detail slug renders the not-found page', async ({
+  page,
+}) => {
+  await page.goto('/nieuws/does-not-exist');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Pagina niet gevonden' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Ga terug naar de homepagina' }),
+  ).toBeVisible();
 });

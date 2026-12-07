@@ -1,4 +1,9 @@
 import React from 'react';
+import {
+  BodyText,
+  DisplayTitle,
+} from '@/components/goldgetters/design/typography';
+import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 
 type LexicalNode = {
   type?: unknown;
@@ -79,42 +84,30 @@ function renderNode(node: LexicalNode, key: string): React.ReactNode {
       return <br key={key} />;
     case 'paragraph':
       return (
-        <p key={key} className="leading-7 text-brand-ink/90">
+        <BodyText key={key} size="base">
           {renderChildren(node.children, key)}
-        </p>
+        </BodyText>
       );
     case 'heading': {
       const tag = node.tag === 'h2' || node.tag === 'h3' ? node.tag : 'h4';
       const HeadingTag = tag;
       return (
-        <HeadingTag
-          key={key}
-          className="font-display text-xl uppercase text-brand-ink"
-        >
-          {renderChildren(node.children, key)}
-        </HeadingTag>
+        <DisplayTitle key={key} asChild size="detail">
+          <HeadingTag>{renderChildren(node.children, key)}</HeadingTag>
+        </DisplayTitle>
       );
     }
     case 'quote':
       return (
-        <blockquote
-          key={key}
-          className="border-l-2 border-brand-accent pl-4 italic text-brand-ink/80"
-        >
-          {renderChildren(node.children, key)}
+        <blockquote key={key}>
+          <BodyText size="base" tone="muted">
+            {renderChildren(node.children, key)}
+          </BodyText>
         </blockquote>
       );
     case 'list': {
       const ListTag = node.listType === 'number' ? 'ol' : 'ul';
-      const listClass =
-        node.listType === 'number'
-          ? 'list-decimal pl-6 space-y-1'
-          : 'list-disc pl-6 space-y-1';
-      return (
-        <ListTag key={key} className={listClass}>
-          {renderChildren(node.children, key)}
-        </ListTag>
-      );
+      return <ListTag key={key}>{renderChildren(node.children, key)}</ListTag>;
     }
     case 'listitem':
       return <li key={key}>{renderChildren(node.children, key)}</li>;
@@ -131,7 +124,6 @@ function renderNode(node: LexicalNode, key: string): React.ReactNode {
         <a
           key={key}
           href={href}
-          className="underline underline-offset-4 hover:text-brand-accent"
           rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
         >
           {renderChildren(node.children, key)}
@@ -156,5 +148,5 @@ export function LexicalRichText({ content }: { content: unknown }) {
   if (children.length === 0) {
     return null;
   }
-  return <div className="space-y-4">{children}</div>;
+  return <GoldgettersStack gap="md">{children}</GoldgettersStack>;
 }
