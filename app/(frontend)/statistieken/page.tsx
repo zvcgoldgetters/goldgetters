@@ -1,18 +1,23 @@
 import type { Metadata } from 'next';
+import { findPublicStatistics } from '@/features/statistics/data';
+import { StatisticsView } from '@/features/statistics/statistics-view';
 import { buildPageMetadata } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Statistieken',
   path: '/statistieken',
 });
 
-export default function StatistiekenPage() {
-  return (
-    <section className="py-8">
-      <h1 className="text-2xl font-semibold">Statistieken</h1>
-      <p className="text-muted-foreground mt-2">
-        Dummy content for statistieken.
-      </p>
-    </section>
-  );
+type StatistiekenPageProps = {
+  searchParams: Promise<{ seizoen?: string }>;
+};
+
+export default async function StatistiekenPage({
+  searchParams,
+}: StatistiekenPageProps) {
+  const { seizoen } = await searchParams;
+  const data = await findPublicStatistics(seizoen);
+  return <StatisticsView data={data} />;
 }
