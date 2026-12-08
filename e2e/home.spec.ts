@@ -17,6 +17,7 @@ test('has title', async ({ page }) => {
   const homePage = new HomePage(page);
   await homePage.goto();
   await expect(homePage.mainHeading).toBeVisible();
+  await homePage.openNavMenuIfCollapsed();
   await expect(homePage.contactNavLink).toBeVisible();
   await expectNoHorizontalOverflow(page);
 
