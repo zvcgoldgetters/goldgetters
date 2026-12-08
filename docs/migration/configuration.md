@@ -265,3 +265,19 @@ behavior):
   `n` times, persists `processedKeys` in `import-runs.summary`, and resumes a
   failed or interrupted run for the same manifest and environment without
   re-running already-processed records.
+
+### Private S3 media storage
+
+S3 storage is disabled by default. To enable it in an approved environment, set
+`S3_ENABLED=true`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and
+`S3_SECRET_ACCESS_KEY`. `S3_ENDPOINT` is an optional HTTPS URL for an S3-compatible service;
+when set, path-style requests are used. Partial or invalid configuration stops
+startup. Keep the bucket private and prevent public bucket policies. Payload's
+existing media access controls continue to govern file requests.
+
+Enabling the adapter switches media reads and writes to the bucket; it does not
+copy existing local uploads. Inventory and copy existing uploads and verify the
+files and permissions in a non-production environment before enabling it. This
+configuration does not implement Drupal media import, deduplication, or public
+image delivery; those remain in #94. Never put credentials or private export
+paths in the repository.

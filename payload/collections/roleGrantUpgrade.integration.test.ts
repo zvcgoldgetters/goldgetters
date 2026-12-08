@@ -18,8 +18,16 @@ describe('role grant upgrade', () => {
     const { default: config } = await import('../../payload.config');
     const payload = await getPayload({ config, key: directory });
     try {
+      const backfillIndex = migrations.findIndex(
+        (migration) =>
+          migration.name === '20261202_130000_backfill_role_grants',
+      );
+      expect(backfillIndex).toBeGreaterThan(0);
       await payload.db.migrate({
-        migrations: migrations.slice(0, -2) as unknown as Migration[],
+        migrations: migrations.slice(
+          0,
+          backfillIndex,
+        ) as unknown as Migration[],
       });
       const first = await payload.create({
         collection: 'users',
@@ -42,7 +50,7 @@ describe('role grant upgrade', () => {
         },
       });
       await payload.db.migrate({
-        migrations: migrations.slice(-2) as unknown as Migration[],
+        migrations: migrations.slice(backfillIndex) as unknown as Migration[],
       });
       const grants = await payload.find({
         collection: 'role-grants',
