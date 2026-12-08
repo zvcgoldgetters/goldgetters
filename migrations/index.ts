@@ -14,6 +14,7 @@ import * as migration_20261129_130724_match_events_and_appearances from './20261
 import * as migration_20261202_105906_role_grants from './20261202_105906_role_grants';
 import * as migration_20261202_130000_backfill_role_grants from './20261202_130000_backfill_role_grants';
 import * as migration_20261205_220038_import_runs_generated from './20261205_220038_import_runs_generated';
+import * as migration_20261208_214907_media_s3_object_key from './20261208_214907_media_s3_object_key';
 
 export const migrations = [
   {
@@ -95,5 +96,10 @@ export const migrations = [
     up: migration_20261205_220038_import_runs_generated.up,
     down: migration_20261205_220038_import_runs_generated.down,
     name: '20261205_220038_import_runs_generated',
+  },
+  {
+    up: migration_20261208_214907_media_s3_object_key.up,
+    down: migration_20261208_214907_media_s3_object_key.down,
+    name: '20261208_214907_media_s3_object_key',
   },
 ];

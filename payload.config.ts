@@ -27,6 +27,7 @@ import {
 } from './payload/access/roles';
 import { createPayloadEmailAdapter } from './payload/emailAdapter';
 import { serverEnv } from './lib/env/server';
+import { createMediaStorage } from './payload/s3Storage';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -34,6 +35,8 @@ const dirname = path.dirname(filename);
 if (!serverEnv.payloadSecret) {
   throw new Error('PAYLOAD_SECRET must be set');
 }
+
+const mediaStorage = createMediaStorage();
 
 export default buildConfig({
   admin: {
@@ -82,6 +85,7 @@ export default buildConfig({
     smtpPort: serverEnv.smtpPort,
     smtpUser: serverEnv.smtpUser,
   }),
+  plugins: mediaStorage ? [mediaStorage] : [],
   graphQL: {
     disable: true,
   },
