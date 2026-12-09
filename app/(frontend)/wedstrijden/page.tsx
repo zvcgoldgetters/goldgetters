@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { findPublicMatches } from '@/features/matches/data';
-import { MatchesList } from '@/features/matches/matches-list';
+import { MatchesPage } from '@/features/matches/matches-page';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +9,6 @@ export const metadata: Metadata = buildPageMetadata({
   path: '/wedstrijden',
 });
 
-export default async function WedstrijdenPage() {
-  const matches = await findPublicMatches();
-  return <MatchesList matches={matches} />;
+export default function WedstrijdenPage() {
+  return <MatchesPage />;
 }

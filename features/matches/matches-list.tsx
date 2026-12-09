@@ -135,7 +135,21 @@ function MatchGroup({
   );
 }
 
-export function MatchesList({ matches }: { matches: PublicMatchSummary[] }) {
+export function MatchesIntro() {
+  return (
+    <GoldgettersStack gap="md">
+      <SectionLabel>Kalender &amp; Uitslagen</SectionLabel>
+      <DisplayTitle asChild size="intro">
+        <h1>Wedstrijden</h1>
+      </DisplayTitle>
+      <BodyText>
+        Bekijk de komende wedstrijden en uitslagen van ZVC Goldgetters.
+      </BodyText>
+    </GoldgettersStack>
+  );
+}
+
+export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
   const upcomingMatches = matches
     .filter(
       (match) => match.status === 'scheduled' || match.status === 'postponed',
@@ -149,42 +163,41 @@ export function MatchesList({ matches }: { matches: PublicMatchSummary[] }) {
     .toSorted((first, second) => second.date.localeCompare(first.date));
 
   return (
+    <>
+      <Separator />
+
+      {matches.length === 0 ? (
+        <BodyText size="base" tone="muted">
+          Er zijn momenteel geen wedstrijden beschikbaar.
+        </BodyText>
+      ) : (
+        <GoldgettersStack gap="lg">
+          <MatchGroup
+            headingId="upcoming-matches"
+            title="Komende wedstrijden"
+            emptyMessage="Geen komende wedstrijden gepland."
+            matches={upcomingMatches}
+          />
+          <Separator />
+          <MatchGroup
+            headingId="past-matches"
+            title="Uitslagen en overige"
+            emptyMessage="Nog geen gespeelde wedstrijden beschikbaar."
+            matches={pastMatches}
+          />
+        </GoldgettersStack>
+      )}
+    </>
+  );
+}
+
+export function MatchesList({ matches }: { matches: PublicMatchSummary[] }) {
+  return (
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="md">
         <GoldgettersStack gap="lg">
-          <GoldgettersStack gap="md">
-            <SectionLabel>Kalender &amp; Uitslagen</SectionLabel>
-            <DisplayTitle asChild size="intro">
-              <h1>Wedstrijden</h1>
-            </DisplayTitle>
-            <BodyText>
-              Bekijk de komende wedstrijden en uitslagen van ZVC Goldgetters.
-            </BodyText>
-          </GoldgettersStack>
-
-          <Separator />
-
-          {matches.length === 0 ? (
-            <BodyText size="base" tone="muted">
-              Er zijn momenteel geen wedstrijden beschikbaar.
-            </BodyText>
-          ) : (
-            <GoldgettersStack gap="lg">
-              <MatchGroup
-                headingId="upcoming-matches"
-                title="Komende wedstrijden"
-                emptyMessage="Geen komende wedstrijden gepland."
-                matches={upcomingMatches}
-              />
-              <Separator />
-              <MatchGroup
-                headingId="past-matches"
-                title="Uitslagen en overige"
-                emptyMessage="Nog geen gespeelde wedstrijden beschikbaar."
-                matches={pastMatches}
-              />
-            </GoldgettersStack>
-          )}
+          <MatchesIntro />
+          <MatchesContent matches={matches} />
         </GoldgettersStack>
       </GoldgettersContainer>
     </GoldgettersStage>
