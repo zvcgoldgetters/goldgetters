@@ -75,47 +75,60 @@ function PlayerGroup({
   );
 }
 
-export function TeamRoster({ roster }: { roster: TeamRosterData }) {
+export function TeamIntro() {
+  return (
+    <GoldgettersStack gap="md">
+      <SectionLabel>Selectie</SectionLabel>
+      <DisplayTitle asChild size="intro">
+        <h1>Ploeg</h1>
+      </DisplayTitle>
+      <BodyText>
+        Maak kennis met de kern- en reservespelers van ZVC Goldgetters.
+      </BodyText>
+    </GoldgettersStack>
+  );
+}
+
+export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
   const isEmpty =
     roster.corePlayers.length === 0 && roster.reservePlayers.length === 0;
 
   return (
+    <>
+      <Separator />
+
+      {isEmpty ? (
+        <BodyText size="base" tone="muted">
+          Er zijn momenteel geen kern- of reservespelers beschikbaar.
+        </BodyText>
+      ) : (
+        <GoldgettersStack gap="lg">
+          <PlayerGroup
+            headingId="team-core-heading"
+            title="Kern"
+            emptyMessage="Geen kernspelers gevonden."
+            players={roster.corePlayers}
+          />
+          <Separator />
+          <PlayerGroup
+            headingId="team-reserve-heading"
+            title="Reserves"
+            emptyMessage="Geen reservespelers gevonden."
+            players={roster.reservePlayers}
+          />
+        </GoldgettersStack>
+      )}
+    </>
+  );
+}
+
+export function TeamRoster({ roster }: { roster: TeamRosterData }) {
+  return (
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="md">
         <GoldgettersStack gap="lg">
-          <GoldgettersStack gap="md">
-            <SectionLabel>Selectie</SectionLabel>
-            <DisplayTitle asChild size="intro">
-              <h1>Ploeg</h1>
-            </DisplayTitle>
-            <BodyText>
-              Maak kennis met de kern- en reservespelers van ZVC Goldgetters.
-            </BodyText>
-          </GoldgettersStack>
-
-          <Separator />
-
-          {isEmpty ? (
-            <BodyText size="base" tone="muted">
-              Er zijn momenteel geen kern- of reservespelers beschikbaar.
-            </BodyText>
-          ) : (
-            <GoldgettersStack gap="lg">
-              <PlayerGroup
-                headingId="team-core-heading"
-                title="Kern"
-                emptyMessage="Geen kernspelers gevonden."
-                players={roster.corePlayers}
-              />
-              <Separator />
-              <PlayerGroup
-                headingId="team-reserve-heading"
-                title="Reserves"
-                emptyMessage="Geen reservespelers gevonden."
-                players={roster.reservePlayers}
-              />
-            </GoldgettersStack>
-          )}
+          <TeamIntro />
+          <TeamRosterContent roster={roster} />
         </GoldgettersStack>
       </GoldgettersContainer>
     </GoldgettersStage>
