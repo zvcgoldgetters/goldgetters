@@ -3,13 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  createLocalReq,
-  getPayload,
-  registerFirstUserOperation,
-} from 'payload';
+import { createLocalReq, getPayload } from 'payload';
 import { sql } from '@payloadcms/db-sqlite';
 import { describe, expect, it, vi } from 'vitest';
+import { provisionFirstAdministrator } from '../auth/provision';
 import { findRoleGrantForUser, getUserGrantRoles } from '../access/roleGrants';
 import { reconcileRoleGrants } from '../roleGrants/reconcile';
 
@@ -31,19 +28,14 @@ describe('role grant orphan recovery', () => {
     const payload = await createPayload(directory);
     try {
       const req = await createLocalReq({}, payload);
-      const registered = await registerFirstUserOperation({
-        collection: payload.collections.users,
-        data: {
-          email: 'orphaned@example.test',
-          password: 'TestPassword123!',
-          // Payload applies the roles default; the form does not send this field.
-        } as never,
-        req,
+      expect(
+        await provisionFirstAdministrator(payload, 'orphaned@example.test'),
+      ).toBe(true);
+      const users = await payload.find({
+        collection: 'users',
+        overrideAccess: true,
       });
-      const userId = registered.user?.id;
-      if (userId === undefined) {
-        throw new Error('Missing registered user');
-      }
+      const userId = users.docs[0].id;
       await payload.db.drizzle.run(
         sql.raw(
           "CREATE TRIGGER reject_grant_delete BEFORE DELETE ON role_grants BEGIN SELECT RAISE(ABORT, 'test cleanup failure'); END",

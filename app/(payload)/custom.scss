@@ -1,1 +1,34 @@
-/* Empty custom styles for Payload admin */
+.passwordless-login {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.passwordless-login__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.passwordless-login__input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  color: var(--theme-text);
+  background: var(--theme-input-bg);
+  border: 1px solid var(--theme-elevation-300);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.passwordless-login__input:focus-visible {
+  outline: 2px solid var(--theme-elevation-800);
+  outline-offset: 2px;
+}
+
+.passwordless-login__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

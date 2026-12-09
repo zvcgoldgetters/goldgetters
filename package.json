@@ -20,9 +20,11 @@
     "migrate:create": "payload migrate:create",
     "migrate:down": "payload migrate:down",
     "migrate:status": "payload migrate:status",
-    "role-grants:reconcile": "PAYLOAD_MIGRATING=true payload run scripts/reconcile-role-grants.ts"
+    "role-grants:reconcile": "PAYLOAD_MIGRATING=true payload run scripts/reconcile-role-grants.ts",
+    "auth:provision-first-admin": "tsx scripts/auth/provision-first-admin.ts"
   },
   "dependencies": {
+    "@libsql/client": "0.14.0",
     "@payloadcms/db-sqlite": "3.94.2",
     "@payloadcms/next": "3.94.2",
     "@payloadcms/richtext-lexical": "3.94.2",
