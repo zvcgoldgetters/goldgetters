@@ -33,7 +33,7 @@ class MediaPlanTests(unittest.TestCase):
         return {'fid': fid, 'archive_path': path, 'uri': uri or 'public://a.jpg', 'filemime': 'image/jpeg', 'filesize': size, 'archive_category': 'source_candidate', 'references': references if references is not None else [{'entity_id': fid, 'table': 'field_data_field_fotoalbum_fotos', 'column': 'field_fotoalbum_fotos_fid'}]}
 
     def test_deduplicates_content_without_combining_privacy_and_preserves_sources(self):
-        self.inventory['files_export']['managed_files'] = [self.row(2, 'files/b.jpg'), self.row(1, 'files/a.jpg'), self.row(3, 'private/c.jpg', 'private://c.jpg'), self.row(4, 'files/a.jpg', references=[])]
+        self.inventory['files_export']['managed_files'] = [self.row(2, 'files/b.jpg', 'public://b.jpg'), self.row(1, 'files/a.jpg'), self.row(3, 'private/c.jpg', 'private://c.jpg'), self.row(4, 'files/a.jpg', references=[])]
         result = plan_media(self.inventory, self.archive)
         self.assertEqual(result['summary']['referenced_files'], 3)
         self.assertEqual(result['summary']['planned_objects'], 2)
@@ -44,9 +44,9 @@ class MediaPlanTests(unittest.TestCase):
         self.assertEqual(result['issues'], [])
 
     def test_reports_missing_unsafe_symlink_and_size_mismatch(self):
-        self.inventory['files_export']['managed_files'] = [self.row(1, None), self.row(2, '../evil'), self.row(3, 'files/link.jpg'), self.row(4, 'files/a.jpg', size=99)]
+        self.inventory['files_export']['managed_files'] = [self.row(1, None), self.row(2, '../evil'), self.row(3, 'files/link.jpg', 'public://link.jpg'), self.row(4, 'files/a.jpg', size=99)]
         result = plan_media(self.inventory, self.archive)
-        self.assertEqual([issue['reason'] for issue in result['issues']], ['missing_archive_file', 'unsafe_archive_path', 'ambiguous_or_nonregular_archive_file', 'size_mismatch'])
+        self.assertEqual([issue['reason'] for issue in result['issues']], ['inventory_archive_mapping_mismatch', 'unsafe_archive_path', 'ambiguous_or_nonregular_archive_file', 'size_mismatch'])
         self.assertEqual(result['summary']['planned_objects'], 0)
 
     def test_accepts_existing_inventory_and_reports_dangling_files(self):
@@ -56,6 +56,43 @@ class MediaPlanTests(unittest.TestCase):
         self.assertEqual(result['summary']['planned_sources'], 1)
         self.assertEqual(result['objects'][0]['sources'][0]['fid'], 10)
         self.assertEqual(result['summary']['dangling_references'], 1)
+
+    def test_inventory_to_plan_rejects_competing_roots_in_any_order(self):
+        sql, archive_path = create_exports(Path(self.temp.name))
+        entries = [('files/images/photo.jpg', b'abc'), ('sites/default/files/images/photo.jpg', b'xyz')]
+        for order in (entries, list(reversed(entries))):
+            with self.subTest(order=order):
+                with tarfile.open(archive_path, 'w:gz') as archive:
+                    for name, data in order:
+                        member = tarfile.TarInfo(name)
+                        member.size = len(data)
+                        archive.addfile(member, io.BytesIO(data))
+                inventory = build_report(sql, archive_path)
+                report = plan_media(inventory, archive_path)
+                self.assertIsNone(inventory['files_export']['managed_files'][0]['archive_path'])
+                self.assertEqual(report['summary']['planned_sources'], 0)
+                self.assertEqual(report['issues'][0], {'fid': 10, 'reason': 'ambiguous_archive_mapping'})
+
+    def test_unknown_root_and_cross_scheme_are_unverified_even_with_old_inventory(self):
+        self.inventory['files_export']['managed_files'] = [self.row(1, 'files/a.jpg', 'private://a.jpg')]
+        report = plan_media(self.inventory, self.archive)
+        self.assertEqual(report['summary']['planned_sources'], 0)
+        self.assertEqual(report['issues'][0]['reason'], 'unverified_archive_mapping')
+
+    def test_private_competing_roots_and_unverified_suffix_are_not_selected(self):
+        entries = [('private/a.jpg', b'image'), ('sites/default/private/a.jpg', b'other'), ('other/files/unknown.jpg', b'image')]
+        for order in (entries, list(reversed(entries))):
+            with self.subTest(order=order):
+                with tarfile.open(self.archive, 'w:gz') as archive:
+                    for name, data in order:
+                        member = tarfile.TarInfo(name)
+                        member.size = len(data)
+                        archive.addfile(member, io.BytesIO(data))
+                self.inventory['files_export']['sha256'] = digest_file(self.archive)
+                self.inventory['files_export']['managed_files'] = [self.row(1, 'private/a.jpg', 'private://a.jpg'), self.row(2, 'other/files/unknown.jpg', 'public://unknown.jpg')]
+                result = plan_media(self.inventory, self.archive)
+                self.assertEqual([x['reason'] for x in result['issues']], ['ambiguous_archive_mapping', 'unverified_archive_mapping'])
+                self.assertEqual(result['summary']['planned_sources'], 0)
 
     def test_cli_writes_private_report_and_never_overwrites(self):
         source = Path(self.temp.name) / 'inventory.json'

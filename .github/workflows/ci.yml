@@ -105,6 +105,13 @@ jobs:
           path: coverage/
           retention-days: 30
 
+  migration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run Python migration tests
+        run: python3 -m unittest discover -s scripts/migration -p 'test_*.py'
+
   e2e:
     needs: setup
     if: github.event_name == 'pull_request'

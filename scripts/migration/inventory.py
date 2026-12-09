@@ -433,22 +433,25 @@ def archive_members(path: Path) -> dict[str, str]:
         }
 
 
-def archive_path_for_uri(uri: str, members: dict[str, str]) -> str | None:
+def archive_paths_for_uri(uri: str, members: Iterable[str]) -> list[str]:
+    """Return all exact scheme-specific root matches, without guessing roots."""
     if "://" not in uri:
-        return None
+        return []
     scheme, relative = uri.split("://", 1)
-    relative = relative.lstrip("/")
+    if not relative or relative.startswith("/") or "\\" in relative or any(part in ("", ".", "..") for part in relative.split("/")):
+        return []
     prefixes = {
         "public": ("files/", "sites/default/files/", "public/"),
         "private": ("private/", "sites/default/private/"),
         "temporary": ("temporary/",),
-    }.get(scheme, (f"{scheme}/",))
-    for prefix in prefixes:
-        candidate = f"{prefix}{relative}"
-        if candidate in members:
-            return candidate
-    suffix = f"/files/{relative}"
-    return next((name for name in members if name.endswith(suffix)), None)
+    }.get(scheme, ())
+    candidates = {f"{prefix}{relative}" for prefix in prefixes}
+    return sorted(name for name in members if name in candidates)
+
+
+def archive_path_for_uri(uri: str, members: dict[str, str]) -> str | None:
+    matches = archive_paths_for_uri(uri, members)
+    return matches[0] if len(matches) == 1 else None
 
 
 def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | str]]:
