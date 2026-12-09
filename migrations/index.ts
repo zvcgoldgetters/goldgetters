@@ -23,6 +23,8 @@ import * as migration_20261221_120941_team_venue_media from './20261221_120941_t
 import * as migration_20261222_130100_league_logo_media from './20261222_130100_league_logo_media';
 import * as migration_20261222_150000_repair_teams_relations from './20261222_150000_repair_teams_relations';
 import * as migration_20261223_130000_remove_player_team_relationship from './20261223_130000_remove_player_team_relationship';
+import * as migration_20261208_135625_passwordless_auth_otps from './20261208_135625_passwordless_auth_otps';
+import * as migration_20261209_120000_auth_request_limits from './20261209_120000_auth_request_limits';
 
 export const migrations = [
   {
@@ -149,5 +151,15 @@ export const migrations = [
     up: migration_20261223_130000_remove_player_team_relationship.up,
     down: migration_20261223_130000_remove_player_team_relationship.down,
     name: '20261223_130000_remove_player_team_relationship',
+  },
+  {
+    up: migration_20261208_135625_passwordless_auth_otps.up,
+    down: migration_20261208_135625_passwordless_auth_otps.down,
+    name: '20261208_135625_passwordless_auth_otps',
+  },
+  {
+    up: migration_20261209_120000_auth_request_limits.up,
+    down: migration_20261209_120000_auth_request_limits.down,
+    name: '20261209_120000_auth_request_limits',
   },
 ];
