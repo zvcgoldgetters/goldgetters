@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import { findPublicStatistics } from '@/features/statistics/data';
-import { StatisticsView } from '@/features/statistics/statistics-view';
+import { StatisticsPage } from '@/features/statistics/statistics-page';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +17,5 @@ export default async function StatistiekenPage({
   searchParams,
 }: StatistiekenPageProps) {
   const { seizoen } = await searchParams;
-  const data = await findPublicStatistics(seizoen);
-  return <StatisticsView data={data} />;
+  return <StatisticsPage seasonId={seizoen} />;
 }
