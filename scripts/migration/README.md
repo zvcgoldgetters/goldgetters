@@ -59,6 +59,25 @@ python3 scripts/migration/extract_drupal_reference_entities.py \
   --report /private/migration/reference-entities-report.json
 ```
 
+Plan referenced managed files from the private inventory and matching archive:
+
+```bash
+python3 scripts/migration/plan_drupal_media.py \
+  --inventory /private/migration/inventory.json \
+  --archive /private/migration/files.tar.gz \
+  --output /private/migration/media-plan.json
+```
+
+This is a read-only dry run. It verifies the archive hash, hashes referenced
+regular files and groups identical content only when source scheme and MIME type
+also match. Each group retains every Drupal file ID and reference. The private
+report identifies missing, ambiguous, generated, oversized or inconsistent
+files and dangling references for reconciliation. It never extracts files,
+modifies Payload or S3, or overwrites an existing output. Public/private source
+schemes are not a decision to publish a target file. Keep the report outside
+Git; it contains private archive paths and source references. This plan does
+not yet upload media, import albums or reconcile with existing Payload objects.
+
 The Python checkpoint validates private artifacts and produces a preparation
 report:
 
