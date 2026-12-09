@@ -94,3 +94,7 @@ tests with:
 ```bash
 python3 -m unittest discover -s scripts/migration -p "test_*.py" -v
 ```
+
+The planner accepts only an exact, unique match under a known root for the URI
+scheme. Competing roots and unrecognized layouts are reported for manual
+investigation; no archive ordering or public/private mapping is guessed.

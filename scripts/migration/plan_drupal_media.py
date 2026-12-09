@@ -14,6 +14,8 @@ import tarfile
 from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
+from inventory import archive_paths_for_uri
+
 MAX_MEDIA_BYTES = 100 * 1024 * 1024
 
 
@@ -48,8 +50,18 @@ def plan_media(inventory: dict, archive_path: Path) -> dict:
             if scheme not in ('public', 'private'):
                 issues.append({'fid': fid, 'reason': 'unsupported_uri_scheme'})
                 continue
-            if not path:
-                issues.append({'fid': fid, 'reason': 'missing_archive_file'})
+            if path and (PurePosixPath(path).is_absolute() or '..' in PurePosixPath(path).parts or '\\' in path):
+                issues.append({'fid': fid, 'reason': 'unsafe_archive_path'})
+                continue
+            candidates = archive_paths_for_uri(uri, members.keys())
+            if len(candidates) > 1:
+                issues.append({'fid': fid, 'reason': 'ambiguous_archive_mapping'})
+                continue
+            if not candidates:
+                issues.append({'fid': fid, 'reason': 'unverified_archive_mapping'})
+                continue
+            if path != candidates[0]:
+                issues.append({'fid': fid, 'reason': 'inventory_archive_mapping_mismatch'})
                 continue
             path_parts = PurePosixPath(path)
             if path_parts.is_absolute() or '..' in path_parts.parts or '\\' in path:
