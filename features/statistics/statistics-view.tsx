@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -185,13 +186,13 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
   );
 }
 
-export function StatisticsView({ data }: { data: PublicStatisticsData }) {
+export function StatisticsPageLayout({ children }: { children: ReactNode }) {
   return (
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="md">
         <GoldgettersStack gap="lg">
           <StatisticsIntro />
-          <StatisticsContent data={data} />
+          {children}
         </GoldgettersStack>
       </GoldgettersContainer>
     </GoldgettersStage>
