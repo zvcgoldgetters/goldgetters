@@ -96,6 +96,31 @@ function buildAuthCookieHeader(args: {
   return parts.join('; ');
 }
 
+async function findUserByEmail(
+  payload: Payload,
+  email: string,
+): Promise<OtpUserRecord | undefined> {
+  // OTP rows are matched with lower(email), so the account lookup must use the
+  // same rule. Payload's equality filter is case-sensitive on SQLite, which
+  // would leave legacy mixed-case addresses with a code but no session.
+  const result = await withAuthDatabase(payload, (client) =>
+    client.execute({
+      sql: 'SELECT id FROM users WHERE lower(email) = ? LIMIT 1',
+      args: [normalizeAuthEmail(email)],
+    }),
+  );
+  const id = result.rows[0]?.id;
+  if (id === undefined || id === null) {
+    return undefined;
+  }
+  return (await payload.findByID({
+    collection: 'users',
+    depth: 0,
+    id: id as number | string,
+    overrideAccess: true,
+  })) as unknown as OtpUserRecord;
+}
+
 function pruneExpiredSessions(
   sessions: readonly SessionEntry[] | null | undefined,
   now: Date,
@@ -303,14 +328,7 @@ export async function requestOtpLogin(args: {
     return { ok: true };
   }
 
-  const userResult = await payload.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    where: { email: { equals: email } },
-  });
-  const user = userResult.docs[0] as unknown as OtpUserRecord | undefined;
+  const user = await findUserByEmail(payload, email);
   if (!user) {
     return { ok: true };
   }
@@ -319,12 +337,21 @@ export async function requestOtpLogin(args: {
     typeof user.email === 'string' && user.email ? user.email : email;
 
   if (sendEmail) {
-    await payload.sendEmail({
-      to: targetEmail,
-      subject: 'Your ZVC Goldgetters login code',
-      text: `Your one-time ZVC Goldgetters login code is: ${code}\n\nThis code expires in 10 minutes and can only be used once. If you did not request this code, you can ignore this email.`,
-      html: `<p>Your one-time ZVC Goldgetters login code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px;">${code}</p><p>This code expires in 10 minutes and can only be used once. If you did not request this code, you can ignore this email.</p>`,
-    });
+    try {
+      await payload.sendEmail({
+        to: targetEmail,
+        subject: 'Your ZVC Goldgetters login code',
+        text: `Your one-time ZVC Goldgetters login code is: ${code}\n\nThis code expires in 10 minutes and can only be used once. If you did not request this code, you can ignore this email.`,
+        html: `<p>Your one-time ZVC Goldgetters login code is:</p><p style="font-size:24px;font-weight:700;letter-spacing:4px;">${code}</p><p>This code expires in 10 minutes and can only be used once. If you did not request this code, you can ignore this email.</p>`,
+      });
+    } catch (error) {
+      // Delivery failures must not change the response, otherwise a failed
+      // SMTP send would reveal that the address belongs to an account.
+      payload.logger.error({
+        err: error,
+        msg: 'Failed to send passwordless login code email',
+      });
+    }
   }
 
   return { ok: true, issuedCode: code };
@@ -387,17 +414,7 @@ export async function verifyOtpLogin(args: {
     return { ok: false };
   }
 
-  const userResult = await payload.find({
-    collection: 'users',
-    depth: 0,
-    limit: 1,
-    overrideAccess: true,
-    where: {
-      email: { equals: email },
-    },
-  });
-
-  const user = userResult.docs[0] as unknown as OtpUserRecord | undefined;
+  const user = await findUserByEmail(payload, email);
   if (!user) {
     return { ok: false };
   }
