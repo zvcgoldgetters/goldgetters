@@ -31,12 +31,15 @@ export type ImportRecord = {
     | 'players'
     | 'users'
     | 'matches'
+    | 'bookings'
     | 'previews'
     | 'reports'
     | 'news';
   data: Record<string, unknown> & { name?: string; title?: string };
   references?: SourceReference[];
   reconcileTeams?: boolean;
+  requireExistingMapping?: boolean;
+  additiveAppearances?: boolean;
 };
 
 /** Fail rather than report a dry run successful if its rollback fails. */
@@ -82,6 +85,46 @@ async function findMapping(
     throw new Error('Duplicate source mapping');
   }
   return result.docs[0] as SourceMappingDoc | undefined;
+}
+
+async function findExistingAppearanceIds({
+  payload,
+  req,
+  record,
+}: {
+  payload: Payload;
+  req: PayloadRequest;
+  record: ImportRecord;
+}): Promise<number[] | undefined> {
+  const mapping = await findMapping(
+    payload,
+    req,
+    record.sourceType,
+    record.sourceId,
+  );
+  if (!mapping) {
+    return undefined;
+  }
+  const id = Number(mapping.targetId);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error('Invalid mapped match ID');
+  }
+  const result = await payload.find({
+    collection: 'matches',
+    where: { id: { equals: id } },
+    limit: 1,
+    depth: 0,
+    req,
+    overrideAccess: true,
+  });
+  const match = result.docs[0];
+  if (!match) {
+    return undefined;
+  }
+  return ((match.appearances ?? []) as (number | { id: number })[]).map(
+    (appearance) =>
+      typeof appearance === 'object' ? appearance.id : appearance,
+  );
 }
 
 /** Fail closed unless every existing player belongs only to this UID namespace. */
@@ -152,6 +195,21 @@ export function assertImportIdentity(record: ImportRecord): void {
   ) {
     throw new Error('Invalid Drupal user identity');
   }
+  if (
+    record.collection === 'bookings' &&
+    (record.sourceType !== 'booking' || !isPositiveCanonicalId(record.sourceId))
+  ) {
+    throw new Error('Invalid Drupal booking identity');
+  }
+  if (
+    record.additiveAppearances &&
+    (record.collection !== 'matches' ||
+      record.sourceType !== 'match' ||
+      !record.requireExistingMapping ||
+      !isPositiveCanonicalId(record.sourceId))
+  ) {
+    throw new Error('Invalid match appearance identity');
+  }
 }
 
 /** A generic player import must never run after any projection mappings exist. */
@@ -198,6 +256,7 @@ async function resolveReferences(
   const data: Record<string, unknown> = { ...record.data };
   const unresolved: SourceReference[] = [];
   const seasonTeams: number[] = [];
+  const appearances: number[] = [];
   for (const reference of record.references ?? []) {
     const referenceMapping = await findMapping(
       payload,
@@ -231,6 +290,14 @@ async function resolveReferences(
             throw new Error('Duplicate mapped season team');
           }
           seasonTeams.push(id);
+        } else if (
+          record.additiveAppearances &&
+          reference.field === 'appearances'
+        ) {
+          if (appearances.includes(id)) {
+            throw new Error('Duplicate mapped match appearance');
+          }
+          appearances.push(id);
         } else {
           data[reference.field] = id;
         }
@@ -239,6 +306,19 @@ async function resolveReferences(
   }
   if (record.reconcileTeams || seasonTeams.length) {
     data.teams = seasonTeams;
+  }
+  if (record.additiveAppearances) {
+    const existing = await findExistingAppearanceIds({ payload, req, record });
+    if (existing) {
+      data.appearances = [...new Set([...existing, ...appearances])];
+    } else {
+      unresolved.push({
+        field: 'match',
+        sourceType: record.sourceType,
+        sourceId: record.sourceId,
+        targetCollection: 'matches',
+      });
+    }
   }
   return { data, unresolved };
 }
@@ -651,11 +731,12 @@ export async function applyPayloadRecord(
   sharedReq?: PayloadRequest,
   beforeCommit?: (
     req: PayloadRequest,
-    action: 'create' | 'update',
+    action: 'create' | 'update' | 'unchanged',
     details: {
       retainedTeams: number;
       linkedPlayers: number;
       preservedPlayerLinks: number;
+      unresolved: SourceReference[];
     },
   ) => Promise<void>,
 ) {
@@ -671,6 +752,19 @@ export async function applyPayloadRecord(
     if (mapping && mapping.targetCollection !== record.collection) {
       throw new Error('Source mapping points to a different target collection');
     }
+    if (record.requireExistingMapping && !mapping) {
+      if (!sharedReq) {
+        await killTransaction(req);
+      }
+      return {
+        action: 'skipped',
+        unresolved: [],
+        reviewReason: 'missing_existing_match_mapping',
+        retainedTeams: 0,
+        linkedPlayers: 0,
+        preservedPlayerLinks: 0,
+      } as const;
+    }
     const crosswalkTargetId = await resolveUserCrosswalkTarget(
       payload,
       req,
@@ -679,6 +773,14 @@ export async function applyPayloadRecord(
     );
     const resolved = await resolveReferences(payload, req, record);
     const { unresolved } = resolved;
+    const blockingUnresolved = unresolved.filter(
+      (reference) =>
+        !(
+          record.additiveAppearances &&
+          reference.field === 'appearances' &&
+          reference.targetCollection === 'players'
+        ),
+    );
     const { data, retainedTeams } = await reconcileSeasonTeams(
       payload,
       req,
@@ -687,7 +789,7 @@ export async function applyPayloadRecord(
       resolved,
     );
     const targetState =
-      mapping && unresolved.length === 0
+      mapping && blockingUnresolved.length === 0 && !record.additiveAppearances
         ? await targetUnchanged(payload, req, record, mapping, data)
         : false;
     if (mapping && targetState === true) {
@@ -709,7 +811,7 @@ export async function applyPayloadRecord(
         ...unchangedLinkResult,
       } as const;
     }
-    if (unresolved.length) {
+    if (blockingUnresolved.length) {
       if (!sharedReq) {
         await killTransaction(req);
       }
@@ -717,6 +819,97 @@ export async function applyPayloadRecord(
         action: 'skipped',
         unresolved,
         retainedTeams,
+        linkedPlayers: 0,
+        preservedPlayerLinks: 0,
+      } as const;
+    }
+    if (record.additiveAppearances && mapping) {
+      const current = await payload
+        .findByID({
+          collection: 'matches',
+          id: mapping.targetId,
+          depth: 0,
+          req,
+          overrideAccess: true,
+        })
+        .catch(() => null);
+      if (!current) {
+        if (!sharedReq) {
+          await killTransaction(req);
+        }
+        return {
+          action: 'skipped',
+          unresolved: [
+            {
+              field: 'match',
+              sourceType: record.sourceType,
+              sourceId: record.sourceId,
+              targetCollection: 'matches',
+            },
+          ],
+          reviewReason: 'mapped_match_missing',
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+        } as const;
+      }
+      const relationshipIds = (value: unknown): number[] =>
+        (Array.isArray(value) ? value : [])
+          .map((item) => {
+            if (typeof item === 'number') {
+              return item;
+            }
+            if (typeof item === 'object' && item !== null && 'id' in item) {
+              return Number((item as { id: unknown }).id);
+            }
+            return Number.NaN;
+          })
+          .filter((id) => Number.isSafeInteger(id) && id > 0);
+      const existingIds = relationshipIds(current.appearances);
+      const desiredIds = relationshipIds(data.appearances);
+      const unchanged =
+        existingIds.length === desiredIds.length &&
+        existingIds.every((id) => desiredIds.includes(id));
+      if (unchanged) {
+        if (beforeCommit && !dryRun) {
+          await beforeCommit(req, 'unchanged', {
+            retainedTeams: 0,
+            linkedPlayers: 0,
+            preservedPlayerLinks: 0,
+            unresolved,
+          });
+          await finishOwnedTransaction(req, sharedReq, dryRun);
+        } else if (!sharedReq) {
+          await killTransaction(req);
+        }
+        return {
+          action: 'unchanged',
+          unresolved,
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+        } as const;
+      }
+      await payload.update({
+        collection: 'matches',
+        id: mapping.targetId,
+        data: { appearances: desiredIds },
+        req,
+        overrideAccess: true,
+      });
+      if (beforeCommit && !dryRun) {
+        await beforeCommit(req, 'update', {
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+          unresolved,
+        });
+      }
+      await finishOwnedTransaction(req, sharedReq, dryRun);
+      return {
+        action: 'update',
+        unresolved,
+        retainedTeams: 0,
         linkedPlayers: 0,
         preservedPlayerLinks: 0,
       } as const;
@@ -757,7 +950,11 @@ export async function applyPayloadRecord(
     );
     const action = mapping || crosswalkTargetId ? 'update' : 'create';
     if (beforeCommit && !dryRun) {
-      await beforeCommit(req, action, { retainedTeams, ...linkResult });
+      await beforeCommit(req, action, {
+        retainedTeams,
+        ...linkResult,
+        unresolved,
+      });
     }
     await finishOwnedTransaction(req, sharedReq, dryRun);
     if (!sharedReq && !dryRun) {

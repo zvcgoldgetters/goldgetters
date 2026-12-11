@@ -65,6 +65,9 @@
 - Keep finance data private: full management by `treasurer` and `administrator`, with read-only visibility for active linked players (`Players.user` with `status: 'active'`).
 - Preserve fixed categories: Lidgeld, Inschrijving, Licentie, Website, Zaalhuur, Sponsoring, Scheidsrechter, Kledij, Divers, Boete, Cadeau.
 - Preserve Inkomst/Uitgave and derive a signed amount for reporting.
+- Product decision for the reviewed historical import: Drupal `field_boeking_status = 1` maps to Payload `paid`; `0` maps to Payload `confirmed` (“not yet paid”), because Payload has no separate unpaid status. `Inkomst` remains positive and `Uitgave` is negative. Unknown status/type/category values stop extraction for review rather than being guessed.
+- A months-old backup was used only to inspect the source shape. Its 584 published bookings all had status `1` (so `0` was not empirically demonstrated); it contained 149 `Inkomst` and 435 `Uitgave` rows, all with positive source amounts. RSVP responses were `yes` 3,652, `no` 8,890, `maybe` 8, and `none` 1,276. The source had no actual-attendance field. These aggregates describe only that old snapshot and do not validate current production data or schema; the mapping of `0` is the user's explicit decision.
+- Finance notes/free text are excluded from this first projection. Source identifiers and generated booking projections remain private; the importer preserves Drupal NIDs through `source-records`.
 - Calculate balances and reports from transactions; do not migrate static charts.
 
 ## Rich text and media
@@ -73,6 +76,12 @@
 - Keep original Drupal HTML as a hidden migration backup where practical.
 - Deduplicate media by Drupal file ID/path/checksum.
 - Store public images and albums on S3 with public delivery; keep private files private.
+
+## Historical appearances
+
+- For the agreed historical migration, RSVP response `yes` is imported to `Matches.appearances` as a proxy for attendance. This represents the user's chosen approximation and is not evidence that the player attended. `no`, `maybe`, and `none` do not create an appearance.
+- RSVP invite comments, guest names, and other personal fields are excluded. Only positive player UIDs with a mapped Payload player and published `wedstrijd` nodes with an existing match mapping can be linked. Unknown RSVP response values stop extraction for review.
+- The older reviewed snapshot had RSVP responses but no actual-attendance field. Its counts and mappings describe only that old snapshot. Validate a current export and reconcile unresolved player/match mappings before cutover.
 
 ## Permissions
 

@@ -1,0 +1,133 @@
+import unittest
+import os
+import stat
+import tempfile
+from pathlib import Path
+
+from extract_drupal_finance_attendance import _write_private, extract
+
+
+def field_table(name, value_column):
+    return f"""CREATE TABLE `{name}` (
+      `entity_type` varchar(32) NOT NULL,
+      `bundle` varchar(32) NOT NULL,
+      `deleted` tinyint NOT NULL,
+      `entity_id` int NOT NULL,
+      `delta` int NOT NULL,
+      `{value_column}` varchar(255) DEFAULT NULL
+    );"""
+
+
+def row(name, value, entity_id=500):
+    return f"INSERT INTO `{name}` VALUES ('node','boeking',0,{entity_id},0,'{value}');"
+
+
+FIXTURE = """
+CREATE TABLE `node` (
+  `nid` int NOT NULL,
+  `type` varchar(32),
+  `status` int,
+  `changed` int
+);
+INSERT INTO `node` VALUES (500,'boeking',1,1760000000),(501,'boeking',1,1760000001),(300,'wedstrijd',1,1760000002),(400,'article',1,1760000003),(401,'wedstrijd',0,1760000004);
+""" + "\n".join([
+    field_table("field_data_field_boeking_status", "field_boeking_status_value"),
+    field_table("field_data_field_boeking_type", "field_boeking_type_value"),
+    field_table("field_data_field_boeking_bedrag", "field_boeking_bedrag_value"),
+    field_table("field_data_field_boeking_datum", "field_boeking_datum_value"),
+    field_table("field_data_field_boeking_categorie", "field_boeking_categorie_value"),
+    field_table("field_data_field_boeking_seizoen", "field_boeking_seizoen_nid"),
+    field_table("field_data_field_boeking_speler", "field_boeking_speler_uid"),
+    field_table("field_data_field_boeking_wedstrijd", "field_boeking_wedstrijd_nid"),
+]) + "\n" + "\n".join([
+    row("field_data_field_boeking_status", "1"),
+    row("field_data_field_boeking_status", "0", 501),
+    row("field_data_field_boeking_type", "Uitgave"),
+    row("field_data_field_boeking_type", "Inkomst", 501),
+    row("field_data_field_boeking_bedrag", "12.50"),
+    row("field_data_field_boeking_bedrag", "30.00", 501),
+    row("field_data_field_boeking_datum", "2025-01-15"),
+    row("field_data_field_boeking_datum", "2025-02-15", 501),
+    row("field_data_field_boeking_categorie", "Lidgeld"),
+    row("field_data_field_boeking_categorie", "Inschrijving", 501),
+]) + """
+CREATE TABLE `rsvp` (
+  `rsvp_id` int NOT NULL,
+  `nid` int NOT NULL
+);
+INSERT INTO `rsvp` VALUES (77,300),(78,400),(79,401),(80,402);
+CREATE TABLE `rsvp_invite` (
+  `rsvp_id` int NOT NULL,
+  `uid` int DEFAULT NULL,
+  `response` varchar(16)
+);
+INSERT INTO `rsvp_invite` VALUES (77,14,'yes'),(77,14,'yes'),(77,15,'no'),(77,16,'maybe'),(77,0,'yes'),(77,NULL,'yes'),(78,17,'yes'),(79,18,'yes'),(80,19,'yes'),(81,20,'yes');
+"""
+
+
+class ExtractDrupalFinanceAttendanceTests(unittest.TestCase):
+    def test_projects_booking_and_yes_response_without_personal_fields(self):
+        bookings, appearances, report = extract(FIXTURE.encode())
+        self.assertEqual(len(bookings), 2)
+        self.assertEqual(bookings[0]["source_id"], "500")
+        self.assertEqual(bookings[0]["data"]["amount"], -12.5)
+        self.assertEqual(bookings[0]["data"]["status"], "paid")
+        self.assertEqual(bookings[0]["data"]["category"], "Lidgeld")
+        self.assertEqual(bookings[1]["source_id"], "501")
+        self.assertEqual(bookings[1]["data"]["amount"], 30.0)
+        self.assertEqual(bookings[1]["data"]["status"], "confirmed")
+        self.assertEqual(appearances, [{
+            "source_type": "match", "source_id": "300", "data": {},
+            "references": [{
+                "field": "appearances", "source_type": "drupal-user-player",
+                "source_id": "14", "target_collection": "players",
+            }],
+        }])
+        self.assertEqual(report["rsvp_response_counts"], {"maybe": 1, "no": 1, "yes": 8})
+        reconciliation = report["appearance_reconciliation"]
+        self.assertEqual(reconciliation["yes_response_count"], 8)
+        self.assertEqual(reconciliation["eligible_yes_response_count"], 2)
+        self.assertEqual(reconciliation["excluded_yes_invite_count"], 6)
+        self.assertEqual(reconciliation["distinct_match_player_links"], 1)
+        self.assertEqual(reconciliation["excluded_yes_counts"], {
+            "intentional_non_match_event": 1,
+            "unresolved_event_reference": 1,
+            "unresolved_match_reference": 2,
+            "unresolved_user_reference": 2,
+        })
+        self.assertEqual(len(reconciliation["private_review_items"]), 6)
+        self.assertIn({
+            "reason": "intentional_non_match_event",
+            "rsvp_event_id": "78",
+            "rsvp_user_id": "17",
+            "match_source_id": "400",
+        }, reconciliation["private_review_items"])
+        self.assertIn({
+            "reason": "unresolved_match_reference",
+            "rsvp_event_id": "79",
+            "rsvp_user_id": "18",
+            "match_source_id": "401",
+        }, reconciliation["private_review_items"])
+        self.assertNotIn("comment", str(reconciliation))
+        self.assertNotIn("name", str(bookings))
+
+    def test_unknown_payment_or_response_values_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, "Unknown booking payment status"):
+            extract(FIXTURE.replace("('node','boeking',0,500,0,'1')", "('node','boeking',0,500,0,'2')").encode())
+        with self.assertRaisesRegex(ValueError, "Unknown RSVP response"):
+            extract(FIXTURE.replace("(77,15,'no')", "(77,15,'attended')").encode())
+
+    def test_private_output_is_restricted_and_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary) / "private"
+            directory.mkdir(mode=0o700)
+            os.chmod(directory, 0o700)
+            output = directory / "projection.json"
+            _write_private(output, "[]\\n")
+            self.assertEqual(stat.S_IMODE(output.stat().st_mode), 0o600)
+            with self.assertRaises(FileExistsError):
+                _write_private(output, "[]\\n")
+
+
+if __name__ == "__main__":
+    unittest.main()

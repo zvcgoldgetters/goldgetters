@@ -78,9 +78,14 @@ export type RunPayloadOptions = {
 };
 
 function recordIdentityKey(
-  record: Pick<ImportRecord, 'sourceType' | 'sourceId'>,
+  record: Pick<ImportRecord, 'sourceType' | 'sourceId'> &
+    Partial<Pick<ImportRecord, 'additiveAppearances'>>,
 ) {
-  return JSON.stringify([record.sourceType, record.sourceId]);
+  return JSON.stringify([
+    record.sourceType,
+    record.sourceId,
+    ...(record.additiveAppearances ? ['appearances'] : []),
+  ]);
 }
 
 function addResult(
@@ -110,6 +115,24 @@ function addResult(
     linkedPlayers: 0,
     preservedPlayerLinks: 0,
   };
+  const isCurrentRecord = (reference: Summary['unresolved'][number]) =>
+    reference.sourceType === record.sourceType &&
+    reference.sourceId === record.sourceId;
+  const priorUnresolved = summary.unresolved.filter(isCurrentRecord);
+  const remainingUnresolved = summary.unresolved.filter(
+    (reference) => !isCurrentRecord(reference),
+  );
+  const nextUnresolved = [
+    ...remainingUnresolved,
+    ...result.unresolved.map((reference) => ({
+      sourceType: record.sourceType,
+      sourceId: record.sourceId,
+      field: reference.field,
+      targetType: reference.sourceType,
+      targetId: reference.sourceId,
+    })),
+  ];
+  const priorCollectionUnresolved = priorUnresolved.length;
   return {
     ...summary,
     seen: summary.seen + delta.seen,
@@ -118,7 +141,9 @@ function addResult(
     unchanged: summary.unchanged + delta.unchanged,
     skipped: summary.skipped + delta.skipped,
     unresolvedReferences:
-      summary.unresolvedReferences + delta.unresolvedReferences,
+      summary.unresolvedReferences -
+      priorUnresolved.length +
+      delta.unresolvedReferences,
     retainedTeamLinks: summary.retainedTeamLinks + delta.retainedTeamLinks,
     linkedPlayers: summary.linkedPlayers + delta.linkedPlayers,
     preservedPlayerLinks:
@@ -132,7 +157,9 @@ function addResult(
         unchanged: previous.unchanged + delta.unchanged,
         skipped: previous.skipped + delta.skipped,
         unresolvedReferences:
-          previous.unresolvedReferences + delta.unresolvedReferences,
+          previous.unresolvedReferences -
+          priorCollectionUnresolved +
+          delta.unresolvedReferences,
         retainedTeamLinks: previous.retainedTeamLinks + delta.retainedTeamLinks,
         linkedPlayers: previous.linkedPlayers + delta.linkedPlayers,
         preservedPlayerLinks:
@@ -162,17 +189,10 @@ function addResult(
           ]
         : []),
     ],
-    processedKeys: [...summary.processedKeys, recordIdentityKey(record)],
-    unresolved: [
-      ...summary.unresolved,
-      ...result.unresolved.map((reference) => ({
-        sourceType: record.sourceType,
-        sourceId: record.sourceId,
-        field: reference.field,
-        targetType: reference.sourceType,
-        targetId: reference.sourceId,
-      })),
-    ],
+    processedKeys: result.unresolved.length
+      ? summary.processedKeys.filter((key) => key !== recordIdentityKey(record))
+      : [...summary.processedKeys, recordIdentityKey(record)],
+    unresolved: nextUnresolved,
   };
 }
 
@@ -309,13 +329,14 @@ async function detectMissingFromSource(
   records: ImportRecord[],
   dryRunReq?: PayloadRequest,
 ): Promise<MissingSourceEntry[]> {
+  const sourceRecords = records.filter((record) => !record.additiveAppearances);
   const coveredSourceTypes = [
-    ...new Set(records.map((record) => record.sourceType)),
+    ...new Set(sourceRecords.map((record) => record.sourceType)),
   ];
   if (coveredSourceTypes.length === 0) {
     return [];
   }
-  const presentKeys = new Set(records.map(recordIdentityKey));
+  const presentKeys = new Set(sourceRecords.map(recordIdentityKey));
   const missing: MissingSourceEntry[] = [];
   let page = 1;
   let hasNextPage = true;
@@ -483,7 +504,7 @@ export async function runPayloadRecords(
                 : async (req, action, details) => {
                     const next = addResult(summary, record, {
                       action,
-                      unresolved: [],
+                      unresolved: details.unresolved,
                       retainedTeams: details.retainedTeams,
                       linkedPlayers: details.linkedPlayers,
                       preservedPlayerLinks: details.preservedPlayerLinks,

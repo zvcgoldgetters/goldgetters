@@ -82,6 +82,109 @@ describe('Payload importer input', () => {
       'Manifest ID mismatch',
     );
   });
+  it('validates booking projections and permits only explicit match appearance deltas', async () => {
+    const source = join(directory, 'finance.json');
+    const manifestPath = join(directory, 'finance-manifest.json');
+    const config = join(directory, 'finance-config.json');
+    const load = async (name: string, records: unknown[]) => {
+      mkdirSync(directory, { recursive: true });
+      const content = JSON.stringify(records);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name, path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+    const booking = {
+      ['source_type']: 'booking',
+      ['source_id']: '500',
+      data: {
+        date: '2025-01-15T00:00:00Z',
+        category: 'Lidgeld',
+        amount: -25,
+        status: 'paid',
+      },
+      references: [],
+    };
+    expect((await load('bookings', [booking])).records[0]).toMatchObject({
+      collection: 'bookings',
+      sourceType: 'booking',
+      sourceId: '500',
+      data: { category: 'Lidgeld', amount: -25, status: 'paid' },
+    });
+    await expect(
+      load('bookings', [
+        { ...booking, data: { ...booking.data, status: 'unpaid' } },
+      ]),
+    ).rejects.toThrow('Invalid booking status');
+    await expect(
+      load('bookings', [
+        { ...booking, data: { ...booking.data, category: 'Unknown' } },
+      ]),
+    ).rejects.toThrow('Invalid booking category');
+    const appearance = {
+      ['source_type']: 'match',
+      ['source_id']: '100',
+      data: {},
+      references: [
+        {
+          field: 'appearances',
+          ['source_type']: 'drupal-user-player',
+          ['source_id']: '14',
+          ['target_collection']: 'players',
+        },
+        {
+          field: 'appearances',
+          ['source_type']: 'drupal-user-player',
+          ['source_id']: '15',
+          ['target_collection']: 'players',
+        },
+      ],
+    };
+    expect(
+      (await load('match-appearances', [appearance])).records[0],
+    ).toMatchObject({
+      collection: 'matches',
+      requireExistingMapping: true,
+      additiveAppearances: true,
+      references: [
+        { field: 'appearances', sourceId: '14' },
+        { field: 'appearances', sourceId: '15' },
+      ],
+    });
+    await expect(
+      load('match-appearances', [
+        { ...appearance, data: { title: 'unsafe overwrite' } },
+      ]),
+    ).rejects.toThrow('Invalid match appearances input');
+    await expect(
+      load('match-appearances', [
+        {
+          ...appearance,
+          references: [{ ...appearance.references[0], ['source_id']: '014' }],
+        },
+      ]),
+    ).rejects.toThrow('Invalid match appearance reference');
+  });
   it('accepts a player team source reference but rejects user links and unknown fields', async () => {
     mkdirSync(directory, { recursive: true });
     const source = join(directory, 'players.json');
