@@ -63,11 +63,23 @@ CREATE TABLE `field_data_field_image` (
 INSERT INTO `field_data_field_image` VALUES ('node',1,10,0),('node',2,11,0),('node',3,99,0);
 """
 
+SQL_10_COLUMN_FILE_MANAGED = SQL.replace(
+    "  `timestamp` int(11) NOT NULL",
+    "  `timestamp` int(11) NOT NULL,\n"
+    "  `uuid` varchar(36) NOT NULL,\n"
+    "  `created_by_test` int(11) NOT NULL",
+).replace(
+    "(10,1,'photo.jpg','public://images/photo.jpg','image/jpeg',5,1,1),\n"
+    "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1);",
+    "(10,1,'photo.jpg','public://images/photo.jpg','image/jpeg',5,1,1,'synthetic-a',10),\n"
+    "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1,'synthetic-b',11);",
+)
 
-def create_exports(tmp_path: Path) -> tuple[Path, Path]:
+
+def create_exports(tmp_path: Path, sql_text: str = SQL) -> tuple[Path, Path]:
     sql_path = tmp_path / "mysql.sql.gz"
     with gzip.open(sql_path, "wt", encoding="utf-8") as output:
-        output.write(SQL)
+        output.write(sql_text)
 
     archive_path = tmp_path / "goldgetters-files.tar.gz"
     with tarfile.open(archive_path, "w:gz") as archive:
@@ -85,6 +97,56 @@ def create_exports(tmp_path: Path) -> tuple[Path, Path]:
 class InventoryTests(unittest.TestCase):
     def test_count_value_tuples_ignores_parentheses_inside_strings(self):
         self.assertEqual(count_value_tuples("(1,'x(y)'),(2,'z')"), 2)
+
+    def test_inventory_handles_leading_sql_comment_forms_and_preserves_counts(self):
+        commented = SQL.replace(
+            "INSERT INTO `node` (`nid`, `type`) VALUES",
+            "/* leading block; comment */\n"
+            "INSERT INTO `node` (`nid`, `type`) VALUES",
+        ).replace(
+            "INSERT INTO `file_managed` VALUES",
+            "-- leading line; comment\nINSERT INTO `file_managed` VALUES",
+        ).replace(
+            "INSERT INTO `field_data_field_image` VALUES",
+            "# leading hash; comment\nINSERT INTO `field_data_field_image` VALUES",
+        )
+
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(Path(directory), commented)
+            report = build_report(sql_path, archive_path)
+
+        tables = report["sql_export"]["tables"]
+        self.assertEqual(tables["node"]["row_count"], 2)
+        self.assertEqual(tables["file_managed"]["row_count"], 2)
+        self.assertEqual(tables["field_data_field_image"]["row_count"], 3)
+        self.assertEqual(
+            [row["fid"] for row in report["files_export"]["managed_files"]],
+            [10, 11],
+        )
+        self.assertEqual(
+            report["files_export"]["managed_files"][0]["references"][0]["entity_id"],
+            1,
+        )
+
+    def test_inventory_fails_closed_on_malformed_or_data_bearing_comments(self):
+        malformed = SQL + "\n/* unfinished comment"
+        executable = SQL.replace(
+            "INSERT INTO `file_managed` VALUES",
+            "/*!50000 INSERT INTO `file_managed` VALUES",
+        ).replace(
+            "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1);",
+            "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1) */;",
+        )
+
+        from tempfile import TemporaryDirectory
+
+        for label, sql_text in (("unterminated block", malformed), ("executable data", executable)):
+            with self.subTest(comment=label), TemporaryDirectory() as directory:
+                sql_path, archive_path = create_exports(Path(directory), sql_text)
+                with self.assertRaises(ValueError):
+                    build_report(sql_path, archive_path)
 
     def test_build_report_contains_schema_counts_and_archive_metadata(self):
         with self.subTest("temporary exports"):
@@ -167,6 +229,146 @@ class InventoryTests(unittest.TestCase):
             report["files_export"]["dangling_file_references"],
             [{"fid": 99, "table": "field_data_field_image", "column": "field_image_fid", "entity_id": 3}],
         )
+
+    def test_media_inventory_reads_all_columns_from_ten_column_schema(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(
+                Path(directory), SQL_10_COLUMN_FILE_MANAGED
+            )
+            report = build_report(sql_path, archive_path)
+
+        files = report["files_export"]["managed_files"]
+        self.assertEqual([row["fid"] for row in files], [10, 11])
+        self.assertEqual(files[0]["references"][0]["entity_id"], 1)
+        self.assertEqual(report["files_export"]["missing_archive_files"], [11])
+        self.assertEqual(
+            report["files_export"]["dangling_file_references"][0]["fid"], 99
+        )
+
+    def test_media_inventory_maps_reordered_insert_columns_by_name(self):
+        reordered_managed = SQL.replace(
+            "INSERT INTO `file_managed` VALUES",
+            "INSERT INTO `file_managed` "
+            "(`timestamp`, `status`, `filesize`, `filemime`, `uri`, `filename`, `uid`, `fid`) VALUES",
+        ).replace(
+            "(10,1,'photo.jpg','public://images/photo.jpg','image/jpeg',5,1,1),\n"
+            "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1);",
+            "(1,1,5,'image/jpeg','public://images/photo.jpg','photo.jpg',1,10),\n"
+            "(1,1,7,'image/jpeg','public://images/missing.jpg','missing.jpg',1,11);",
+        )
+        reordered_references = reordered_managed.replace(
+            "INSERT INTO `field_data_field_image` VALUES",
+            "INSERT INTO `field_data_field_image` "
+            "(`field_image_fid`, `entity_id`, `delta`, `entity_type`) VALUES",
+        ).replace(
+            "('node',1,10,0),('node',2,11,0),('node',3,99,0);",
+            "(10,1,0,'node'),(11,2,0,'node'),(99,3,0,'node');",
+        )
+
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(
+                Path(directory), reordered_references
+            )
+            report = build_report(sql_path, archive_path)
+
+        managed = report["files_export"]["managed_files"]
+        self.assertEqual([row["fid"] for row in managed], [10, 11])
+        self.assertEqual(managed[0]["filename"], "photo.jpg")
+        self.assertEqual(managed[0]["uri"], "public://images/photo.jpg")
+        self.assertEqual(managed[0]["references"][0]["entity_id"], 1)
+        self.assertEqual(
+            report["files_export"]["dangling_file_references"][0]["fid"], 99
+        )
+
+    def test_media_inventory_rejects_invalid_insert_column_lists(self):
+        cases = (
+            (
+                "unknown managed column",
+                SQL.replace(
+                    "INSERT INTO `file_managed` VALUES",
+                    "INSERT INTO `file_managed` "
+                    "(`fid`, `uid`, `filename`, `uri`, `filemime`, `filesize`, `status`, `unknown`) VALUES",
+                ),
+            ),
+            (
+                "duplicate managed column",
+                SQL.replace(
+                    "INSERT INTO `file_managed` VALUES",
+                    "INSERT INTO `file_managed` "
+                    "(`fid`, `uid`, `filename`, `uri`, `filemime`, `filesize`, `status`, `status`) VALUES",
+                ),
+            ),
+            (
+                "incomplete managed column list",
+                SQL.replace(
+                    "INSERT INTO `file_managed` VALUES",
+                    "INSERT INTO `file_managed` (`fid`, `filename`) VALUES",
+                ),
+            ),
+            (
+                "unknown reference column",
+                SQL.replace(
+                    "INSERT INTO `field_data_field_image` VALUES",
+                    "INSERT INTO `field_data_field_image` "
+                    "(`entity_type`, `entity_id`, `field_image_fid`, `unknown`) VALUES",
+                ),
+            ),
+            (
+                "duplicate reference column",
+                SQL.replace(
+                    "INSERT INTO `field_data_field_image` VALUES",
+                    "INSERT INTO `field_data_field_image` "
+                    "(`entity_type`, `entity_id`, `field_image_fid`, `field_image_fid`) VALUES",
+                ),
+            ),
+            (
+                "incomplete reference column list",
+                SQL.replace(
+                    "INSERT INTO `field_data_field_image` VALUES",
+                    "INSERT INTO `field_data_field_image` (`entity_id`, `field_image_fid`) VALUES",
+                ),
+            ),
+        )
+
+        from tempfile import TemporaryDirectory
+
+        for label, sql_text in cases:
+            with self.subTest(layout=label), TemporaryDirectory() as directory:
+                sql_path, archive_path = create_exports(Path(directory), sql_text)
+                with self.assertRaises(ValueError):
+                    build_report(sql_path, archive_path)
+
+    def test_media_inventory_fails_closed_on_unknown_or_ambiguous_schema(self):
+        from tempfile import TemporaryDirectory
+
+        unknown = SQL.replace("  `uri` varchar(255) NOT NULL,\n", "")
+        ambiguous_column = SQL.replace(
+            "  `timestamp` int(11) NOT NULL\n) ENGINE=InnoDB;",
+            "  `timestamp` int(11) NOT NULL,\n"
+            "  `fid` int(10) unsigned NOT NULL\n) ENGINE=InnoDB;",
+        )
+        wrong_row_width = SQL_10_COLUMN_FILE_MANAGED.replace(
+            "(10,1,'photo.jpg','public://images/photo.jpg','image/jpeg',5,1,1,'synthetic-a',10),\n"
+            "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1,'synthetic-b',11);",
+            "(10,1,'photo.jpg','public://images/photo.jpg','image/jpeg',5,1,1),\n"
+            "(11,1,'missing.jpg','public://images/missing.jpg','image/jpeg',7,1,1);",
+        )
+        duplicate_table = SQL + "\nCREATE TABLE `file_managed` (`fid` int(10));\n"
+
+        for label, sql_text in (
+            ("missing required column", unknown),
+            ("duplicate column", ambiguous_column),
+            ("row width mismatch", wrong_row_width),
+            ("duplicate table definition", duplicate_table),
+        ):
+            with self.subTest(layout=label), TemporaryDirectory() as directory:
+                sql_path, archive_path = create_exports(Path(directory), sql_text)
+                with self.assertRaises(ValueError):
+                    build_report(sql_path, archive_path)
 
 
 if __name__ == "__main__":
