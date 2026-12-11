@@ -22,10 +22,21 @@ CREATE_TABLE_RE = re.compile(
     re.DOTALL | re.IGNORECASE,
 )
 INSERT_RE = re.compile(
-    r"INSERT INTO `(?P<name>[^`]+)`.*?VALUES\s*(?P<values>.*)$",
+    r"^\s*INSERT\s+INTO\s+`(?P<name>[^`]+)`(?P<header>.*?)\bVALUES\s*(?P<values>.*)$",
     re.DOTALL | re.IGNORECASE,
 )
+INSERT_HEADER_RE = re.compile(
+    r"^\s*(?:\(\s*(?:`[^`]+`\s*,\s*)*`[^`]+`\s*\))?\s*$"
+)
 COLUMN_RE = re.compile(r"^\s*`(?P<name>[^`]+)`\s+(?P<definition>.+?)\s*,?\s*$")
+FILE_MANAGED_REQUIRED_COLUMNS = {
+    "fid",
+    "filename",
+    "uri",
+    "filemime",
+    "filesize",
+    "status",
+}
 
 RELEVANT_EXACT = {
     "block",
@@ -73,24 +84,85 @@ def is_relevant(name: str) -> bool:
 
 
 def sql_statements(dump: str) -> Iterable[str]:
-    """Yield statements while preserving semicolons inside SQL strings."""
-    start = 0
+    """Yield comment-free SQL statements while preserving quoted semicolons."""
+    statement: list[str] = []
     quoted = False
     escaped = False
-    for index, character in enumerate(dump):
+    line_comment = False
+    block_comment = False
+    block_body: list[str] = []
+    index = 0
+    while index < len(dump):
+        character = dump[index]
+        following = dump[index + 1] if index + 1 < len(dump) else ""
+        if line_comment:
+            if character in "\r\n":
+                line_comment = False
+                statement.append(character)
+            else:
+                statement.append(" ")
+            index += 1
+            continue
+        if block_comment:
+            if character == "*" and following == "/":
+                body = "".join(block_body)
+                if body.startswith("!") and re.search(
+                    r"\b(?:INSERT|REPLACE|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|LOAD)\b",
+                    body,
+                    re.IGNORECASE,
+                ):
+                    raise ValueError("Executable SQL comment contains unsupported statements")
+                statement.extend("\n" if char in "\r\n" else " " for char in body)
+                statement.extend((" ", " "))
+                block_comment = False
+                block_body = []
+                index += 2
+                continue
+            block_body.append(character)
+            index += 1
+            continue
         if quoted:
+            statement.append(character)
             if escaped:
                 escaped = False
             elif character == "\\":
                 escaped = True
             elif character == "'":
                 quoted = False
-        elif character == "'":
+            index += 1
+            continue
+        if character == "'":
             quoted = True
+            statement.append(character)
+        elif character == "#" or (
+            character == "-"
+            and following == "-"
+            and (index + 2 == len(dump) or dump[index + 2].isspace())
+        ):
+            line_comment = True
+            if character == "-":
+                statement.extend((" ", " "))
+                index += 2
+                continue
+            statement.append(" ")
+        elif character == "/" and following == "*":
+            block_comment = True
+            block_body = []
+            index += 2
+            continue
         elif character == ";":
-            yield dump[start:index].strip()
-            start = index + 1
-    remainder = dump[start:].strip()
+            current = "".join(statement).strip()
+            if current:
+                yield current
+            statement = []
+        else:
+            statement.append(character)
+        index += 1
+    if block_comment:
+        raise ValueError("Unterminated SQL block comment")
+    if quoted:
+        raise ValueError("Unterminated SQL string")
+    remainder = "".join(statement).strip()
     if remainder:
         yield remainder
 
@@ -208,17 +280,35 @@ def selected_rows(
     table: str,
     columns: list[str],
     output_columns: list[str] | None = None,
+    *,
+    strict: bool = False,
 ) -> list[dict]:
     rows: list[dict] = []
     for statement in sql_statements(dump):
-        match = INSERT_RE.search(statement)
+        match = INSERT_RE.match(statement)
         if not match or match.group("name") != table:
             continue
+        header = match.group("header")
+        insert_columns = columns
+        if header.strip():
+            if not INSERT_HEADER_RE.fullmatch(header):
+                raise ValueError("Unsupported INSERT column list")
+            insert_columns = re.findall(r"`([^`]+)`", header)
+            if (
+                len(insert_columns) != len(set(insert_columns))
+                or set(insert_columns) != set(columns)
+            ):
+                raise ValueError("INSERT columns do not match the parsed table schema")
         for raw_tuple in value_tuples(match.group("values")):
             values = tuple_fields(raw_tuple)
-            if len(values) != len(columns):
+            if len(values) != len(insert_columns):
+                if strict:
+                    raise ValueError("SQL row width does not match the parsed table schema")
                 continue
-            row = {column: safe_scalar(value) for column, value in zip(columns, values)}
+            row = {
+                column: safe_scalar(value)
+                for column, value in zip(insert_columns, values)
+            }
             if output_columns is not None:
                 row = {column: row[column] for column in output_columns}
             rows.append(row)
@@ -334,6 +424,8 @@ def sql_inventory(path: Path) -> dict:
             continue
         name = match.group("name")
         if is_relevant(name):
+            if name == "file_managed" and name in tables:
+                raise ValueError("Ambiguous file_managed table schema")
             tables[name] = {"columns": parse_columns(match.group("body")), "row_count": 0}
 
     for statement in sql_statements(dump):
@@ -463,7 +555,10 @@ def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | 
         file_columns = [column for column in columns if column.lower().endswith("_fid")]
         if not file_columns or "entity_id" not in columns:
             continue
-        for row in selected_rows(dump, table, columns):
+        rows = selected_rows(dump, table, columns, strict=True)
+        if len(rows) != definition["row_count"]:
+            raise ValueError("File-reference rows do not match the parsed table inventory")
+        for row in rows:
             entity_id = row.get("entity_id")
             if not isinstance(entity_id, int):
                 continue
@@ -482,6 +577,18 @@ def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | 
 
 
 def media_inventory(dump: str, archive_path: Path, tables: dict[str, dict]) -> dict:
+    definition = tables.get("file_managed")
+    if not definition:
+        raise ValueError("file_managed table schema is missing")
+    columns = [column.get("name") for column in definition.get("columns", [])]
+    if (
+        not columns
+        or any(not isinstance(column, str) or not column for column in columns)
+        or len(columns) != len(set(columns))
+        or not FILE_MANAGED_REQUIRED_COLUMNS.issubset(columns)
+    ):
+        raise ValueError("file_managed table schema is unknown or ambiguous")
+
     members = archive_members(archive_path)
     references = file_references(dump, tables)
     by_fid: dict[int, list[dict[str, int | str]]] = {}
@@ -493,9 +600,12 @@ def media_inventory(dump: str, archive_path: Path, tables: dict[str, dict]) -> d
     managed = selected_rows(
         dump,
         "file_managed",
-        ["fid", "uid", "filename", "uri", "filemime", "filesize", "status", "timestamp"],
+        columns,
         ["fid", "filename", "uri", "filemime", "filesize", "status"],
+        strict=True,
     )
+    if len(managed) != definition["row_count"]:
+        raise ValueError("file_managed rows do not match the parsed table inventory")
     managed_files = []
     managed_ids: set[int] = set()
     for row in managed:

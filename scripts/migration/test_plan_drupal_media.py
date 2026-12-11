@@ -10,7 +10,7 @@ from pathlib import Path
 
 from plan_drupal_media import digest_file, plan_media
 from inventory import build_report
-from test_inventory import create_exports
+from test_inventory import SQL_10_COLUMN_FILE_MANAGED, create_exports
 
 
 class MediaPlanTests(unittest.TestCase):
@@ -56,6 +56,18 @@ class MediaPlanTests(unittest.TestCase):
         self.assertEqual(result['summary']['planned_sources'], 1)
         self.assertEqual(result['objects'][0]['sources'][0]['fid'], 10)
         self.assertEqual(result['summary']['dangling_references'], 1)
+
+    def test_planner_handles_ten_column_file_managed_schema(self):
+        sql, archive = create_exports(Path(self.temp.name), SQL_10_COLUMN_FILE_MANAGED)
+        inventory = build_report(sql, archive)
+
+        result = plan_media(inventory, archive)
+
+        self.assertEqual(result['summary']['referenced_files'], 2)
+        self.assertEqual(result['summary']['planned_sources'], 1)
+        self.assertEqual(result['summary']['dangling_references'], 1)
+        self.assertEqual(result['summary']['issues'], 1)
+        self.assertEqual(result['objects'][0]['sources'][0]['fid'], 10)
 
     def test_inventory_to_plan_rejects_competing_roots_in_any_order(self):
         sql, archive_path = create_exports(Path(self.temp.name))
