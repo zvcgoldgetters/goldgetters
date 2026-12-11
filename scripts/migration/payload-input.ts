@@ -14,6 +14,8 @@ const supported = new Set([
   'drupal-user-players',
   'drupal-users',
   'matches',
+  'bookings',
+  'match-appearances',
   'previews',
   'reports',
   'news',
@@ -44,6 +46,29 @@ const supportedReferences = new Map<string, Map<string, string>>([
       ['venue', 'venues'],
     ]),
   ],
+  [
+    'bookings',
+    new Map([
+      ['season', 'seasons'],
+      ['player', 'players'],
+      ['match', 'matches'],
+    ]),
+  ],
+  ['match-appearances', new Map([['appearances', 'players']])],
+]);
+
+const financeCategories = new Set([
+  'Lidgeld',
+  'Inschrijving',
+  'Licentie',
+  'Website',
+  'Zaalhuur',
+  'Sponsoring',
+  'Scheidsrechter',
+  'Kledij',
+  'Divers',
+  'Boete',
+  'Cadeau',
 ]);
 
 const environments = new Set(['local', 'development', 'staging', 'production']);
@@ -315,6 +340,7 @@ export async function loadPayloadInput(configPath: string) {
     const collectionAliases = new Map([
       ['drupal-user-players', 'players'],
       ['drupal-users', 'users'],
+      ['match-appearances', 'matches'],
     ]);
     const name = collectionAliases.get(inputName) ?? inputName;
     const content = verified.get(resolve(required(collection.path)));
@@ -398,7 +424,7 @@ export async function loadPayloadInput(configPath: string) {
       ) {
         throw new Error('Invalid shirt number');
       }
-      if (name === 'matches') {
+      if (name === 'matches' && inputName !== 'match-appearances') {
         if (
           Object.keys(data).some(
             (field) =>
@@ -438,6 +464,39 @@ export async function loadPayloadInput(configPath: string) {
           ) {
             throw new Error('Invalid match score');
           }
+        }
+      }
+      if (name === 'bookings') {
+        if (
+          Object.keys(data).some(
+            (field) =>
+              !['date', 'category', 'amount', 'status', 'note'].includes(field),
+          )
+        ) {
+          throw new Error('Unsupported booking field');
+        }
+        const bookingDate = required(data.date);
+        if (!Number.isFinite(Date.parse(bookingDate))) {
+          throw new Error('Invalid booking date');
+        }
+        data.date = new Date(bookingDate).toISOString();
+        if (
+          typeof data.category !== 'string' ||
+          !financeCategories.has(data.category)
+        ) {
+          throw new Error('Invalid booking category');
+        }
+        if (typeof data.amount !== 'number' || !Number.isFinite(data.amount)) {
+          throw new Error('Invalid booking amount');
+        }
+        if (
+          typeof data.status !== 'string' ||
+          !['paid', 'confirmed'].includes(data.status)
+        ) {
+          throw new Error('Invalid booking status');
+        }
+        if (data.note !== undefined && typeof data.note !== 'string') {
+          throw new Error('Invalid booking note');
         }
       }
       if (name === 'previews' || name === 'reports') {
@@ -491,18 +550,29 @@ export async function loadPayloadInput(configPath: string) {
       if (sourceType === 'drupal-user' && inputName !== 'drupal-users') {
         throw new Error('Reserved user source type');
       }
-      const identity = JSON.stringify([sourceType, sourceId]);
+      const specialAppearance = inputName === 'match-appearances';
+      const identity = JSON.stringify([
+        sourceType,
+        sourceId,
+        ...(specialAppearance ? ['appearances'] : []),
+      ]);
       if (identities.has(identity)) {
         throw new Error('Duplicate source identity');
       }
       identities.add(identity);
-      const labelData =
-        name === 'matches' ||
-        name === 'previews' ||
-        name === 'reports' ||
-        name === 'news'
-          ? { ...data, title: required(data.title) }
-          : { ...data, name: required(data.name) };
+      let labelData = data;
+      if (
+        !specialAppearance &&
+        name !== 'bookings' &&
+        (name === 'matches' ||
+          name === 'previews' ||
+          name === 'reports' ||
+          name === 'news')
+      ) {
+        labelData = { ...data, title: required(data.title) };
+      } else if (!specialAppearance && name !== 'bookings') {
+        labelData = { ...data, name: required(data.name) };
+      }
       if (row.references !== undefined && !Array.isArray(row.references)) {
         throw new Error('Invalid references');
       }
@@ -512,16 +582,53 @@ export async function loadPayloadInput(configPath: string) {
         }
         const field = required(reference.field);
         const targetCollection = required(reference.target_collection);
-        if (supportedReferences.get(name)?.get(field) !== targetCollection) {
+        if (
+          (
+            supportedReferences.get(inputName) ?? supportedReferences.get(name)
+          )?.get(field) !== targetCollection
+        ) {
           throw new Error('Unsupported relationship');
+        }
+        const referenceSourceType = required(reference.source_type);
+        const referenceSourceId = required(reference.source_id);
+        if (
+          specialAppearance &&
+          (referenceSourceType !== 'drupal-user-player' ||
+            targetCollection !== 'players' ||
+            !Number.isSafeInteger(Number(referenceSourceId)) ||
+            Number(referenceSourceId) <= 0 ||
+            String(Number(referenceSourceId)) !== referenceSourceId)
+        ) {
+          throw new Error('Invalid match appearance reference');
         }
         return {
           field,
-          sourceType: required(reference.source_type),
-          sourceId: required(reference.source_id),
+          sourceType: referenceSourceType,
+          sourceId: referenceSourceId,
           targetCollection,
         };
       });
+      if (
+        specialAppearance &&
+        (sourceType !== 'match' ||
+          !Number.isSafeInteger(Number(sourceId)) ||
+          Number(sourceId) <= 0 ||
+          String(Number(sourceId)) !== sourceId ||
+          Object.keys(data).length !== 0 ||
+          references.length === 0 ||
+          references.some((reference) => reference.field !== 'appearances'))
+      ) {
+        throw new Error('Invalid match appearances input');
+      }
+      if (
+        name === 'bookings' &&
+        (sourceType !== 'booking' ||
+          !Number.isSafeInteger(Number(sourceId)) ||
+          Number(sourceId) <= 0 ||
+          String(Number(sourceId)) !== sourceId)
+      ) {
+        throw new Error('Invalid booking identity');
+      }
       if (
         name === 'players' &&
         data.team === null &&
@@ -568,7 +675,8 @@ export async function loadPayloadInput(configPath: string) {
         throw new Error(`Invalid ${narrativeSourceType} references`);
       }
       const keys = references.map((reference) =>
-        name === 'seasons' && reference.field === 'teams'
+        (name === 'seasons' && reference.field === 'teams') ||
+        (specialAppearance && reference.field === 'appearances')
           ? JSON.stringify([
               reference.field,
               reference.sourceType,
@@ -591,6 +699,8 @@ export async function loadPayloadInput(configPath: string) {
         data: labelData,
         references,
         reconcileTeams: row.reconcile_teams === true,
+        requireExistingMapping: specialAppearance,
+        additiveAppearances: specialAppearance,
       });
     }
   }

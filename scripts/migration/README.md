@@ -49,6 +49,24 @@ python3 scripts/migration/extract_drupal_user_players.py \
   --report /private/migration/drupal-user-players-report.json
 ```
 
+To prepare private booking and historical appearance inputs, run
+`extract_drupal_finance_attendance.py`. It emits no finance notes or RSVP
+personal fields, applies the reviewed paid/unpaid and RSVP-yes proxy decisions,
+and fails closed on unknown values or ambiguous source schema:
+
+```bash
+python3 scripts/migration/extract_drupal_finance_attendance.py \
+  --sql /path/to/mysql.sql.gz \
+  --booking-output /private/migration/bookings.json \
+  --appearance-output /private/migration/match-appearances.json \
+  --report /private/migration/finance-attendance-report.json
+```
+
+Use a private `0700` output directory. New projection/report files are `0600`
+and existing files are not overwritten. Import reference entities, players,
+and matches before the finance and appearance inputs; see the
+[Payload configuration contract](../../docs/migration/configuration.md).
+
 To extract published `leagues`, `venues`, `seasons`, and `teams` (without contact
 PII) from the private SQL export:
 

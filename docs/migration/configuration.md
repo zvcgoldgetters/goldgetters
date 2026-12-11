@@ -3,18 +3,66 @@
 ## Payload foundation (local, development, and staging)
 
 The Payload importer accepts a private manifest and configuration. It
-currently supports `teams`, `venues`, `leagues`, `seasons`, `players`, `users`, and `matches`. Supported
+currently supports `teams`, `venues`, `leagues`, `seasons`, `players`, `users`, `matches`, and `bookings`. A separate `match-appearances` input adds reviewed appearance references to existing mapped matches without re-importing or overwriting their other fields. Supported
 source relationships are `teams.league` to `leagues`, `seasons.teams` to `teams`, `players.team` to
 `teams`, and `matches.{season,league,homeTeam,awayTeam,venue}` to their respective reference collections. Player data accepts `name`, `status`, and `shirtNumber` (a
 non-negative integer or null). Set `data.team` to null to clear a player team;
 omit both `data.team` and the team reference to preserve it. A team reference
 assigns the team and must not be combined with `data.team: null`. User accounts and `Players.user` links use the reviewed `drupal-users` projection documented below. Other entities and
-relationships require their own importer work. Each record must include
-`source_type`, `source_id`, and `data` with a `name`. Optional `references`
+relationships require their own importer work. Each ordinary record must include
+`source_type`, `source_id`, and `data` with a `name` (except matches, bookings, and the relationship-only appearance input). Optional `references`
 entries use `field`, `source_type`, `source_id`, and `target_collection`.
 Paths must match checksum-verified artifacts; duplicate source identities are
 rejected. Except for the explicit player team clear, relationship values cannot
 be supplied directly in `data`; use supported source references. Process dependencies before their dependants.
+
+## Historical finance and appearance projection
+
+Run `scripts/migration/extract_drupal_finance_attendance.py` against a private
+SQL dump to create booking and RSVP appearance JSON artifacts plus a non-PII
+aggregate report. The output directories must be private (permissions `0700`
+or stricter); each newly created file uses `0600` and existing outputs are
+never overwritten. The extractor reads only required node, finance field, RSVP
+event, and invite columns. It excludes booking notes, RSVP comments, guest
+names, emails, tokens, and other free text.
+
+```bash
+python3 scripts/migration/extract_drupal_finance_attendance.py \
+  --sql /private/source/mysql.sql.gz \
+  --booking-output /private/migration/bookings.json \
+  --appearance-output /private/migration/match-appearances.json \
+  --report /private/migration/finance-attendance-report.json
+```
+
+The reviewed mapping is `field_boeking_status=1` to `paid` and `0` to
+`confirmed` (not yet paid). Payload has no separate unpaid state. `Inkomst`
+amounts stay positive; `Uitgave` amounts become negative. Only known categories
+and payment values are accepted; unknown or ambiguous schemas stop before
+projection output. Booking source NIDs are preserved, with season, player, and
+match references resolved through existing source mappings.
+
+`rsvp_invite.response=yes` is included as the user-approved historical
+appearance proxy, not verified attendance. The extractor ignores other known
+responses, rejects unknown values, and deduplicates each player's yes
+responses per match. A resolved RSVP event linked to a non-match node is
+classified as an intentional exclusion. Missing event, missing/unpublished
+match, and missing/invalid user references are reported separately with
+category counts, eligible/excluded row totals, and private source identifiers
+in the mode-0600 reconciliation report. Keep that
+report and generated artifacts in the private migration workspace; do not
+commit or share them. Only existing Payload match mappings are updated. The
+importer adds mapped players to current `appearances` without removing manually
+maintained links; unresolved player links stay in reconciliation and are
+retried when resuming an interrupted run. Import reference entities, player
+mappings, and matches first, then the finance and `match-appearances` inputs.
+Use the standard checksum manifest and dry-run-first Payload procedure above.
+
+The source review used a months-old snapshot. Its observed booking statuses did
+not include `0`; the meaning of `0` is therefore a product decision, not an
+inference from that snapshot. RSVP `yes` indicates intention only. Revalidate
+current mappings and reconcile the complete current export before cutover.
+Generated artifacts and import-run reports contain source IDs and must remain
+private; never commit them.
 
 To extract published `leagues` (`liga`), `venues` (`zaal`), `seasons` (`seizoen`),
 and `teams` (`ploeg`) from a private Drupal SQL dump into Payload-ready JSON

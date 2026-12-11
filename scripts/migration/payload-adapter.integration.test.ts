@@ -2254,4 +2254,360 @@ describe('Payload importer adapter', () => {
       createSpy.mockRestore();
     }
   }, 30_000);
+  it('imports bookings repeatably and merges RSVP appearance proxies without clearing manual links', async () => {
+    const mappedPlayer = await payload.create({
+      collection: 'players',
+      overrideAccess: true,
+      data: { name: 'Synthetic Player 234', status: 'historical' },
+    });
+    await payload.create({
+      collection: 'source-records',
+      overrideAccess: true,
+      data: {
+        sourceType: 'drupal-user-player',
+        sourceId: '9423401',
+        targetCollection: 'players',
+        targetId: String(mappedPlayer.id),
+        importRun: 'fixture-234-player',
+      },
+    });
+    const playerId = mappedPlayer.id;
+    const manualPlayer = await payload.create({
+      collection: 'players',
+      overrideAccess: true,
+      data: { name: 'Manual Appearance Player 234', status: 'historical' },
+    });
+    const matchRecord: ImportRecord = {
+      sourceType: 'match',
+      sourceId: '9234001',
+      collection: 'matches',
+      data: {
+        title: 'Synthetic RSVP match',
+        date: '2025-01-15T00:00:00.000Z',
+        status: 'played',
+      },
+    };
+    const matchImport = await applyPayloadRecord(
+      payload,
+      matchRecord,
+      '234-match',
+      false,
+    );
+    const matchId = Number(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: {
+            and: [
+              { sourceType: { equals: 'match' } },
+              { sourceId: { equals: '9234001' } },
+            ],
+          },
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).docs[0]?.targetId,
+    );
+    await payload.update({
+      collection: 'matches',
+      id: matchId,
+      overrideAccess: true,
+      data: { appearances: [manualPlayer.id] },
+    });
+    const appearanceRecord: ImportRecord = {
+      sourceType: 'match',
+      sourceId: '9234001',
+      collection: 'matches',
+      data: {},
+      requireExistingMapping: true,
+      additiveAppearances: true,
+      references: [
+        {
+          field: 'appearances',
+          sourceType: 'drupal-user-player',
+          sourceId: '9423401',
+          targetCollection: 'players',
+        },
+      ],
+    };
+    const appearanceDryRun = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-dry-run',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      detectMissing: true,
+      records: [appearanceRecord],
+    });
+    const matchAfterDryRun = await payload.findByID({
+      collection: 'matches',
+      id: matchId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    const dryRunLinks = (
+      matchAfterDryRun.appearances as (number | { id: number })[]
+    ).map((value) => (typeof value === 'number' ? value : value.id));
+    const appearanceImport = await runPayloadRecords(payload, {
+      manifestId: '234-appearance',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      detectMissing: true,
+      records: [appearanceRecord],
+    });
+    const appearanceRepeat = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-repeat',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      detectMissing: true,
+      records: [appearanceRecord],
+    });
+    const match = await payload.findByID({
+      collection: 'matches',
+      id: matchId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    const linked = (match.appearances as (number | { id: number })[]).map(
+      (value) => (typeof value === 'number' ? value : value.id),
+    );
+    expect(matchImport.action).toBe('create');
+    expect(appearanceDryRun.summary.updates).toBe(1);
+    expect(dryRunLinks).toEqual([manualPlayer.id]);
+    expect(appearanceImport.summary.updates).toBe(1);
+    expect(appearanceImport.summary.missingFromSource).toEqual([]);
+    expect(appearanceRepeat.summary.unchanged).toBe(1);
+    expect(linked).toEqual(expect.arrayContaining([playerId, manualPlayer.id]));
+
+    const unresolvedAppearance = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-unresolved',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [
+        {
+          ...appearanceRecord,
+          references: [
+            {
+              field: 'appearances',
+              sourceType: 'drupal-user-player',
+              sourceId: '999234',
+              targetCollection: 'players',
+            },
+          ],
+        },
+      ],
+    });
+    expect(unresolvedAppearance.summary.unchanged).toBe(1);
+    expect(unresolvedAppearance.summary.unresolvedReferences).toBe(1);
+
+    const partiallyLinkedPlayer = await payload.create({
+      collection: 'players',
+      overrideAccess: true,
+      data: { name: 'Synthetic Resume Player 234', status: 'historical' },
+    });
+    await payload.create({
+      collection: 'source-records',
+      overrideAccess: true,
+      data: {
+        sourceType: 'drupal-user-player',
+        sourceId: '9423402',
+        targetCollection: 'players',
+        targetId: String(partiallyLinkedPlayer.id),
+        importRun: 'fixture-234-resume-player',
+      },
+    });
+    const partialAppearanceRecord: ImportRecord = {
+      ...appearanceRecord,
+      references: [
+        {
+          field: 'appearances',
+          sourceType: 'drupal-user-player',
+          sourceId: '9423402',
+          targetCollection: 'players',
+        },
+        {
+          field: 'appearances',
+          sourceType: 'drupal-user-player',
+          sourceId: '9423403',
+          targetCollection: 'players',
+        },
+      ],
+    };
+    const interruptionRecord: ImportRecord = {
+      sourceType: 'team',
+      sourceId: '234-resume-interruption',
+      collection: 'teams',
+      data: { name: '' },
+    };
+    const interruptedRun = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-resume',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      continueOnError: true,
+      records: [partialAppearanceRecord, interruptionRecord],
+    });
+    const interruptedMatch = await payload.findByID({
+      collection: 'matches',
+      id: matchId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    const interruptedLinks = (
+      interruptedMatch.appearances as (number | { id: number })[]
+    ).map((value) => (typeof value === 'number' ? value : value.id));
+    expect(interruptedRun.summary.errors).toBe(1);
+    expect(interruptedRun.summary.unresolvedReferences).toBe(1);
+    expect(interruptedRun.summary.unresolved).toEqual([
+      {
+        sourceType: 'match',
+        sourceId: '9234001',
+        field: 'appearances',
+        targetType: 'drupal-user-player',
+        targetId: '9423403',
+      },
+    ]);
+    expect(interruptedRun.summary.processedKeys).not.toContain(
+      JSON.stringify(['match', '9234001', 'appearances']),
+    );
+    expect(interruptedLinks).toContain(partiallyLinkedPlayer.id);
+
+    const resumedPlayer = await payload.create({
+      collection: 'players',
+      overrideAccess: true,
+      data: { name: 'Synthetic Resolved Player 234', status: 'historical' },
+    });
+    await payload.create({
+      collection: 'source-records',
+      overrideAccess: true,
+      data: {
+        sourceType: 'drupal-user-player',
+        sourceId: '9423403',
+        targetCollection: 'players',
+        targetId: String(resumedPlayer.id),
+        importRun: 'fixture-234-resume-player',
+      },
+    });
+    const resumedRun = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-resume',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      resumeRunId: interruptedRun.runId,
+      records: [
+        partialAppearanceRecord,
+        { ...interruptionRecord, data: { name: 'Synthetic Recovered Team' } },
+      ],
+    });
+    const resumedMatch = await payload.findByID({
+      collection: 'matches',
+      id: matchId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    const resumedLinks = (
+      resumedMatch.appearances as (number | { id: number })[]
+    ).map((value) => (typeof value === 'number' ? value : value.id));
+    expect(resumedRun.summary.resumedSkipped).toBe(0);
+    expect(resumedRun.summary.unresolvedReferences).toBe(0);
+    expect(resumedRun.summary.unresolved).toEqual([]);
+    expect(resumedRun.summary.processedKeys).toContain(
+      JSON.stringify(['match', '9234001', 'appearances']),
+    );
+    expect(resumedLinks).toEqual(
+      expect.arrayContaining([partiallyLinkedPlayer.id, resumedPlayer.id]),
+    );
+
+    const skippedUnmapped = await runPayloadRecords(payload, {
+      manifestId: '234-appearance-unmapped',
+      sourceTimestamp: '2026-02-01T00:00:00Z',
+      environment: 'local',
+      dryRun: false,
+      records: [{ ...appearanceRecord, sourceId: '9234002' }],
+    });
+    expect(skippedUnmapped.summary.skipped).toBe(1);
+    expect(skippedUnmapped.summary.reviews).toEqual([
+      {
+        sourceType: 'match',
+        sourceId: '9234002',
+        reason: 'missing_existing_match_mapping',
+      },
+    ]);
+    expect(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: {
+            and: [
+              { sourceType: { equals: 'match' } },
+              { sourceId: { equals: '9234002' } },
+            ],
+          },
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).totalDocs,
+    ).toBe(0);
+
+    const booking: ImportRecord = {
+      sourceType: 'booking',
+      sourceId: '234500',
+      collection: 'bookings',
+      data: {
+        date: '2025-01-15T00:00:00.000Z',
+        category: 'Lidgeld',
+        amount: -12.5,
+        status: 'paid',
+      },
+    };
+    expect(
+      (await applyPayloadRecord(payload, booking, '234-booking-dry', true))
+        .action,
+    ).toBe('create');
+    expect(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: {
+            and: [
+              { sourceType: { equals: 'booking' } },
+              { sourceId: { equals: '234500' } },
+            ],
+          },
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).totalDocs,
+    ).toBe(0);
+    expect(
+      (await applyPayloadRecord(payload, booking, '234-booking-apply', false))
+        .action,
+    ).toBe('create');
+    expect(
+      (await applyPayloadRecord(payload, booking, '234-booking-repeat', false))
+        .action,
+    ).toBe('unchanged');
+    const bookingMapping = (
+      await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'booking' } },
+            { sourceId: { equals: '234500' } },
+          ],
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as { targetId: string };
+    const importedBooking = await payload.findByID({
+      collection: 'bookings',
+      id: bookingMapping.targetId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    expect(importedBooking).toMatchObject({ amount: -12.5, status: 'paid' });
+  }, 30_000);
 });
