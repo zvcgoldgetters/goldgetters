@@ -12,7 +12,7 @@ const validEnv = {
 function runCheck(env: Record<string, string>) {
   return spawnSync(
     process.execPath,
-    ['--import', 'tsx', 'scripts/check-production-env.ts'],
+    ['--import', 'tsx', 'scripts/deploy-preflight.ts'],
     {
       cwd: process.cwd(),
       env: env as NodeJS.ProcessEnv,
