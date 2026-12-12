@@ -1,7 +1,5 @@
+import { PageLoading } from '@/components/goldgetters/site/page-loading';
+
 export default function FrontendLoading() {
-  return (
-    <section className="py-8">
-      <p className="text-muted-foreground">Laden...</p>
-    </section>
-  );
+  return <PageLoading />;
 }
