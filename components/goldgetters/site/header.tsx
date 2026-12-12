@@ -53,7 +53,7 @@ export function GoldgettersHeader() {
                 alt="Goldgetters logo"
                 width={48}
                 height={48}
-                priority
+                preload
                 className="size-10 object-contain sm:size-12"
               />
               <Wordmark className="hidden min-[430px]:block">
