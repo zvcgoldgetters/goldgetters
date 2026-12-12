@@ -4,7 +4,7 @@ The role-grants migration copies each user's existing role array, in order, and 
 
 ## First administrator
 
-The first account registered through Payload's normal first-user form always ends up with the `administrator` role, even though the form submits the `member` default. The user creation hook checks that no user exists and replaces non-administrator role selections with `administrator`; a selection that already includes `administrator` is kept. The same creation writes the matching grant, so a fresh installation has an administrator without anyone choosing a role manually. Seeding code can bypass this with the `skipFirstUserBootstrap` context flag.
+Public first-user registration is disabled. After applying migrations, an authorized operator provisions the initial administrator by setting `PAYLOAD_ADMIN_EMAIL` in the operator environment and running `npm run auth:provision-first-admin`. Provisioning creates the user and administrator grant atomically, and refuses to run if any user already exists. The administrator signs in using an emailed one-time code. Provision before importing other users.
 
 ## Backfill
 
@@ -59,3 +59,5 @@ Revocation policy: revoking a grant must remove or expire the user's sessions. U
 ## Post-cutover recovery
 
 Authorization now reads from `role-grants`, and the temporary `withUsersRoleWriteGuard` adapter wrapper has been removed. `npm run role-grants:reconcile` is report-only by default (and `--remove-orphans` removes only confirmed unlinked orphans). `reconcileRoleGrants` with `createMissingFromUsers` / `--backfill-from-users` must not be used as a post-cutover recovery procedure: if grants are lost or corrupted after cutover, restore from a verified grant backup. Note that `payload.config.ts` and `Users` still keep `users.roles` projected from `role-grants` on read and synced on admin role edits; Turso and persistent-environment migration/recovery rehearsal remain to be verified before release.
+
+Login requests use the Vercel-provided client IP header only on Vercel; without a trusted client IP all requests share a conservative rate-limit bucket. Expired codes and request records are removed opportunistically during later login requests. Sessions have a fixed expiry: token refresh is disabled and users sign in again after expiry. Production startup validates required SMTP configuration; an authorized preview sign-in is still required to prove mail delivery.

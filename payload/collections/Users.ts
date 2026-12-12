@@ -371,7 +371,19 @@ export const Users: CollectionConfig = {
     beforeChange: [markPendingRoleSyncBeforeChange],
     afterOperation: [clearRolesWriteTrackingAfterOperation],
   },
+  endpoints: [
+    {
+      path: '/refresh-token',
+      method: 'post',
+      handler: () =>
+        Response.json({ error: 'Please sign in again.' }, { status: 403 }),
+    },
+  ],
   auth: {
+    cookies: { secure: process.env.NODE_ENV === 'production' },
+    disableLocalStrategy: {
+      enableFields: true,
+    },
     strategies: [grantRolesStrategy],
   },
   fields: [
