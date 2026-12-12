@@ -4,7 +4,9 @@ import tarfile
 import unittest
 from io import BytesIO
 from pathlib import Path
+from unittest.mock import patch
 
+import inventory
 from inventory import build_field_mapping, build_report, count_value_tuples, reference_target, views_inventory
 
 
@@ -211,6 +213,55 @@ class InventoryTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             sql_path, archive_path = create_exports(Path(directory))
             json.dumps(build_report(sql_path, archive_path))
+
+    def test_inventory_build_scans_dump_once_and_preserves_projection(self):
+        # Repeated inserts make this a small stand-in for a large Drupal dump.
+        extra_nodes = "\n".join(
+            f"INSERT INTO `node` (`nid`, `type`) VALUES ({nid},'article');"
+            for nid in range(3, 53)
+        )
+        sql_text = SQL + "\n" + extra_nodes
+
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(Path(directory), sql_text)
+            with patch("inventory.sql_statements", wraps=inventory.sql_statements) as scan:
+                report = build_report(sql_path, archive_path)
+
+        # The former implementation rescanned the full dump for every selected
+        # table and file-reference table. The indexed build has one scanner pass.
+        self.assertEqual(scan.call_count, 1)
+        self.assertEqual(report["sql_export"]["tables"]["node"]["row_count"], 52)
+        self.assertEqual(report["sql_export"]["views"]["view_count"], 1)
+        self.assertEqual(report["sql_export"]["views"]["display_count"], 1)
+        self.assertEqual(
+            [row["fid"] for row in report["files_export"]["managed_files"]],
+            [10, 11],
+        )
+        self.assertEqual(
+            report["files_export"]["managed_files"][0]["references"][0]["entity_id"],
+            1,
+        )
+
+    def test_inventory_indexes_empty_reference_tables(self):
+        sql_text = SQL + """
+CREATE TABLE `field_data_field_unused_image` (
+  `entity_id` int(10) NOT NULL,
+  `field_unused_image_fid` int(10) NOT NULL
+) ENGINE=InnoDB;
+"""
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(Path(directory), sql_text)
+            report = build_report(sql_path, archive_path)
+
+        self.assertEqual(
+            report["sql_export"]["tables"]["field_data_field_unused_image"]["row_count"],
+            0,
+        )
+        self.assertEqual(report["files_export"]["dangling_file_references"][0]["fid"], 99)
 
     def test_media_inventory_maps_managed_files_and_reports_missing_references(self):
         from tempfile import TemporaryDirectory
