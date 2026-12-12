@@ -288,31 +288,54 @@ def selected_rows(
         match = INSERT_RE.match(statement)
         if not match or match.group("name") != table:
             continue
-        header = match.group("header")
-        insert_columns = columns
-        if header.strip():
-            if not INSERT_HEADER_RE.fullmatch(header):
-                raise ValueError("Unsupported INSERT column list")
-            insert_columns = re.findall(r"`([^`]+)`", header)
-            if (
-                len(insert_columns) != len(set(insert_columns))
-                or set(insert_columns) != set(columns)
-            ):
-                raise ValueError("INSERT columns do not match the parsed table schema")
-        for raw_tuple in value_tuples(match.group("values")):
-            values = tuple_fields(raw_tuple)
-            if len(values) != len(insert_columns):
-                if strict:
-                    raise ValueError("SQL row width does not match the parsed table schema")
-                continue
-            row = {
-                column: safe_scalar(value)
-                for column, value in zip(insert_columns, values)
-            }
-            if output_columns is not None:
-                row = {column: row[column] for column in output_columns}
-            rows.append(row)
+        rows.extend(
+            _selected_statement_rows(
+                match,
+                columns,
+                output_columns,
+                strict=strict,
+            )[0]
+        )
     return rows
+
+
+def _selected_statement_rows(
+    match: re.Match,
+    columns: list[str],
+    output_columns: list[str] | None = None,
+    *,
+    strict: bool = False,
+) -> tuple[list[dict], int]:
+    """Select needed values from one parsed INSERT and return its row count."""
+    header = match.group("header")
+    insert_columns = columns
+    if header.strip():
+        if not INSERT_HEADER_RE.fullmatch(header):
+            raise ValueError("Unsupported INSERT column list")
+        insert_columns = re.findall(r"`([^`]+)`", header)
+        if (
+            len(insert_columns) != len(set(insert_columns))
+            or set(insert_columns) != set(columns)
+        ):
+            raise ValueError("INSERT columns do not match the parsed table schema")
+
+    selected_columns = output_columns or insert_columns
+    positions = [insert_columns.index(column) for column in selected_columns]
+    selected: list[dict] = []
+    tuples = value_tuples(match.group("values"))
+    for raw_tuple in tuples:
+        values = tuple_fields(raw_tuple)
+        if len(values) != len(insert_columns):
+            if strict:
+                raise ValueError("SQL row width does not match the parsed table schema")
+            continue
+        selected.append(
+            {
+                column: safe_scalar(values[position])
+                for column, position in zip(selected_columns, positions)
+            }
+        )
+    return selected, len(tuples)
 
 
 def views_inventory(dump: str) -> dict:
@@ -335,6 +358,12 @@ def views_inventory(dump: str) -> dict:
         ["vid", "id", "display_plugin", "position", "display_title", "display_options"],
     )
 
+    return _views_inventory_from_rows(view_rows, display_rows)
+
+
+def _views_inventory_from_rows(view_rows: list[dict], display_rows: list[dict]) -> dict:
+    """Build the safe Views summary from already-selected rows."""
+
     displays = []
     for row in display_rows:
         options = row.pop("display_options", None)
@@ -349,6 +378,111 @@ def views_inventory(dump: str) -> dict:
         "views": view_rows,
         "displays": displays,
     }
+
+
+def _projection_columns(table: str, columns: list[str]) -> tuple[list[str], list[str], bool] | None:
+    """Return source columns, needed columns, and strict-width policy for a table."""
+    projections: dict[str, list[str]] = {
+        "field_config": [
+            "id", "field_name", "type", "module", "active", "cardinality", "translatable", "deleted",
+        ],
+        "field_config_instance": columns,
+        "node_type": ["type", "name", "base", "module", "has_title", "custom", "disabled"],
+        "views_view": ["vid", "name", "description", "tag", "base_table", "human_name", "core"],
+        "views_display": ["vid", "id", "display_plugin", "position", "display_title", "display_options"],
+        "file_managed": ["fid", "filename", "uri", "filemime", "filesize", "status"],
+    }
+    if table in projections:
+        return columns, projections[table], table == "file_managed"
+
+    file_columns = [column for column in columns if column.lower().endswith("_fid")]
+    if "entity_id" in columns and file_columns:
+        return columns, ["entity_id", *file_columns], True
+    return None
+
+
+def _parse_inventory_dump(dump: str) -> tuple[dict[str, dict], dict[str, list[dict]]]:
+    """Parse schemas, counts, and required row projections in one SQL pass."""
+    tables: dict[str, dict] = {}
+    selected: dict[str, list[dict]] = {}
+    for statement in sql_statements(dump):
+        schema = CREATE_TABLE_RE.search(statement)
+        if schema:
+            name = schema.group("name")
+            if is_relevant(name):
+                if name == "file_managed" and name in tables:
+                    raise ValueError("Ambiguous file_managed table schema")
+                tables[name] = {"columns": parse_columns(schema.group("body")), "row_count": 0}
+                if _projection_columns(
+                    name,
+                    [column["name"] for column in tables[name]["columns"]],
+                ):
+                    selected.setdefault(name, [])
+            continue
+
+        insert = INSERT_RE.match(statement)
+        if not insert:
+            continue
+        name = insert.group("name")
+        if name not in tables:
+            if is_relevant(name):
+                raise ValueError("Relevant INSERT has no parsed table schema")
+            continue
+
+        definition = tables[name]
+        projection = _projection_columns(
+            name,
+            [column["name"] for column in definition["columns"]],
+        )
+        if projection:
+            source_columns, output_columns, strict = projection
+            rows, row_count = _selected_statement_rows(
+                insert,
+                source_columns,
+                output_columns,
+                strict=strict,
+            )
+            selected.setdefault(name, []).extend(rows)
+        else:
+            row_count = count_value_tuples(insert.group("values"))
+        definition["row_count"] += row_count
+    return tables, selected
+
+
+def _sql_inventory(path: Path, dump: str) -> tuple[dict, dict[str, list[dict]]]:
+    tables, selected = _parse_inventory_dump(dump)
+    field_definitions = selected.get("field_config", [])
+    field_instances = selected.get("field_config_instance", [])
+    node_types = selected.get("node_type", [])
+    views = _views_inventory_from_rows(
+        selected.get("views_view", []),
+        selected.get("views_display", []),
+    )
+    field_storage = sorted(
+        name.removeprefix("field_data_")
+        for name in tables
+        if name.startswith("field_data_")
+    )
+    content_types = sorted(
+        name.removeprefix("field_data_").split("_", 1)[0]
+        for name in tables
+        if name.startswith("field_data_")
+    )
+    field_mapping = build_field_mapping(field_definitions, field_instances)
+    report = {
+        "sha256": sha256(path),
+        "size_bytes": path.stat().st_size,
+        "tables": dict(sorted(tables.items())),
+        "field_storage_tables": field_storage,
+        "field_storage_prefixes": sorted(set(content_types)),
+        "field_definitions": field_definitions,
+        "field_instances": field_instances,
+        "field_mapping": field_mapping,
+        "reference_candidates": reference_candidates(tables),
+        "node_types": node_types,
+        "views": views,
+    }
+    return report, selected
 
 
 def reference_target(table: str, column: str) -> tuple[str, str] | None:
@@ -416,95 +550,8 @@ def build_field_mapping(field_definitions: list[dict], field_instances: list[dic
 def sql_inventory(path: Path) -> dict:
     with gzip.open(path, "rt", encoding="utf-8", errors="replace") as source:
         dump = source.read()
-
-    tables: dict[str, dict] = {}
-    for statement in sql_statements(dump):
-        match = CREATE_TABLE_RE.search(statement)
-        if not match:
-            continue
-        name = match.group("name")
-        if is_relevant(name):
-            if name == "file_managed" and name in tables:
-                raise ValueError("Ambiguous file_managed table schema")
-            tables[name] = {"columns": parse_columns(match.group("body")), "row_count": 0}
-
-    for statement in sql_statements(dump):
-        match = INSERT_RE.search(statement)
-        if not match:
-            continue
-        name = match.group("name")
-        if name in tables:
-            tables[name]["row_count"] += count_value_tuples(match.group("values"))
-
-    field_storage = sorted(
-        name.removeprefix("field_data_")
-        for name in tables
-        if name.startswith("field_data_")
-    )
-    content_types = sorted(
-        name.removeprefix("field_data_").split("_", 1)[0]
-        for name in tables
-        if name.startswith("field_data_")
-    )
-    field_definitions = selected_rows(
-        dump,
-        "field_config",
-        [
-            "id",
-            "field_name",
-            "type",
-            "module",
-            "active",
-            "storage_type",
-            "storage_module",
-            "storage_active",
-            "locked",
-            "data",
-            "cardinality",
-            "translatable",
-            "deleted",
-        ],
-        ["id", "field_name", "type", "module", "active", "cardinality", "translatable", "deleted"],
-    )
-    field_instances = selected_rows(
-        dump,
-        "field_config_instance",
-        ["id", "field_id", "field_name", "entity_type", "bundle", "data", "deleted"],
-    )
-    node_types = selected_rows(
-        dump,
-        "node_type",
-        [
-            "type",
-            "name",
-            "base",
-            "module",
-            "description",
-            "help",
-            "has_title",
-            "title_label",
-            "custom",
-            "modified",
-            "locked",
-            "disabled",
-            "orig_type",
-        ],
-        ["type", "name", "base", "module", "has_title", "custom", "disabled"],
-    )
-    field_mapping = build_field_mapping(field_definitions, field_instances)
-    return {
-        "sha256": sha256(path),
-        "size_bytes": path.stat().st_size,
-        "tables": dict(sorted(tables.items())),
-        "field_storage_tables": field_storage,
-        "field_storage_prefixes": sorted(set(content_types)),
-        "field_definitions": field_definitions,
-        "field_instances": field_instances,
-        "field_mapping": field_mapping,
-        "reference_candidates": reference_candidates(tables),
-        "node_types": node_types,
-        "views": views_inventory(dump),
-    }
+    report, _ = _sql_inventory(path, dump)
+    return report
 
 
 def classify_archive_member(name: str) -> str:
@@ -546,7 +593,11 @@ def archive_path_for_uri(uri: str, members: dict[str, str]) -> str | None:
     return matches[0] if len(matches) == 1 else None
 
 
-def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | str]]:
+def file_references(
+    dump: str,
+    tables: dict[str, dict],
+    selected: dict[str, list[dict]] | None = None,
+) -> list[dict[str, int | str]]:
     references: list[dict[str, int | str]] = []
     for table, definition in tables.items():
         if table == "file_managed":
@@ -555,7 +606,17 @@ def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | 
         file_columns = [column for column in columns if column.lower().endswith("_fid")]
         if not file_columns or "entity_id" not in columns:
             continue
-        rows = selected_rows(dump, table, columns, strict=True)
+        rows = (
+            selected.get(table, [])
+            if selected is not None
+            else selected_rows(
+                dump,
+                table,
+                columns,
+                ["entity_id", *file_columns],
+                strict=True,
+            )
+        )
         if len(rows) != definition["row_count"]:
             raise ValueError("File-reference rows do not match the parsed table inventory")
         for row in rows:
@@ -576,7 +637,12 @@ def file_references(dump: str, tables: dict[str, dict]) -> list[dict[str, int | 
     return sorted(references, key=lambda row: (int(row["fid"]), str(row["table"]), int(row["entity_id"])))
 
 
-def media_inventory(dump: str, archive_path: Path, tables: dict[str, dict]) -> dict:
+def media_inventory(
+    dump: str,
+    archive_path: Path,
+    tables: dict[str, dict],
+    selected: dict[str, list[dict]] | None = None,
+) -> dict:
     definition = tables.get("file_managed")
     if not definition:
         raise ValueError("file_managed table schema is missing")
@@ -590,19 +656,23 @@ def media_inventory(dump: str, archive_path: Path, tables: dict[str, dict]) -> d
         raise ValueError("file_managed table schema is unknown or ambiguous")
 
     members = archive_members(archive_path)
-    references = file_references(dump, tables)
+    references = file_references(dump, tables, selected)
     by_fid: dict[int, list[dict[str, int | str]]] = {}
     for reference in references:
         by_fid.setdefault(int(reference["fid"]), []).append(
             {key: value for key, value in reference.items() if key != "fid"}
         )
 
-    managed = selected_rows(
-        dump,
-        "file_managed",
-        columns,
-        ["fid", "filename", "uri", "filemime", "filesize", "status"],
-        strict=True,
+    managed = (
+        selected.get("file_managed", [])
+        if selected is not None
+        else selected_rows(
+            dump,
+            "file_managed",
+            columns,
+            ["fid", "filename", "uri", "filemime", "filesize", "status"],
+            strict=True,
+        )
     )
     if len(managed) != definition["row_count"]:
         raise ValueError("file_managed rows do not match the parsed table inventory")
@@ -667,14 +737,14 @@ def archive_inventory(path: Path) -> dict:
 def build_report(sql_path: Path, archive_path: Path) -> dict:
     with gzip.open(sql_path, "rt", encoding="utf-8", errors="replace") as source:
         dump = source.read()
-    sql = sql_inventory(sql_path)
+    sql, selected = _sql_inventory(sql_path, dump)
     return {
         "schema_version": 1,
         "sql_export": {"path": sql_path.name, **sql},
         "files_export": {
             "path": archive_path.name,
             **archive_inventory(archive_path),
-            **media_inventory(dump, archive_path, sql["tables"]),
+            **media_inventory(dump, archive_path, sql["tables"], selected),
         },
     }
 
