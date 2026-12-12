@@ -96,6 +96,115 @@ def create_exports(tmp_path: Path, sql_text: str = SQL) -> tuple[Path, Path]:
     return sql_path, archive_path
 
 
+def build_multi_pass_reference_report(sql_path: Path, archive_path: Path) -> dict:
+    """Build the safe report through the former per-table scan strategy."""
+    with gzip.open(sql_path, "rt", encoding="utf-8", errors="replace") as source:
+        dump = source.read()
+
+    tables = {}
+    for statement in inventory.sql_statements(dump):
+        schema = inventory.CREATE_TABLE_RE.search(statement)
+        if schema and inventory.is_relevant(schema.group("name")):
+            name = schema.group("name")
+            tables[name] = {
+                "columns": inventory.parse_columns(schema.group("body")),
+                "row_count": 0,
+            }
+    for statement in inventory.sql_statements(dump):
+        insert = inventory.INSERT_RE.search(statement)
+        if insert and insert.group("name") in tables:
+            tables[insert.group("name")]["row_count"] += count_value_tuples(
+                insert.group("values")
+            )
+
+    def project(table: str, output_columns: list[str], *, strict: bool = False) -> list[dict]:
+        columns = [column["name"] for column in tables[table]["columns"]]
+        return inventory.selected_rows(
+            dump, table, columns, output_columns, strict=strict
+        )
+
+    field_definitions = project(
+        "field_config",
+        [
+            "id",
+            "field_name",
+            "type",
+            "module",
+            "active",
+            "cardinality",
+            "translatable",
+            "deleted",
+        ],
+    ) if "field_config" in tables else []
+    field_instances = project(
+        "field_config_instance", inventory.FIELD_CONFIG_INSTANCE_SAFE_COLUMNS, strict=True
+    ) if "field_config_instance" in tables else []
+    node_types = project(
+        "node_type", ["type", "name", "base", "module", "has_title", "custom", "disabled"]
+    ) if "node_type" in tables else []
+    field_storage = sorted(
+        name.removeprefix("field_data_")
+        for name in tables
+        if name.startswith("field_data_")
+    )
+    content_types = sorted(
+        name.removeprefix("field_data_").split("_", 1)[0]
+        for name in tables
+        if name.startswith("field_data_")
+    )
+    sql = {
+        "sha256": inventory.sha256(sql_path),
+        "size_bytes": sql_path.stat().st_size,
+        "tables": dict(sorted(tables.items())),
+        "field_storage_tables": field_storage,
+        "field_storage_prefixes": sorted(set(content_types)),
+        "field_definitions": field_definitions,
+        "field_instances": field_instances,
+        "field_mapping": build_field_mapping(field_definitions, field_instances),
+        "reference_candidates": inventory.reference_candidates(tables),
+        "node_types": node_types,
+        "views": views_inventory(dump),
+    }
+    return {
+        "schema_version": 1,
+        "sql_export": {"path": sql_path.name, **sql},
+        "files_export": {
+            "path": archive_path.name,
+            **inventory.archive_inventory(archive_path),
+            **inventory.media_inventory(dump, archive_path, tables),
+        },
+    }
+
+
+FIELD_CONFIG_INSTANCE_SQL = """
+CREATE TABLE `field_config` (
+  `id` int(10) NOT NULL,
+  `field_name` varchar(64) NOT NULL,
+  `type` varchar(32) NOT NULL,
+  `module` varchar(32) NOT NULL,
+  `active` int(1) NOT NULL,
+  `cardinality` int(10) NOT NULL,
+  `translatable` int(1) NOT NULL,
+  `deleted` int(1) NOT NULL,
+  `data` longtext NOT NULL
+) ENGINE=InnoDB;
+INSERT INTO `field_config` VALUES
+(101,'field_image','image','image',1,1,0,0,'FIELD_DEFINITION_CONFIG_SECRET');
+CREATE TABLE `field_config_instance` (
+  `id` int(10) NOT NULL,
+  `field_id` int(10) NOT NULL,
+  `field_name` varchar(64) NOT NULL,
+  `entity_type` varchar(32) NOT NULL,
+  `bundle` varchar(32) NOT NULL,
+  `data` longtext NOT NULL,
+  `deleted` int(1) NOT NULL,
+  `custom_private_option` longtext NOT NULL
+) ENGINE=InnoDB;
+INSERT INTO `field_config_instance` VALUES
+(201,101,'field_image','node','article','SERIALIZED_INSTANCE_CONFIG_SECRET',0,'CUSTOM_COLUMN_SECRET');
+"""
+
+
 class InventoryTests(unittest.TestCase):
     def test_count_value_tuples_ignores_parentheses_inside_strings(self):
         self.assertEqual(count_value_tuples("(1,'x(y)'),(2,'z')"), 2)
@@ -228,10 +337,12 @@ class InventoryTests(unittest.TestCase):
             sql_path, archive_path = create_exports(Path(directory), sql_text)
             with patch("inventory.sql_statements", wraps=inventory.sql_statements) as scan:
                 report = build_report(sql_path, archive_path)
+            reference = build_multi_pass_reference_report(sql_path, archive_path)
 
         # The former implementation rescanned the full dump for every selected
         # table and file-reference table. The indexed build has one scanner pass.
         self.assertEqual(scan.call_count, 1)
+        self.assertEqual(report, reference)
         self.assertEqual(report["sql_export"]["tables"]["node"]["row_count"], 52)
         self.assertEqual(report["sql_export"]["views"]["view_count"], 1)
         self.assertEqual(report["sql_export"]["views"]["display_count"], 1)
@@ -242,6 +353,41 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(
             report["files_export"]["managed_files"][0]["references"][0]["entity_id"],
             1,
+        )
+
+    def test_field_config_instance_uses_a_private_safe_field_allowlist(self):
+        from tempfile import TemporaryDirectory
+
+        with TemporaryDirectory() as directory:
+            sql_path, archive_path = create_exports(
+                Path(directory), SQL + FIELD_CONFIG_INSTANCE_SQL
+            )
+            report = build_report(sql_path, archive_path)
+            reference = build_multi_pass_reference_report(sql_path, archive_path)
+
+        self.assertEqual(report, reference)
+        report_text = json.dumps(report)
+        self.assertNotIn("FIELD_DEFINITION_CONFIG_SECRET", report_text)
+        self.assertNotIn("SERIALIZED_INSTANCE_CONFIG_SECRET", report_text)
+        self.assertNotIn("CUSTOM_COLUMN_SECRET", report_text)
+        self.assertEqual(
+            set(report["sql_export"]["field_instances"][0]),
+            {"field_id", "field_name", "entity_type", "bundle", "deleted"},
+        )
+        self.assertEqual(
+            report["sql_export"]["field_mapping"],
+            [
+                {
+                    "bundle": "article",
+                    "entity_type": "node",
+                    "field_name": "field_image",
+                    "type": "image",
+                    "module": "image",
+                    "cardinality": 1,
+                    "translatable": 0,
+                    "deleted": 0,
+                }
+            ],
         )
 
     def test_inventory_indexes_empty_reference_tables(self):

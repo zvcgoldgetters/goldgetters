@@ -37,6 +37,13 @@ FILE_MANAGED_REQUIRED_COLUMNS = {
     "filesize",
     "status",
 }
+FIELD_CONFIG_INSTANCE_SAFE_COLUMNS = [
+    "field_id",
+    "field_name",
+    "entity_type",
+    "bundle",
+    "deleted",
+]
 
 RELEVANT_EXACT = {
     "block",
@@ -386,14 +393,17 @@ def _projection_columns(table: str, columns: list[str]) -> tuple[list[str], list
         "field_config": [
             "id", "field_name", "type", "module", "active", "cardinality", "translatable", "deleted",
         ],
-        "field_config_instance": columns,
+        # Keep this projection minimal. Drupal's ``data`` column is serialized
+        # configuration and is intentionally neither decoded nor copied into
+        # the inventory report; custom columns are likewise never emitted.
+        "field_config_instance": FIELD_CONFIG_INSTANCE_SAFE_COLUMNS,
         "node_type": ["type", "name", "base", "module", "has_title", "custom", "disabled"],
         "views_view": ["vid", "name", "description", "tag", "base_table", "human_name", "core"],
         "views_display": ["vid", "id", "display_plugin", "position", "display_title", "display_options"],
         "file_managed": ["fid", "filename", "uri", "filemime", "filesize", "status"],
     }
     if table in projections:
-        return columns, projections[table], table == "file_managed"
+        return columns, projections[table], table in {"file_managed", "field_config_instance"}
 
     file_columns = [column for column in columns if column.lower().endswith("_fid")]
     if "entity_id" in columns and file_columns:
