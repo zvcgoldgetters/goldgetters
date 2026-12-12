@@ -1,5 +1,8 @@
 import type { Metadata } from 'next';
+import { MatchesPage } from '@/features/matches/matches-page';
 import { buildPageMetadata } from '@/lib/seo';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Wedstrijden',
@@ -7,12 +10,5 @@ export const metadata: Metadata = buildPageMetadata({
 });
 
 export default function WedstrijdenPage() {
-  return (
-    <section className="py-8">
-      <h1 className="text-2xl font-semibold">Wedstrijden</h1>
-      <p className="text-muted-foreground mt-2">
-        Dummy content for wedstrijden.
-      </p>
-    </section>
-  );
+  return <MatchesPage />;
 }

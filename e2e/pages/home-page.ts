@@ -1,9 +1,10 @@
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export class HomePage {
   readonly page: Page;
   readonly mainHeading: Locator;
   readonly contactNavLink: Locator;
+  readonly navMenuToggle: Locator;
   readonly heroContactCtaLink: Locator;
   readonly logoLink: Locator;
   readonly themeToggle: Locator;
@@ -15,6 +16,7 @@ export class HomePage {
       level: 1,
     });
     this.contactNavLink = page.getByRole('link', { name: /^contact$/i });
+    this.navMenuToggle = page.getByRole('button', { name: /open menu/i });
     this.heroContactCtaLink = page.getByRole('link', {
       name: /neem contact op/i,
     });
@@ -24,5 +26,12 @@ export class HomePage {
 
   async goto() {
     await this.page.goto('/');
+  }
+
+  async openNavMenuIfCollapsed() {
+    if (await this.navMenuToggle.isVisible()) {
+      await this.navMenuToggle.click();
+      await expect(this.contactNavLink).toBeVisible();
+    }
   }
 }
