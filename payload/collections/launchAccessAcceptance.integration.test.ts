@@ -157,7 +157,7 @@ describe('M7 launch access acceptance', () => {
         collection: 'bookings',
         data: {
           amount: 125,
-          category: 'Synthetic dues',
+          category: 'Lidgeld',
           date: testTimestamp,
           note: 'Private synthetic finance note',
           status: 'planned',
