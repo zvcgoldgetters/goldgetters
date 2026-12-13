@@ -41,6 +41,8 @@
 - Incremental mode selects changed Drupal records after a stored watermark.
 - Stable mappings are retained for Drupal nid, uid, fid, rid, and invitation identifiers.
 - Media is deduplicated by source path and checksum.
+- News and album image derivatives use the approved responsive widths of 480, 960, and 1600 pixels, preserving proportions without cropping or enlarging and encoding WebP at quality 80. Omit a derivative when the original is no wider than that size; retain the original and its stable Drupal file ID.
+- Derivative generation does not make an object public. Keep S3 private and serve only images referenced by published news or albums through the application; PDFs, videos, and other files remain access-controlled unless separately approved.
 - Unresolved references are reported and retained for later repair.
 - Each run records source timestamp, target environment, counts, warnings, and errors.
 - Each run references the immutable manifest ID and records the importer version,
