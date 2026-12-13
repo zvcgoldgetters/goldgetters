@@ -94,7 +94,46 @@ files and dangling references for reconciliation. It never extracts files,
 modifies Payload or S3, or overwrites an existing output. Public/private source
 schemes are not a decision to publish a target file. Keep the report outside
 Git; it contains private archive paths and source references. This plan does
-not yet upload media, import albums or reconcile with existing Payload objects.
+not upload media, import albums or change existing Payload objects. It keeps
+each Drupal file ID (`sourceType: "file"`, `sourceId: fid`) separate from the
+content group, so duplicate bytes can be planned once without dropping source
+provenance.
+
+For a synthetic or other non-production reconciliation, an administrator may
+provide a private Payload snapshot alongside the same plan:
+
+```bash
+python3 scripts/migration/plan_drupal_media.py \
+  --inventory /private/migration/inventory.json \
+  --archive /private/migration/files.tar.gz \
+  --payload-state /private/migration/payload-media-state.json \
+  --output /private/migration/media-reconciliation.json
+```
+
+The optional JSON snapshot uses `schema_version: 1`, an `environment` of
+`synthetic`, `local`, `development`, or `staging`, `media_records` containing
+`id`, `mime_type`, and SHA-256 `original_sha256`, and `source_records` containing
+`source_type: "file"`, `source_id`, `target_collection`, and `target_id`. The
+reconciliation suggests reusing a target only when a planned Drupal file ID
+already maps to a Payload media row whose original MIME type and hash match.
+It proposes source-mapping additions for the other file IDs in that same
+privacy-separated content group. Content matches without source provenance,
+cross-scheme target sharing, unplanned source mappings on a candidate target,
+duplicate or dangling mappings, and changed content go to manual review. Source
+mappings absent from the current inventory are reported as retained; nothing
+is deleted. The report says explicitly that it performed no writes or deletes
+and continues to be created with mode `0600` without replacing an existing
+file. Production snapshots are rejected.
+
+This is a planning contract, not an actual Payload importer or upload test. On
+current `main`, Payload-native responsive upload sizing is not yet verified by
+this planner. The approved target configuration is widths 480/960/1600, WebP
+quality 80, no crop, and no enlargement; Payload can emit same-dimension
+derivatives for a small original, duplicating storage. Before any real import,
+the native configuration must be reviewed/merged and the importer must enforce
+source-byte, decoded-pixel/dimension, processing-time, and concurrency bounds.
+The existing planner's 100 MiB per-source cap only limits input bytes. No S3
+upload, privacy, access-control or delivery behavior is verified here.
 
 The Python checkpoint validates private artifacts and produces a preparation
 report:
