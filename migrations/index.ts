@@ -16,6 +16,7 @@ import * as migration_20261202_130000_backfill_role_grants from './20261202_1300
 import * as migration_20261205_220038_import_runs_generated from './20261205_220038_import_runs_generated';
 import * as migration_20261208_214907_media_s3_object_key from './20261208_214907_media_s3_object_key';
 import * as migration_20261213_083215_20261213_nullable_booking_date from './20261213_083215_20261213_nullable_booking_date';
+import * as migration_20261213_184630_native_media_image_sizes from './20261213_184630_native_media_image_sizes';
 
 export const migrations = [
   {
@@ -107,5 +108,10 @@ export const migrations = [
     up: migration_20261213_083215_20261213_nullable_booking_date.up,
     down: migration_20261213_083215_20261213_nullable_booking_date.down,
     name: '20261213_083215_20261213_nullable_booking_date',
+  },
+  {
+    up: migration_20261213_184630_native_media_image_sizes.up,
+    down: migration_20261213_184630_native_media_image_sizes.down,
+    name: '20261213_184630_native_media_image_sizes',
   },
 ];

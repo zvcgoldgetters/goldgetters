@@ -41,7 +41,8 @@
 - Incremental mode selects changed Drupal records after a stored watermark.
 - Stable mappings are retained for Drupal nid, uid, fid, rid, and invitation identifiers.
 - Media is deduplicated by source path and checksum.
-- News and album image derivatives use the approved responsive widths of 480, 960, and 1600 pixels, preserving proportions without cropping or enlarging and encoding WebP at quality 80. Omit a derivative when the original is no wider than that size; retain the original and its stable Drupal file ID.
+- News and album images use Payload's native `Media.upload.imageSizes` at 480, 960, and 1600 pixels wide, with automatic height, `withoutEnlargement: true`, and WebP quality 80. Cropping and focal-point edits are disabled. Payload's native `withoutEnlargement` behavior may write a same-dimension WebP file for each configured size larger than a source; this can duplicate the same pixels and use extra storage, but it does not enlarge them. Keep the original upload and stable Drupal file ID. A Media upload hook fully decodes image bytes before Payload processes sizes, including small images for which every configured size is larger. Bound file bytes, pixel count, dimensions, and processing time when wiring importer inputs.
+- The image-size schema migration runs atomically whether Payload-managed SQLite transactions are enabled or disabled. Its rollback refuses to remove derivative columns while any derivative metadata is populated, preserving both database references and stored files; resolve the derivative references before retrying rollback.
 - Derivative generation does not make an object public. Keep S3 private and serve only images referenced by published news or albums through the application; PDFs, videos, and other files remain access-controlled unless separately approved.
 - Unresolved references are reported and retained for later repair.
 - Each run records source timestamp, target environment, counts, warnings, and errors.

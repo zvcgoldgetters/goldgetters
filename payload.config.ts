@@ -1,6 +1,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildConfig } from 'payload';
+import sharp from 'sharp';
 import { sqliteAdapter } from '@payloadcms/db-sqlite';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import { Albums } from './payload/collections/Albums';
@@ -39,6 +40,7 @@ if (!serverEnv.payloadSecret) {
 const mediaStorage = createMediaStorage();
 
 export default buildConfig({
+  sharp,
   admin: {
     user: 'users',
     autoLogin:
