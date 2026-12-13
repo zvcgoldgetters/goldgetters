@@ -1,5 +1,4 @@
 /* eslint-disable functional/no-loop-statements, functional/immutable-data -- Resolve references sequentially in one transaction. */
-import { randomBytes } from 'node:crypto';
 import {
   commitTransaction,
   createLocalReq,
@@ -666,9 +665,6 @@ async function upsertRecordAndMapping(
           email: data.email,
           displayName: data.displayName,
           roles: data.roles,
-          ...(mapping || crosswalkTargetId
-            ? {}
-            : { password: randomBytes(32).toString('hex') }),
         }
       : data;
   const targetId = mapping?.targetId ?? crosswalkTargetId;

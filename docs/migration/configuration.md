@@ -113,7 +113,7 @@ To prepare the projection from a private Drupal SQL dump, run `scripts/migration
 - Requires `--allow-admin-uids` for any user holding the Drupal `administrator` role (fails closed otherwise).
 - Emits a private projection JSON and a non-PII `--report` (no emails, names, or hashes).
 
-The Payload importer maps each `uid` with `sourceType: 'drupal-user'`, creates new auth users with `skipFirstUserBootstrap: true` and an unshared ephemeral random password (so users sign in via password reset), syncs `role-grants` via Payload's `Users` hooks, refuses unmapped existing emails unless `existing_user_id` is explicitly provided, and non-destructively links `Players.user` by matching `uid` (`drupal-user-player` ↔ `drupal-user`) when `Players.user` is unset—preserving any manually set `Players.user` link and reporting `linkedPlayers` and `preservedPlayerLinks`.
+The Payload importer maps each `uid` with `sourceType: 'drupal-user'`, creates new auth users with `skipFirstUserBootstrap: true` and no password (users sign in with an emailed one-time code), syncs `role-grants` via Payload's `Users` hooks, refuses unmapped existing emails unless `existing_user_id` is explicitly provided, and non-destructively links `Players.user` by matching `uid` (`drupal-user-player` ↔ `drupal-user`) when `Players.user` is unset—preserving any manually set `Players.user` link and reporting `linkedPlayers` and `preservedPlayerLinks`.
 
 For both dry run and apply, the importer refuses a projection if any existing
 player lacks exactly one `drupal-user-player` mapping, if any player mapping uses

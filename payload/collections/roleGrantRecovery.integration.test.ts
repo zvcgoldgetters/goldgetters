@@ -3,14 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  createLocalReq,
-  getPayload,
-  registerFirstUserOperation,
-} from 'payload';
+import { createLocalReq, getPayload } from 'payload';
 import { sql } from '@payloadcms/db-sqlite';
 import { describe, expect, it, vi } from 'vitest';
 import { findRoleGrantForUser, getUserGrantRoles } from '../access/roleGrants';
+import { requestOtpLogin, verifyOtpLogin } from '../auth/otp';
 import { reconcileRoleGrants } from '../roleGrants/reconcile';
 
 async function createPayload(directory: string) {
@@ -37,14 +34,10 @@ describe('role grant recovery', () => {
       );
       const req = await createLocalReq({}, payload);
       await expect(
-        registerFirstUserOperation({
-          collection: payload.collections.users,
-          data: {
-            email: 'recovery@example.test',
-            password: 'TestPassword123!',
-            // Payload applies the roles default; the form does not send this field.
-          } as never,
-          req,
+        payload.create({
+          collection: 'users',
+          overrideAccess: true,
+          data: { email: 'recovery@example.test', roles: ['administrator'] },
         }),
       ).rejects.toThrow();
       await payload.db.drizzle.run(sql.raw('DROP TRIGGER reject_grant_insert'));
@@ -94,14 +87,21 @@ describe('role grant recovery', () => {
       const repeated = await reconcileRoleGrants({ payload, req });
       expect(repeated.createdGrantIds).toEqual([]);
 
-      const login = await payload.login({
-        collection: 'users',
-        data: {
-          email: 'recovery@example.test',
-          password: 'TestPassword123!',
-        },
+      const otpRequest = await requestOtpLogin({
+        email: 'recovery@example.test',
+        payload,
+        sendEmail: false,
       });
-      expect(login.user?.roles).toEqual(['administrator']);
+      expect(otpRequest.ok).toBe(true);
+      const login = await verifyOtpLogin({
+        code: otpRequest.issuedCode ?? '',
+        email: 'recovery@example.test',
+        payload,
+      });
+      expect(login.ok).toBe(true);
+      if (login.ok) {
+        expect(login.user.roles).toEqual(['administrator']);
+      }
     } finally {
       await payload.destroy();
       vi.unstubAllEnvs();

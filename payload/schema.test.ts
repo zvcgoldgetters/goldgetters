@@ -23,6 +23,8 @@ describe('Payload schema setup', () => {
       '20261202_130000_backfill_role_grants',
       '20261205_220038_import_runs_generated',
       '20261208_214907_media_s3_object_key',
+      '20261208_135625_passwordless_auth_otps',
+      '20261209_120000_auth_request_limits',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
@@ -34,6 +36,10 @@ describe('Payload schema setup', () => {
   it('defines the authenticated users collection and role validation', () => {
     expect(Users.slug).toBe('users');
     expect(Users.auth).toEqual({
+      cookies: { secure: process.env.NODE_ENV === 'production' },
+      disableLocalStrategy: {
+        enableFields: true,
+      },
       strategies: [expect.objectContaining({ name: 'grant-roles' })],
     });
 
@@ -126,6 +132,8 @@ describe('Payload schema setup', () => {
       'previews',
       'news',
       'albums',
+      'auth-otps',
+      'auth-login-requests',
       'media',
       'bookings',
       'source-records',

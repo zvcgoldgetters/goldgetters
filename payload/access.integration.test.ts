@@ -10,6 +10,7 @@ import { createLocalReq, getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { deriveStatisticsFromMatches } from '../lib/statistics';
 import { userRoles, type UserRole } from './access/roles';
+import { requestOtpLogin, verifyOtpLogin } from './auth/otp';
 
 const repositoryRoot = fileURLToPath(new URL('../', import.meta.url));
 const integrationTestTimeout = 30_000;
@@ -1939,25 +1940,31 @@ describe('Payload Local API access and data contracts', () => {
           data: { email: member.email },
           disableEmail: false,
         }),
-      ).resolves.toEqual(expect.any(String));
+      ).rejects.toThrow();
 
       await expect(
-        payload.forgotPassword({
-          collection: 'users',
-          data: { email: administrator.email },
-          disableEmail: false,
-          req: { user: member },
+        requestOtpLogin({
+          email: member.email,
+          payload,
+          sendEmail: false,
         }),
-      ).resolves.toEqual(expect.any(String));
+      ).resolves.toMatchObject({ ok: true });
 
       await expect(
-        payload.forgotPassword({
-          collection: 'users',
-          data: { email: `${testPrefix}-missing@example.test` },
-          disableEmail: false,
-          req: { user: member },
+        requestOtpLogin({
+          email: administrator.email,
+          payload,
+          sendEmail: false,
         }),
-      ).resolves.toBeNull();
+      ).resolves.toMatchObject({ ok: true });
+
+      await expect(
+        requestOtpLogin({
+          email: `${testPrefix}-missing@example.test`,
+          payload,
+          sendEmail: false,
+        }),
+      ).resolves.toEqual({ ok: true });
     },
     integrationTestTimeout,
   );
@@ -2297,25 +2304,19 @@ describe('Payload Local API access and data contracts', () => {
       expect(persistedTarget.roles).toEqual(['member', 'administrator']);
       expect(persistedTarget.displayName).toBe('Before Promotion');
 
+      const otpRequest = await requestOtpLogin({
+        email: targetEmail,
+        payload,
+        sendEmail: false,
+      });
+      expect(otpRequest.ok).toBe(true);
       await expect(
-        payload.login({
-          collection: 'users',
-          data: {
-            email: targetEmail,
-            password: originalPassword,
-          },
+        verifyOtpLogin({
+          code: otpRequest.issuedCode ?? '',
+          email: targetEmail,
+          payload,
         }),
-      ).resolves.toMatchObject({ user: { id: targetUser.id } });
-
-      await expect(
-        payload.login({
-          collection: 'users',
-          data: {
-            email: targetEmail,
-            password: hijackedPassword,
-          },
-        }),
-      ).rejects.toThrow();
+      ).resolves.toMatchObject({ ok: true, user: { id: targetUser.id } });
 
       await expect(
         payload.delete({
@@ -2439,13 +2440,11 @@ describe('Payload Local API access and data contracts', () => {
         }),
       );
 
-      await runWithConcurrentRevocation(() =>
-        payload.forgotPassword({
-          collection: 'users',
-          data: { email: targetEmail },
-          disableEmail: true,
-        }),
-      );
+      await requestOtpLogin({
+        email: targetEmail,
+        payload,
+        sendEmail: false,
+      });
 
       await Promise.all([
         payload.update({
@@ -2502,31 +2501,21 @@ describe('Payload Local API access and data contracts', () => {
         ).rejects.toThrow();
       }, Promise.resolve());
 
-      const resetToken = await payload.forgotPassword({
-        collection: 'users',
-        data: { email: targetEmail },
-        disableEmail: true,
+      await runWithConcurrentRevocation(async () => {
+        const otpRequest = await requestOtpLogin({
+          email: targetEmail,
+          payload,
+          sendEmail: false,
+        });
+        if (!otpRequest.ok || !otpRequest.issuedCode) {
+          throw new Error('Expected OTP code');
+        }
+        return verifyOtpLogin({
+          code: otpRequest.issuedCode,
+          email: targetEmail,
+          payload,
+        });
       });
-      await runWithConcurrentRevocation(() =>
-        payload.resetPassword({
-          collection: 'users',
-          data: {
-            password: resetPasswordValue,
-            token: resetToken,
-          },
-          overrideAccess: false,
-        }),
-      );
-
-      await runWithConcurrentRevocation(() =>
-        payload.login({
-          collection: 'users',
-          data: {
-            email: targetEmail,
-            password: resetPasswordValue,
-          },
-        }),
-      );
 
       const pngBuffer = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',

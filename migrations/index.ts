@@ -15,6 +15,8 @@ import * as migration_20261202_105906_role_grants from './20261202_105906_role_g
 import * as migration_20261202_130000_backfill_role_grants from './20261202_130000_backfill_role_grants';
 import * as migration_20261205_220038_import_runs_generated from './20261205_220038_import_runs_generated';
 import * as migration_20261208_214907_media_s3_object_key from './20261208_214907_media_s3_object_key';
+import * as migration_20261208_135625_passwordless_auth_otps from './20261208_135625_passwordless_auth_otps';
+import * as migration_20261209_120000_auth_request_limits from './20261209_120000_auth_request_limits';
 
 export const migrations = [
   {
@@ -101,5 +103,15 @@ export const migrations = [
     up: migration_20261208_214907_media_s3_object_key.up,
     down: migration_20261208_214907_media_s3_object_key.down,
     name: '20261208_214907_media_s3_object_key',
+  },
+  {
+    up: migration_20261208_135625_passwordless_auth_otps.up,
+    down: migration_20261208_135625_passwordless_auth_otps.down,
+    name: '20261208_135625_passwordless_auth_otps',
+  },
+  {
+    up: migration_20261209_120000_auth_request_limits.up,
+    down: migration_20261209_120000_auth_request_limits.down,
+    name: '20261209_120000_auth_request_limits',
   },
 ];
