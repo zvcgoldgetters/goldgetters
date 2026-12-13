@@ -475,11 +475,13 @@ export async function loadPayloadInput(configPath: string) {
         ) {
           throw new Error('Unsupported booking field');
         }
-        const bookingDate = required(data.date);
-        if (!Number.isFinite(Date.parse(bookingDate))) {
-          throw new Error('Invalid booking date');
+        if (data.date !== null) {
+          const bookingDate = required(data.date);
+          if (!Number.isFinite(Date.parse(bookingDate))) {
+            throw new Error('Invalid booking date');
+          }
+          data.date = new Date(bookingDate).toISOString();
         }
-        data.date = new Date(bookingDate).toISOString();
         if (
           typeof data.category !== 'string' ||
           !financeCategories.has(data.category)

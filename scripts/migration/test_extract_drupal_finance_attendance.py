@@ -73,9 +73,11 @@ class ExtractDrupalFinanceAttendanceTests(unittest.TestCase):
         self.assertEqual(bookings[0]["data"]["amount"], -12.5)
         self.assertEqual(bookings[0]["data"]["status"], "paid")
         self.assertEqual(bookings[0]["data"]["category"], "Lidgeld")
+        self.assertEqual(bookings[0]["references"], [])
         self.assertEqual(bookings[1]["source_id"], "501")
         self.assertEqual(bookings[1]["data"]["amount"], 30.0)
         self.assertEqual(bookings[1]["data"]["status"], "confirmed")
+        self.assertEqual(bookings[1]["references"], [])
         self.assertEqual(appearances, [{
             "source_type": "match", "source_id": "300", "data": {},
             "references": [{
@@ -110,6 +112,37 @@ class ExtractDrupalFinanceAttendanceTests(unittest.TestCase):
         }, reconciliation["private_review_items"])
         self.assertNotIn("comment", str(reconciliation))
         self.assertNotIn("name", str(bookings))
+
+    def test_undated_source_paid_booking_stays_open_and_is_flagged_repeatably(self):
+        fixture = FIXTURE.replace(
+            "(500,'boeking',1,1760000000),(501,'boeking',1,1760000001),",
+            "(500,'boeking',1,1760000000),(501,'boeking',1,1760000001),(502,'boeking',1,1760000002),",
+        ) + "\n".join([
+            row("field_data_field_boeking_status", "1", 502),
+            row("field_data_field_boeking_type", "Inkomst", 502),
+            row("field_data_field_boeking_bedrag", "45.00", 502),
+            row("field_data_field_boeking_categorie", "Lidgeld", 502),
+            row("field_data_field_boeking_seizoen", "9", 502),
+        ])
+
+        first = extract(fixture.encode())
+        second = extract(fixture.encode())
+        bookings, _, report = first
+        undated = next(record for record in bookings if record["source_id"] == "502")
+        self.assertEqual(undated["source_type"], "booking")
+        self.assertIsNone(undated["data"]["date"])
+        self.assertEqual(undated["data"]["status"], "confirmed")
+        self.assertEqual(undated["references"][0]["source_id"], "9")
+        reconciliation = report["booking_reconciliation"]
+        self.assertEqual(reconciliation["missing_date_count"], 1)
+        self.assertEqual(reconciliation["undated_source_paid_status_mismatch_count"], 1)
+        self.assertEqual(reconciliation["private_review_items"], [{
+            "source_id": "502",
+            "source_status": "1",
+            "target_status": "confirmed",
+            "reason": "missing_date_means_unpaid",
+        }])
+        self.assertEqual(first, second)
 
     def test_unknown_payment_or_response_values_fail_closed(self):
         with self.assertRaisesRegex(ValueError, "Unknown booking payment status"):

@@ -35,11 +35,23 @@ python3 scripts/migration/extract_drupal_finance_attendance.py \
 ```
 
 The reviewed mapping is `field_boeking_status=1` to `paid` and `0` to
-`confirmed` (not yet paid). Payload has no separate unpaid state. `Inkomst`
+`confirmed` (not yet paid). Payload has no separate unpaid state. The product
+clarification is that a booking with no source date is an open future payment:
+it imports with `date: null` and `status: confirmed`, even when the source
+status is `1`. This mismatch is included in the private reconciliation output;
+shared reports contain aggregate counts only. No date is inferred. `Inkomst`
 amounts stay positive; `Uitgave` amounts become negative. Only known categories
 and payment values are accepted; unknown or ambiguous schemas stop before
 projection output. Booking source NIDs are preserved, with season, player, and
-match references resolved through existing source mappings.
+match references resolved through existing source mappings. Player and match
+references are optional when the source has no such link. A supplied source
+reference is retained through validation; if its target mapping cannot resolve,
+the booking is skipped and its source/target identifiers remain in the private
+`import-runs` reconciliation summary. Do not erase a supplied link to force an
+import. The current product decision keeps the seven reviewed bookings with
+excluded player or forfeited-match targets out of the test import until manual
+reconciliation; their links remain private. Aggregate reporting only should be
+shared.
 
 `rsvp_invite.response=yes` is included as the user-approved historical
 appearance proxy, not verified attendance. The extractor ignores other known

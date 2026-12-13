@@ -161,6 +161,15 @@ describe('core Payload domain model', () => {
     ).toBe(true);
   });
 
+  it('keeps booking player and match relationships optional', () => {
+    const bookingRelationships = new Map(
+      relationshipFields(Bookings).map((field) => [field.name, field]),
+    );
+
+    expect(bookingRelationships.get('player')?.required).not.toBe(true);
+    expect(bookingRelationships.get('match')?.required).not.toBe(true);
+  });
+
   it('enforces deny-by-default across every collection and global operation', async () => {
     const collectionOperations = [
       'read',
@@ -557,6 +566,15 @@ describe('core Payload domain model', () => {
       type: 'select',
       options: ['planned', 'confirmed', 'cancelled', 'paid'],
     });
+    expect(Bookings.admin?.useAsTitle).toBe('category');
+    expect(Bookings.admin?.defaultColumns).toEqual(
+      expect.arrayContaining(['status', 'date']),
+    );
+    const bookingDateField = findField(Bookings, 'date');
+    expect(bookingDateField).toMatchObject({ type: 'date' });
+    if (bookingDateField?.type === 'date') {
+      expect(bookingDateField.required).not.toBe(true);
+    }
     const appearancesField = findField(Matches, 'appearances');
     expect(appearancesField).toMatchObject({
       type: 'relationship',

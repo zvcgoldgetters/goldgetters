@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { down as rollbackBookingDate } from '../../migrations/20261213_083215_20261213_nullable_booking_date';
 import { down as rollbackImportRuns } from '../../migrations/20261205_220038_import_runs_generated';
 import { applyPayloadRecord, type ImportRecord } from './payload-adapter';
 import { runPayloadRecords } from './payload-run';
@@ -2609,5 +2610,176 @@ describe('Payload importer adapter', () => {
       overrideAccess: true,
     });
     expect(importedBooking).toMatchObject({ amount: -12.5, status: 'paid' });
+  }, 30_000);
+
+  it('imports undated open payments repeatably and preserves source identity', async () => {
+    const booking: ImportRecord = {
+      sourceType: 'booking',
+      sourceId: '234502',
+      collection: 'bookings',
+      data: {
+        date: null,
+        category: 'Lidgeld',
+        amount: 45,
+        status: 'confirmed',
+      },
+      references: [],
+    };
+    const dryRun = await runPayloadRecords(payload, {
+      manifestId: '234-undated-booking-dry',
+      sourceTimestamp: '2026-12-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [booking],
+    });
+    expect(dryRun.summary.creates).toBe(1);
+
+    const applied = await applyPayloadRecord(
+      payload,
+      booking,
+      '234-undated-booking-apply',
+      false,
+    );
+    const repeated = await applyPayloadRecord(
+      payload,
+      booking,
+      '234-undated-booking-repeat',
+      false,
+    );
+    expect(applied.action).toBe('create');
+    expect(repeated.action).toBe('unchanged');
+    const mapping = (
+      await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'booking' } },
+            { sourceId: { equals: '234502' } },
+          ],
+        },
+        depth: 0,
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as { targetId: string };
+    const imported = await payload.findByID({
+      collection: 'bookings',
+      id: mapping.targetId,
+      depth: 0,
+      overrideAccess: true,
+    });
+    expect(imported).toMatchObject({ date: null, status: 'confirmed' });
+    const db = (payload.db as unknown as { drizzle: unknown }).drizzle;
+    await expect(
+      rollbackBookingDate({ db: db as never, payload, req: {} as never }),
+    ).rejects.toThrow('Cannot make booking dates required');
+    expect(
+      await payload.findByID({
+        collection: 'bookings',
+        id: mapping.targetId,
+        depth: 0,
+        overrideAccess: true,
+      }),
+    ).toMatchObject({ date: null, status: 'confirmed' });
+  }, 30_000);
+
+  it('allows absent booking links and privately retains supplied unresolved links', async () => {
+    const beforeBookings = (await payload.count({ collection: 'bookings' }))
+      .totalDocs;
+    const options = {
+      manifestId: '234-booking-optional-links',
+      sourceTimestamp: '2026-12-01T00:00:00Z',
+      environment: 'local',
+      dryRun: true,
+      records: [
+        {
+          sourceType: 'booking',
+          sourceId: '234510',
+          collection: 'bookings',
+          data: {
+            date: '2025-01-15T00:00:00.000Z',
+            category: 'Lidgeld',
+            amount: 20,
+            status: 'paid',
+          },
+        },
+        {
+          sourceType: 'booking',
+          sourceId: '234511',
+          collection: 'bookings',
+          data: {
+            date: '2025-01-16T00:00:00.000Z',
+            category: 'Lidgeld',
+            amount: 25,
+            status: 'paid',
+          },
+          references: [
+            {
+              field: 'player',
+              sourceType: 'drupal-user-player',
+              sourceId: '9001',
+              targetCollection: 'players',
+            },
+            {
+              field: 'match',
+              sourceType: 'match',
+              sourceId: '9002',
+              targetCollection: 'matches',
+            },
+          ],
+        },
+      ] as ImportRecord[],
+    };
+    const result = await runPayloadRecords(payload, options);
+
+    expect(result.summary).toMatchObject({
+      seen: 2,
+      creates: 1,
+      skipped: 1,
+      unresolvedReferences: 2,
+      errors: 0,
+    });
+    expect(result.summary.unresolved).toEqual([
+      {
+        sourceType: 'booking',
+        sourceId: '234511',
+        field: 'player',
+        targetType: 'drupal-user-player',
+        targetId: '9001',
+      },
+      {
+        sourceType: 'booking',
+        sourceId: '234511',
+        field: 'match',
+        targetType: 'match',
+        targetId: '9002',
+      },
+    ]);
+    const persistedRun = (
+      await payload.find({
+        collection: 'import-runs',
+        where: { runId: { equals: result.runId } },
+        limit: 1,
+        depth: 0,
+        overrideAccess: true,
+      })
+    ).docs[0] as unknown as { summary: { unresolved: unknown[] } };
+    expect(persistedRun.summary.unresolved).toEqual(result.summary.unresolved);
+    expect((await payload.count({ collection: 'bookings' })).totalDocs).toBe(
+      beforeBookings,
+    );
+    expect(
+      (
+        await payload.find({
+          collection: 'source-records',
+          where: { sourceType: { equals: 'booking' } },
+          depth: 0,
+          overrideAccess: true,
+        })
+      ).docs.some(
+        (mapping) =>
+          typeof mapping.sourceId === 'string' &&
+          ['234510', '234511'].includes(mapping.sourceId),
+      ),
+    ).toBe(false);
   }, 30_000);
 });
