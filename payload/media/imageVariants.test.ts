@@ -22,6 +22,13 @@ async function syntheticImage(width: number, height: number) {
     .toBuffer();
 }
 
+function syntheticAnimatedGif() {
+  return Buffer.from(
+    'R0lGODlhAQABAIAAAAAAAP///yH5BAABAAAALAAAAAABAAEAAAICRAEAIfkEAAEAAAAsAAAAAAEAAQAAAgJMAQA7',
+    'base64',
+  );
+}
+
 describe('responsive media image variants', () => {
   it('creates uncropped WebP sizes, preserves source identity, and repeats deterministically', async () => {
     const data = await syntheticImage(2000, 1000);
@@ -92,12 +99,41 @@ describe('responsive media image variants', () => {
   });
 
   it('retains the original dimensions when it is narrower than the first size', async () => {
+    const data = await syntheticImage(320, 160);
     await expect(
       createResponsiveImageVariants({
         sourceId: 'drupal-file:tiny',
-        data: await syntheticImage(320, 160),
+        data,
       }),
     ).resolves.toEqual([]);
+  });
+
+  it('rejects a truncated small image even when its metadata is readable', async () => {
+    const completeImage = await syntheticImage(320, 160);
+    const truncatedImage = completeImage.subarray(0, completeImage.length - 20);
+
+    await expect(sharp(truncatedImage).metadata()).resolves.toMatchObject({
+      width: 320,
+      height: 160,
+    });
+    await expect(
+      createResponsiveImageVariants({
+        sourceId: 'drupal-file:truncated-small',
+        data: truncatedImage,
+      }),
+    ).rejects.toThrow('complete image');
+  });
+
+  it('rejects animated images instead of flattening them into one variant', async () => {
+    const data = syntheticAnimatedGif();
+    await expect(sharp(data).metadata()).resolves.toMatchObject({ pages: 2 });
+
+    await expect(
+      createResponsiveImageVariants({
+        sourceId: 'drupal-file:animated',
+        data,
+      }),
+    ).rejects.toThrow('still image');
   });
 
   it('preserves portrait proportions without cropping', async () => {
@@ -109,6 +145,36 @@ describe('responsive media image variants', () => {
     expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([
       { width: 480, height: 960 },
       { width: 960, height: 1920 },
+    ]);
+  });
+
+  it('applies EXIF orientation before sizing responsive variants', async () => {
+    const data = await sharp({
+      create: {
+        width: 1200,
+        height: 600,
+        channels: 3,
+        // Sharp's RGB input object names these required keys r, g, and b.
+        // eslint-disable-next-line id-length
+        background: { r: 27, g: 91, b: 143 },
+      },
+    })
+      .jpeg()
+      .withMetadata({ orientation: 6 })
+      .toBuffer();
+
+    await expect(sharp(data).metadata()).resolves.toMatchObject({
+      width: 1200,
+      height: 600,
+      orientation: 6,
+    });
+    const variants = await createResponsiveImageVariants({
+      sourceId: 'drupal-file:oriented',
+      data,
+    });
+
+    expect(variants.map(({ width, height }) => ({ width, height }))).toEqual([
+      { width: 480, height: 960 },
     ]);
   });
 

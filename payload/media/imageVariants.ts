@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Metadata } from 'sharp';
 
 export const RESPONSIVE_IMAGE_WIDTHS = [480, 960, 1600] as const;
 export const RESPONSIVE_IMAGE_QUALITY = 80;
@@ -27,7 +27,13 @@ export async function createResponsiveImageVariants(input: {
     throw new TypeError('Image data is required for image variants');
   }
 
-  const metadata = await sharp(input.data).metadata();
+  const metadata: Metadata = await sharp(input.data, { failOn: 'warning' })
+    .metadata()
+    .catch((error: unknown) => {
+      throw new TypeError('Image data must be a readable, complete image', {
+        cause: error,
+      });
+    });
   if (
     !metadata.width ||
     !metadata.height ||
@@ -37,6 +43,17 @@ export async function createResponsiveImageVariants(input: {
       'A readable, still image is required for image variants',
     );
   }
+
+  // Metadata alone can succeed for a truncated image. Decode pixels even when
+  // the source is too small to produce a derivative so corrupt originals fail
+  // validation before a caller accepts them.
+  await sharp(input.data, { failOn: 'warning' })
+    .stats()
+    .catch((error: unknown) => {
+      throw new TypeError('Image data must be a readable, complete image', {
+        cause: error,
+      });
+    });
 
   const sourceWidth =
     metadata.orientation &&
