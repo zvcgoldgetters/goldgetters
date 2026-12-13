@@ -9,7 +9,15 @@ import { relationship } from './shared';
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
   admin: {
-    useAsTitle: 'date',
+    useAsTitle: 'category',
+    defaultColumns: [
+      'category',
+      'status',
+      'amount',
+      'date',
+      'season',
+      'player',
+    ],
   },
   access: createCollectionAccess({
     read: allowRolesOrActivePlayer(['administrator', 'treasurer']),
@@ -18,7 +26,13 @@ export const Bookings: CollectionConfig = {
     delete: isTreasurer,
   }),
   fields: [
-    { name: 'date', type: 'date', required: true },
+    {
+      name: 'date',
+      type: 'date',
+      admin: {
+        description: 'Leave blank for an open payment with no scheduled date.',
+      },
+    },
     { name: 'category', type: 'text' },
     { name: 'amount', type: 'number' },
     {

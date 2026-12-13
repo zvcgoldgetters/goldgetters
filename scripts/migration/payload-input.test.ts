@@ -130,6 +130,45 @@ describe('Payload importer input', () => {
       sourceType: 'booking',
       sourceId: '500',
       data: { category: 'Lidgeld', amount: -25, status: 'paid' },
+      references: [],
+    });
+    const linkedBooking = {
+      ...booking,
+      ['source_id']: '503',
+      references: [
+        {
+          field: 'player',
+          ['source_type']: 'drupal-user-player',
+          ['source_id']: '9001',
+          ['target_collection']: 'players',
+        },
+        {
+          field: 'match',
+          ['source_type']: 'match',
+          ['source_id']: '9002',
+          ['target_collection']: 'matches',
+        },
+      ],
+    };
+    expect((await load('bookings', [linkedBooking])).records[0]).toMatchObject({
+      sourceType: 'booking',
+      sourceId: '503',
+      references: [
+        { field: 'player', sourceId: '9001', targetCollection: 'players' },
+        { field: 'match', sourceId: '9002', targetCollection: 'matches' },
+      ],
+    });
+    const undatedOpenPayment = {
+      ...booking,
+      ['source_id']: '502',
+      data: { ...booking.data, date: null, status: 'confirmed' },
+    };
+    expect(
+      (await load('bookings', [undatedOpenPayment])).records[0],
+    ).toMatchObject({
+      sourceType: 'booking',
+      sourceId: '502',
+      data: { date: null, status: 'confirmed' },
     });
     await expect(
       load('bookings', [

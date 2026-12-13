@@ -103,7 +103,7 @@ def _unique_candidate(columns: list[str], choices: tuple[str, ...], table: str) 
     return matches[0]
 
 
-def _field_map(columns, rows, table, column) -> dict[int, str]:
+def _field_map(columns, rows, table, column, *, allow_blank: bool = False) -> dict[int, str]:
     entity = _idx(columns, table, "entity_id")
     deleted = _idx(columns, table, "deleted")
     value = _idx(columns, table, column)
@@ -113,6 +113,8 @@ def _field_map(columns, rows, table, column) -> dict[int, str]:
             continue
         nid = _parse_int(row[entity], f"{table}.entity_id")
         current = row[value].strip()
+        if not current and allow_blank:
+            continue
         if not current:
             raise ValueError(f"Blank value in {table}")
         if nid in result and result[nid] != current:
@@ -160,13 +162,20 @@ def _bookings(dump: bytes):
         "status": _field_map(columns, rows, "field_data_field_boeking_status", "field_boeking_status_value"),
         "type": _field_map(columns, rows, "field_data_field_boeking_type", "field_boeking_type_value"),
         "amount": _field_map(columns, rows, "field_data_field_boeking_bedrag", "field_boeking_bedrag_value"),
-        "date": _field_map(columns, rows, "field_data_field_boeking_datum", "field_boeking_datum_value"),
+        "date": _field_map(
+            columns,
+            rows,
+            "field_data_field_boeking_datum",
+            "field_boeking_datum_value",
+            allow_blank=True,
+        ),
         "category": _field_map(columns, rows, "field_data_field_boeking_categorie", "field_boeking_categorie_value"),
         "season": _reference_map(columns, rows, "field_data_field_boeking_seizoen", "field_boeking_seizoen_nid"),
         "player": _reference_map(columns, rows, "field_data_field_boeking_speler", "field_boeking_speler_uid"),
         "match": _reference_map(columns, rows, "field_data_field_boeking_wedstrijd", "field_boeking_wedstrijd_nid"),
     }
     output = []
+    date_status_mismatches = []
     for row in node:
         if row[type_i] != "boeking" or row[status_i] != "1":
             continue
@@ -192,11 +201,20 @@ def _bookings(dump: bytes):
         signed_number = float(signed)
         if not math.isfinite(signed_number):
             raise ValueError("Invalid booking amount")
+        source_date = maps["date"].get(nid)
+        undated_paid_mismatch = source_date is None and status_value == "1"
+        if undated_paid_mismatch:
+            date_status_mismatches.append({
+                "source_id": str(nid),
+                "source_status": "1",
+                "target_status": "confirmed",
+                "reason": "missing_date_means_unpaid",
+            })
         data: dict[str, object] = {
-            "date": _utc_date(_required_map(maps, "date", nid)),
+            "date": _utc_date(source_date) if source_date is not None else None,
             "category": category,
             "amount": signed_number,
-            "status": "paid" if status_value == "1" else "confirmed",
+            "status": "paid" if status_value == "1" and source_date is not None else "confirmed",
         }
         refs = []
         for field in ("season", "player", "match"):
@@ -208,7 +226,7 @@ def _bookings(dump: bytes):
                 refs.append({"field": field, "source_type": {"season": "season", "player": "drupal-user-player", "match": "match"}[field], "source_id": str(parsed), "target_collection": {"season": "seasons", "player": "players", "match": "matches"}[field]})
         changed = _parse_int(row[changed_i], "node.changed")
         output.append({"source_type": "booking", "source_id": str(nid), "updated_at": datetime.fromtimestamp(changed, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"), "data": data, "references": refs})
-    return output
+    return output, date_status_mismatches
 
 
 def _appearances(dump: bytes):
@@ -318,11 +336,20 @@ def _appearances(dump: bytes):
 
 
 def extract(dump: bytes):
-    bookings = _bookings(dump)
+    bookings, booking_date_status_mismatches = _bookings(dump)
     appearances, responses, appearance_reconciliation = _appearances(dump)
     report = {
         "booking_count": len(bookings),
-        "booking_status_map": {"1": "paid", "0": "confirmed (not yet paid; Payload has no unpaid state)"},
+        "booking_status_map": {
+            "1": "paid unless the date is missing; undated bookings are confirmed unpaid per the product rule",
+            "0": "confirmed unpaid",
+        },
+        "booking_reconciliation": {
+            "missing_date_count": sum(1 for row in bookings if row["data"]["date"] is None),
+            "undated_source_paid_status_mismatch_count": len(booking_date_status_mismatches),
+            # Source IDs are retained only in this private report for reconciliation.
+            "private_review_items": booking_date_status_mismatches,
+        },
         "expense_count": sum(1 for row in bookings if row["data"]["amount"] < 0),
         "income_count": sum(1 for row in bookings if row["data"]["amount"] > 0),
         "rsvp_response_counts": dict(sorted(responses.items())),

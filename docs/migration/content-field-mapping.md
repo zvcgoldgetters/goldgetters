@@ -35,7 +35,7 @@ This document contains schema metadata only; no source row values or secrets are
 | `blikvanger`       | `field_blikvanger_afbeelding`      | `image`                   |           1 |           no | upload (media)                         |
 | `boeking`          | `field_boeking_bedrag`             | `number_decimal`          |           1 |          yes | review source type                     |
 | `boeking`          | `field_boeking_categorie`          | `list_text`               |           1 |           no | select or relationship (review values) |
-| `boeking`          | `field_boeking_datum`              | `date`                    |           1 |          yes | date                                   |
+| `boeking`          | `field_boeking_datum`              | `date`                    |           1 |          yes | optional for open payments             |
 | `boeking`          | `field_boeking_opmerking`          | `text`                    |           1 |           no | text                                   |
 | `boeking`          | `field_boeking_seizoen`            | `node_reference`          |           1 |          yes | review source type                     |
 | `boeking`          | `field_boeking_speler`             | `user_reference`          |           1 |          yes | review source type                     |
