@@ -332,12 +332,22 @@ S3 storage is disabled by default. To enable it in an approved environment, set
 `S3_ENABLED=true`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, and
 `S3_SECRET_ACCESS_KEY`. `S3_ENDPOINT` is an optional HTTPS URL for an S3-compatible service;
 when set, path-style requests are used. Partial or invalid configuration stops
-startup. Keep the bucket private and prevent public bucket policies. Payload's
-existing media access controls continue to govern file requests.
+startup. Keep the bucket private and prevent public bucket policies and direct
+public object access. The approved delivery policy is application-controlled:
+the application may return image bytes only when a published content record or
+album references them, after checking publication and that reference. Media
+items are not individually published, so unreferenced media is not public.
+PDFs, videos, and other files continue to require access-controlled requests
+unless separately approved. Do not expose a public bucket URL or make the
+Payload Media collection read access public to implement this path.
 
 Enabling the adapter switches media reads and writes to the bucket; it does not
 copy existing local uploads. Inventory and copy existing uploads and verify the
 files and permissions in a non-production environment before enabling it. This
-configuration does not implement Drupal media import, deduplication, or public
-image delivery; those remain in #94. Never put credentials or private export
-paths in the repository.
+adapter does not implement Drupal media import, deduplication, image variants,
+or the application-controlled delivery path; these remain in #94. Until an
+isolated test proves approved published-image delivery and denial for anonymous
+private files, wrong-role requests, and direct object URLs, public delivery is
+not implemented. Image dimensions, crop behavior, and output quality remain
+unresolved and must be approved before generating variants. Never put
+credentials or private export paths in the repository.
