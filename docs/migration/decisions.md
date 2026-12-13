@@ -78,7 +78,10 @@
 - Convert article, report, and preview HTML to Lexical.
 - Keep original Drupal HTML as a hidden migration backup where practical.
 - Deduplicate media by Drupal file ID/path/checksum.
-- Store public images and albums on S3 with public delivery; keep private files private.
+- Store all media in a private S3-compatible bucket; do not expose the bucket or direct object URLs publicly.
+- An application-controlled delivery path may serve image assets only when a published content record or album references them. Since Media items are not individually published, the path must verify the published parent and its reference before returning bytes; unreferenced media is not public. PDFs, videos, and all other files remain access-controlled unless separately approved.
+- Preserve Drupal file IDs, source paths, checksums, and references in the private manifest/reconciliation so repeated planning and import can be verified without losing source identity.
+- No image transformation presets (dimensions, crop mode, or output quality) are specified in the reviewed migration documents. Agree those before implementing generated variants; do not infer them from excluded Drupal caches or generated image styles.
 
 ## Historical appearances
 
