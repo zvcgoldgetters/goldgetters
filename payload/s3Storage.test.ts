@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createMediaStorage } from './s3Storage';
+import { Media } from './collections/Media';
 
 const settings = {
   ['S3_ENABLED']: 'true',
@@ -68,5 +69,50 @@ describe('media storage configuration', () => {
       .filter(Boolean);
     expect(fieldNames).toContain('_objectKey');
     expect(fieldNames).toContain('prefix');
+  });
+
+  it('keeps native Payload image sizes when S3 storage is enabled', async () => {
+    const mediaUpload = Media.upload;
+    if (!mediaUpload || typeof mediaUpload !== 'object') {
+      throw new Error(
+        'Expected the media collection to be an upload collection',
+      );
+    }
+    const imageSizes = mediaUpload.imageSizes;
+    expect(imageSizes).toEqual([
+      {
+        name: 'w480',
+        width: 480,
+        height: undefined,
+        withoutEnlargement: true,
+        formatOptions: { format: 'webp', options: { quality: 80 } },
+      },
+      {
+        name: 'w960',
+        width: 960,
+        height: undefined,
+        withoutEnlargement: true,
+        formatOptions: { format: 'webp', options: { quality: 80 } },
+      },
+      {
+        name: 'w1600',
+        width: 1600,
+        height: undefined,
+        withoutEnlargement: true,
+        formatOptions: { format: 'webp', options: { quality: 80 } },
+      },
+    ]);
+    const plugin = createMediaStorage(settings);
+    const config = await plugin({
+      collections: [
+        { slug: 'media', upload: { imageSizes }, fields: [], access: {} },
+      ],
+    } as never);
+
+    expect(config.collections?.[0].upload).toMatchObject({
+      disableLocalStorage: true,
+      imageSizes,
+    });
+    expect(mediaUpload).toMatchObject({ crop: false, focalPoint: false });
   });
 });
