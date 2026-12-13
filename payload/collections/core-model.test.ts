@@ -566,6 +566,22 @@ describe('core Payload domain model', () => {
       type: 'select',
       options: ['planned', 'confirmed', 'cancelled', 'paid'],
     });
+    expect(findField(Bookings, 'category')).toMatchObject({
+      type: 'select',
+      options: [
+        'Lidgeld',
+        'Inschrijving',
+        'Licentie',
+        'Website',
+        'Zaalhuur',
+        'Sponsoring',
+        'Scheidsrechter',
+        'Kledij',
+        'Divers',
+        'Boete',
+        'Cadeau',
+      ],
+    });
     expect(Bookings.admin?.useAsTitle).toBe('category');
     expect(Bookings.admin?.defaultColumns).toEqual(
       expect.arrayContaining(['status', 'date']),
