@@ -170,6 +170,27 @@ Payload records, upload files, or verify a provider, privacy, or delivery.
 The synthetic-fixture label records the operator's selected mode; it is not
 independent proof of input provenance.
 
+Validate the structure of a **synthetic-only** paired database/media checkpoint
+manifest without contacting a provider or inspecting backup contents:
+
+```bash
+python3 scripts/migration/recovery_manifest.py /private/path/synthetic-pair.json
+```
+
+The version 1 contract requires one shared recovery-point identifier, distinct
+database and media checkpoint identifiers, UTC capture times, SHA-256 fields,
+application revision, schema fingerprint, migration identifiers, and a private
+access policy. Its backup, pairing, provider and restore evidence must remain
+`unverified`; a selected decision value is stored separately from its unverified
+provider state. Unresolved decisions must be explicit. The validator rejects
+unknown fields, duplicate identifiers and malformed metadata, bounds input to
+5 MiB and 25,000 media entries, and prints only structural status and fixed
+validation errors. It never writes the input or echoes manifest values. A
+`structure_valid_only` result does not establish that either backup exists, that
+the pair is consistent, that provider settings are correct, or that a restore
+works. Keep real manifests and reports outside Git; the fixtures in
+`test_recovery_manifest.py` contain synthetic values only.
+
 The Python checkpoint validates private artifacts and produces a preparation
 report:
 
