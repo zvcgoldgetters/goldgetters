@@ -1,4 +1,6 @@
+import { Readable } from 'node:stream';
 import { describe, expect, it } from 'vitest';
+import { applyPrivateMediaResponseHeaders } from './media/privateMediaResponseHeaders';
 import { createMediaStorage } from './s3Storage';
 import { Media } from './collections/Media';
 
@@ -9,6 +11,30 @@ const settings = {
   ['S3_ACCESS_KEY_ID']: 'test-key',
   ['S3_SECRET_ACCESS_KEY']: 'test-secret',
 };
+
+type S3StaticHandler = (
+  req: {
+    headers: Headers;
+    payload: { logger: { error: (error: unknown) => void } };
+  },
+  args: {
+    doc: Record<string, unknown>;
+    params: { collection: string; filename: string };
+  },
+) => Promise<Response>;
+
+type CreateS3Adapter = (options: {
+  bucket: string;
+  config: Record<string, never>;
+  getStorageClient: () => unknown;
+  signedDownloads: false;
+}) => (args: {
+  collection: {
+    fields: unknown[];
+    slug: string;
+    upload: { modifyResponseHeaders: typeof applyPrivateMediaResponseHeaders };
+  };
+}) => { staticHandler: S3StaticHandler };
 
 describe('media storage configuration', () => {
   it('leaves local storage in place while keeping storage fields in schema when disabled', async () => {
@@ -115,4 +141,59 @@ describe('media storage configuration', () => {
     });
     expect(mediaUpload).toMatchObject({ crop: false, focalPoint: false });
   });
+
+  it.each([
+    { headers: new Headers(), status: 200 },
+    { headers: new Headers({ range: 'bytes=0-1' }), status: 206 },
+    {
+      headers: new Headers({ ['if-none-match']: '"synthetic-etag"' }),
+      status: 304,
+    },
+  ])(
+    'prevents caching S3 file responses with status $status',
+    async ({ headers, status }) => {
+      const { createS3Adapter } =
+        (await import('../node_modules/@payloadcms/storage-s3/dist/adapter.js')) as unknown as {
+          createS3Adapter: CreateS3Adapter;
+        };
+      const adapter = createS3Adapter({
+        bucket: 'synthetic-bucket',
+        config: {},
+        getStorageClient: () => ({
+          getObject: () =>
+            Promise.resolve({ ['Body']: Readable.from(['synthetic']) }),
+          headObject: () =>
+            Promise.resolve({
+              ['ContentLength']: 9,
+              ['ContentType']: 'image/webp',
+              ['ETag']: '"synthetic-etag"',
+            }),
+        }),
+        signedDownloads: false,
+      })({
+        collection: {
+          fields: [],
+          slug: 'media',
+          upload: { modifyResponseHeaders: applyPrivateMediaResponseHeaders },
+        },
+      });
+      const response = await adapter.staticHandler(
+        {
+          headers,
+          payload: { logger: { error: () => undefined } },
+        },
+        {
+          doc: { id: 'synthetic-media' },
+          params: { collection: 'media', filename: 'w480_synthetic.webp' },
+        },
+      );
+
+      expect(response.status).toBe(status);
+      expect(response.headers.get('cache-control')).toBe(
+        'private, no-store, max-age=0',
+      );
+      expect(response.headers.get('cdn-cache-control')).toBe('no-store');
+      expect(response.headers.get('surrogate-control')).toBe('no-store');
+    },
+  );
 });

@@ -7,6 +7,8 @@ import {
 } from '../access/roles';
 import { immutableOwnerField } from './shared';
 import { validateMediaImageUpload } from '../media/validateMediaImageUpload';
+import { readPublishedMedia } from '../access/publishedMedia';
+import { applyPrivateMediaResponseHeaders } from '../media/privateMediaResponseHeaders';
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -15,7 +17,7 @@ export const Media: CollectionConfig = {
     hidden: hideFromAdminUnlessRoles(['administrator', 'editor']),
   },
   access: createCollectionAccess({
-    read: isEditorial,
+    read: readPublishedMedia,
     create: isEditorial,
     update: allowEditorialOwnerOrAdmin('uploadedBy'),
     delete: allowEditorialOwnerOrAdmin('uploadedBy'),
@@ -26,6 +28,7 @@ export const Media: CollectionConfig = {
   upload: {
     crop: false,
     focalPoint: false,
+    modifyResponseHeaders: applyPrivateMediaResponseHeaders,
     imageSizes: [480, 960, 1600].map((width) => ({
       name: `w${width}`,
       width,
