@@ -132,8 +132,18 @@ quality 80, no crop, and no enlargement; Payload can emit same-dimension
 derivatives for a small original, duplicating storage. Before any real import,
 the native configuration must be reviewed/merged and the importer must enforce
 source-byte, decoded-pixel/dimension, processing-time, and concurrency bounds.
-The existing planner's 100 MiB per-source cap only limits input bytes. No S3
-upload, privacy, access-control or delivery behavior is verified here.
+The planner's 100 MiB per-source cap only limits input bytes. The synthetic
+unit-tested `media_safety.py` helpers define conservative defaults for source
+bytes, width/height, decoded pixel count, a cooperative processing deadline,
+and active-work/queue bounds. They are not wired into an importer or Payload's
+image decoder. The importer must read image dimensions through its selected
+decoder and reject over-limit inputs before decoding; check the deadline during
+processing and stop the worker on timeout; and acquire a `MediaWorkSlots`
+slot around processing. These helpers cannot interrupt a stuck native decoder,
+so importer wiring must run decoding in a worker that can be terminated. The
+limits are technical defaults for review, not a verified capacity target, and
+must be checked against the non-production environment before real uploads.
+No S3 upload, privacy, access-control or delivery behavior is verified here.
 
 The Python checkpoint validates private artifacts and produces a preparation
 report:
