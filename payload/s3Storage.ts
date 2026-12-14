@@ -19,6 +19,7 @@ export function createMediaStorage(
       bucket: '',
       collections: { media: {} },
       config: {},
+      signedDownloads: false,
     });
   }
   if (enabled !== 'true') {
@@ -43,6 +44,7 @@ export function createMediaStorage(
     alwaysInsertFields: true,
     bucket,
     collections: { media: {} },
+    signedDownloads: false,
     config: {
       region,
       credentials: { accessKeyId, secretAccessKey },

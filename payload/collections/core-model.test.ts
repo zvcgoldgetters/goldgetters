@@ -20,6 +20,7 @@ import {
   userRoles,
   type UserRole,
 } from '../access/roles';
+import { readPublishedMedia } from '../access/publishedMedia';
 import { clubSettings } from '../globals/ClubSettings';
 import { Albums } from './Albums';
 import { Bookings } from './Bookings';
@@ -220,8 +221,10 @@ describe('core Payload domain model', () => {
       [Reports, 'owner'],
       [Previews, 'owner'],
       [Albums, 'owner'],
-      [Media, 'uploadedBy'],
     ] as const;
+
+    expect(Media.access?.read).toBe(readPublishedMedia);
+    expect(Media.access?.create).toBe(isEditorial);
 
     draftCollections.forEach((collection) => {
       expect(collection.access?.read).toBe(isEditorial);
