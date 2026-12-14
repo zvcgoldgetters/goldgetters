@@ -9,7 +9,7 @@ This directory is the durable record of the Drupal 7 to Payload migration. GitHu
 - Payload is the eventual source of truth after cutover.
 - The new public frontend uses the current Goldgetters design, not the Drupal theme.
 - Media will be stored in private S3-compatible storage. The application may deliver image assets referenced by explicitly published content or albums; other file types remain access-controlled unless separately approved.
-- RSVP supports matches, training sessions, and tournaments.
+- The full RSVP workflow for matches, training sessions, and tournaments is post-launch (M8). During launch, use the manual `Matches.appearances` field and import only the approved historical `yes`-response projection into appearances; see [historical appearances](decisions.md#historical-appearances).
 - Klassement, forum, comments, league-wide imported matches, and advanced prediction features are deferred.
 
 ## Source material
