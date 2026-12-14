@@ -1,5 +1,7 @@
 # RSVP migration and replacement
 
+> **Release scope:** The complete RSVP workflow described here is post-launch work in M8, not a launch dependency. For launch, use manually maintained `Matches.appearances` and import only the approved historical `yes`-response projection documented in [decisions.md](decisions.md#historical-appearances). This document preserves the future design; it does not authorize launch-time RSVP features or email sends.
+
 ## Legacy findings
 
 The Drupal RSVP module is a complete attendance workflow, not merely a yes/no field. The dump contains approximately 558 RSVP events and 13,826 invitation/response rows.

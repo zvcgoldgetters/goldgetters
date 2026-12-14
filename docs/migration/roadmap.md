@@ -23,7 +23,7 @@
 
 ## M2 - Payload domain model
 
-- Create collections for users, players, teams, venues, leagues, seasons, matches, generic team events, reports, previews, news, albums, media, bookings, RSVP events, and RSVP responses.
+- Create collections for users, players, teams, venues, leagues, seasons, matches, reports, previews, news, albums, media, and bookings. RSVP events and responses are deferred to M8.
 - Create `club-settings` Global.
 - Add source ID fields and import metadata.
 - Model match event records for goals, assists, yellow cards, and red cards.
@@ -41,7 +41,7 @@
 - Import content entities.
 - Import match events and verify goal, assist, card, appearance, and statistics relationships.
 - Import finance.
-- Import RSVP history.
+- Import the approved historical RSVP `yes`-response projection into `Matches.appearances`; do not import the deferred interactive RSVP workflow.
 - Add incremental watermark handling.
 - Add retry, resumability, rate limiting, and failure isolation.
 - Add importer unit/integration tests using a sanitized fixture export.
@@ -51,9 +51,9 @@
 - Configure S3 through environment variables.
 - Upload and deduplicate referenced media.
 - Configure image sizes and public/private access.
-- Configure SMTP through environment variables.
+- Configure SMTP through environment variables for the launch contact form and Payload password-reset email to imported accounts.
 - Add environment validation and backups.
-- Configure email templates, delivery logging, and failed-delivery handling.
+- Verify launch contact-form and password-reset delivery, transport security, privacy-safe failure handling, and monitoring; repository adapter wiring is not evidence that runtime SMTP is configured or verified.
 - Configure deployment, database migrations, scheduled jobs, and monitoring.
 
 ## M5 - Public frontend
@@ -61,13 +61,6 @@
 - Connect news route.
 - Build team page with core/reserve player lists.
 - Build matches and match detail pages.
-- Build RSVP response flow.
-- Build authenticated member area for invitations and response history.
-- Build secure unauthenticated RSVP invitation-link flow.
-- Build organizer RSVP dashboard grouped by yes, maybe, no, and unanswered.
-- Build organizer workflows for invite review, sending, resending, adding reserves, and removing invitees.
-- Build cancellation, rescheduling, response deadlines, and optional reminders.
-- Decide and implement separate post-game actual-attendance confirmation if required for official appearances.
 - Build photo albums.
 - Build statistics from Payload data.
 - Build private finance/admin workflows where required.
@@ -80,7 +73,7 @@
 - Add redirects from important Drupal paths.
 - Add dynamic metadata.
 - Add route coverage and broken-link checks.
-- Validate query-string routes, contextual View routes, RSVP token routes, feeds, and pagination URLs.
+- Validate query-string routes, contextual View routes, feeds, and pagination URLs.
 - Generate sitemap and robots configuration for the new site.
 
 ## M7 - Validation and cutover
@@ -88,10 +81,19 @@
 - Compare record counts and relationships.
 - Validate media and URLs.
 - Test roles and private data.
-- Test RSVP tokens, notifications, reminders, cancellation, and rescheduling.
+- Validate the historical `Matches.appearances` projection and its reconciliation under #234; RSVP tokens and workflow behavior remain M8.
 - Test importer reruns, incremental imports, retries, and failure recovery.
 - Run focused and full automated tests, including route and accessibility checks.
 - Perform delta and final imports.
 - Reconcile post-freeze changes and manually review unresolved records.
 - Switch traffic and keep Drupal read-only for rollback.
 - Monitor errors, email delivery, redirects, and data integrity after launch.
+
+## M8 - Post-launch
+
+- Implement RSVP and team-event collections (#85).
+- Build the player RSVP experience and secure invitation-link response flow (#98).
+- Build the organizer RSVP dashboard and invite, reminder, cancellation, and rescheduling workflows (#99).
+- Decide whether opening RSVPs sends email and how public confirmed attendance is displayed (#204).
+- Add RSVP invitation, response, cancellation, rescheduling, and reminder templates, approved recipient rules, trusted response URLs, scoped/expiring tokens, safe delivery logging, and retry/monitoring behavior (#204; PR #262 is preparatory only and sends no email).
+- Add RSVP route, token, notification, privacy, and authorization tests. Keep responses and private comments restricted.

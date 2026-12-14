@@ -83,6 +83,11 @@
 - Preserve Drupal file IDs, source paths, checksums, and references in the private manifest/reconciliation so repeated planning and import can be verified without losing source identity.
 - No image transformation presets (dimensions, crop mode, or output quality) are specified in the reviewed migration documents. Agree those before implementing generated variants; do not infer them from excluded Drupal caches or generated image styles.
 
+## RSVP release scope
+
+- The interactive RSVP workflow is deferred to the existing M8 post-launch milestone. This includes RSVP event/response collections, member and organizer interfaces, secure invitation links and tokens, notification triggers/templates, RSVP-specific security and delivery tests, reminders, cancellation, and rescheduling. Do not treat the workflow design in [rsvp.md](rsvp.md) as launch scope.
+- For launch, continue using the manually maintained `Matches.appearances` field. Import only the approved historical `yes`-response projection described below; `yes` is an attendance proxy, not verified attendance. The post-launch RSVP workflow must not block launch frontend or Payload work.
+
 ## Historical appearances
 
 - For the agreed historical migration, RSVP response `yes` is imported to `Matches.appearances` as a proxy for attendance. This represents the user's chosen approximation and is not evidence that the player attended. `no`, `maybe`, and `none` do not create an appearance.
