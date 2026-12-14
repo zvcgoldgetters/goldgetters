@@ -15,6 +15,8 @@ from collections import defaultdict
 from pathlib import Path, PurePosixPath
 
 from inventory import archive_paths_for_uri
+from media_safety import FatalMediaCleanupError, MediaLimits, MediaWorkSlots
+from media_worker import CLEANUP_WAIT_SECONDS, MediaWorkerError, inspect_image_bytes
 
 MAX_MEDIA_BYTES = 100 * 1024 * 1024
 NATIVE_IMAGE_WIDTHS = (480, 960, 1600)
@@ -127,6 +129,82 @@ def plan_media(inventory: dict, archive_path: Path) -> dict:
             'planned_objects': len(objects),
             'issues': len(issues),
             'dangling_references': len(dangling),
+        },
+    }
+
+
+def validate_planned_images(plan: dict, archive_path: Path) -> dict:
+    """Fully decode each planned synthetic image in a terminable worker."""
+    limits = MediaLimits()
+    slots = MediaWorkSlots(limits)
+    validated = []
+    issues = []
+    skipped = []
+    with tarfile.open(archive_path, 'r:gz') as archive:
+        for obj in plan['objects']:
+            source_ids = [str(source['fid']) for source in obj['sources']]
+            if not obj['mime'].startswith('image/'):
+                skipped.append({'source_ids': source_ids, 'reason': 'non_image'})
+                continue
+            try:
+                member = archive.getmember(obj['sources'][0]['archive_path'])
+                if not member.isfile() or member.size > limits.max_source_bytes:
+                    raise MediaWorkerError('source is not a bounded regular archive file')
+                stream = archive.extractfile(member)
+                if stream is None:
+                    raise MediaWorkerError('source archive file cannot be read')
+                with stream:
+                    image_bytes = stream.read(limits.max_source_bytes + 1)
+                image = inspect_image_bytes(image_bytes, limits, slots)
+                validated.append({
+                    'source_ids': source_ids,
+                    'sha256': obj['sha256'],
+                    'width': image['width'],
+                    'height': image['height'],
+                    'frame_count': image['pages'],
+                    'pixels': image['pixels'],
+                    'fully_decoded': True,
+                })
+            except FatalMediaCleanupError:
+                raise
+            except (MediaWorkerError, OSError, ValueError, TimeoutError, KeyError, tarfile.TarError):
+                issues.append({
+                    'source_ids': source_ids,
+                    'reason': 'image_decode_or_resource_validation_failed',
+                })
+    return {
+        'synthetic_fixture_only': True,
+        'decoder': 'Sharp all-frame decode in a bounded subprocess',
+        'dry_run_only': True,
+        'payload_writes_performed': False,
+        'storage_writes_performed': False,
+        'deletions_performed': False,
+        'temporary_files_created': False,
+        'resource_limits': {
+            'max_source_bytes': limits.max_source_bytes,
+            'max_width_per_frame': limits.max_width,
+            'max_height_per_frame': limits.max_height,
+            'max_pixels_across_all_frames': limits.max_pixels,
+            'worker_deadline_seconds': limits.max_processing_seconds,
+            'cleanup_wait_seconds': CLEANUP_WAIT_SECONDS,
+            'max_workers_per_slot_set': limits.max_concurrent,
+            'admission_control_scope': 'one planner invocation; not shared across processes or invocations',
+            'javascript_heap_limit_mb': 256,
+            'native_memory_hard_cap': False,
+        },
+        'worker_deadline_scope': (
+            'starts before admission wait and covers child stdin transfer and processing after '
+            'launch; archive preparation, operating-system process creation, and report '
+            'serialization are outside the interruptible boundary; a failure path may add one '
+            'bounded cleanup wait'
+        ),
+        'validated_objects': validated,
+        'issues': issues,
+        'skipped_objects': skipped,
+        'summary': {
+            'validated_objects': len(validated),
+            'issues': len(issues),
+            'skipped_objects': len(skipped),
         },
     }
 
@@ -395,10 +473,17 @@ def main() -> int:
         type=Path,
         help='private non-production snapshot of Payload media and file source mappings',
     )
+    parser.add_argument(
+        '--validate-synthetic-images',
+        action='store_true',
+        help='fully decode synthetic images in a worker; use only with synthetic fixtures',
+    )
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     try:
         report = plan_media(json.loads(args.inventory.read_text()), args.archive)
+        if args.validate_synthetic_images:
+            report['image_validation'] = validate_planned_images(report, args.archive)
         if args.payload_state:
             payload_state = json.loads(args.payload_state.read_text())
             report['payload_reconciliation'] = reconcile_payload_media(
@@ -410,6 +495,9 @@ def main() -> int:
         with os.fdopen(fd, 'w', encoding='utf-8') as output:
             json.dump(report, output, indent=2, sort_keys=True)
             output.write('\n')
+    except FatalMediaCleanupError as error:
+        print(f'{error}; stopping media planning because worker exit is unconfirmed.', file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, TypeError, tarfile.TarError):
         print('Media planning failed; check the private inputs and output location.', file=sys.stderr)
         return 1

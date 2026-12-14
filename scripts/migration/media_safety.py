@@ -1,15 +1,16 @@
-"""Fail-closed resource checks for a future Drupal media importer.
+"""Fail-closed resource checks for the synthetic planner and future importer.
 
-These helpers are deliberately separate from the dry-run planner: they do not
-decode, transform, upload, or persist media. Callers must inspect dimensions
-with the same decoder that will process the image, then apply these limits
-before allocating decoded pixel buffers.
+These helpers validate byte counts, decoder metadata, elapsed time, and
+per-instance admission. They do not transform, upload, or persist media.
+Decoding must happen in a terminable worker, and the caller must check
+dimensions before full pixel buffers are allocated.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass
 from math import isfinite
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 from time import monotonic
 
 
@@ -46,6 +47,16 @@ class ImageDimensions:
     height: int
 
 
+class FatalMediaCleanupError(RuntimeError):
+    """A worker may still be alive; this slot set must not admit more work."""
+
+    def __init__(self, worker_pid: int, reason: str):
+        self.worker_pid = worker_pid
+        super().__init__(
+            f'Fatal media worker cleanup failure for pid {worker_pid}: {reason}'
+        )
+
+
 def validate_source_size(size_bytes: int, limits: MediaLimits) -> None:
     if isinstance(size_bytes, bool) or not isinstance(size_bytes, int) or size_bytes < 0:
         raise ValueError('source size must be a non-negative integer')
@@ -79,20 +90,71 @@ def validate_processing_time(started_at: float, limits: MediaLimits, now: float 
 
 
 class MediaWorkSlots:
-    """Bound active work and queue wait; always release the slot on exit."""
+    """Bound per-instance work; fatal cleanup permanently disables admission."""
 
     def __init__(self, limits: MediaLimits, queue_timeout_seconds: float | None = None):
         self._slots = BoundedSemaphore(limits.max_concurrent)
+        self._failure_lock = Lock()
+        self._fatal_failure: FatalMediaCleanupError | None = None
         self._queue_timeout = (
             limits.max_processing_seconds if queue_timeout_seconds is None else queue_timeout_seconds
         )
         if not _is_finite_number(self._queue_timeout) or self._queue_timeout <= 0:
             raise ValueError('queue_timeout_seconds must be a positive finite number')
 
-    def __enter__(self) -> MediaWorkSlots:
-        if not self._slots.acquire(timeout=self._queue_timeout):
+    def _acquire(self, timeout_seconds: float) -> None:
+        self._raise_if_failed()
+        if not _is_finite_number(timeout_seconds) or timeout_seconds <= 0:
+            raise TimeoutError('media processing deadline elapsed before admission')
+        if not self._slots.acquire(timeout=timeout_seconds):
             raise TimeoutError('media processing concurrency limit queue timed out')
+        try:
+            self._raise_if_failed()
+        except FatalMediaCleanupError:
+            self._slots.release()
+            raise
+
+    def _raise_if_failed(self) -> None:
+        with self._failure_lock:
+            failure = self._fatal_failure
+        if failure is not None:
+            raise FatalMediaCleanupError(
+                failure.worker_pid,
+                f'admission is disabled after an earlier cleanup failure: {failure}',
+            ) from failure
+
+    def _mark_failed(self, failure: FatalMediaCleanupError) -> None:
+        with self._failure_lock:
+            if self._fatal_failure is None:
+                self._fatal_failure = failure
+
+    @contextmanager
+    def hold(self, timeout_seconds: float | None = None):
+        """Hold a slot within both its queue limit and the caller's budget."""
+        if timeout_seconds is None:
+            effective_timeout = self._queue_timeout
+        else:
+            if not _is_finite_number(timeout_seconds) or timeout_seconds <= 0:
+                raise TimeoutError('media processing deadline elapsed before admission')
+            effective_timeout = min(self._queue_timeout, timeout_seconds)
+        self._acquire(effective_timeout)
+        retain_capacity = False
+        try:
+            yield self
+        except FatalMediaCleanupError as error:
+            self._mark_failed(error)
+            retain_capacity = True
+            raise
+        finally:
+            if not retain_capacity:
+                self._slots.release()
+
+    def __enter__(self) -> MediaWorkSlots:
+        self._acquire(self._queue_timeout)
         return self
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
-        self._slots.release()
+        if isinstance(exc, FatalMediaCleanupError):
+            self._mark_failed(exc)
+        else:
+            self._slots.release()

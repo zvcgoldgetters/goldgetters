@@ -132,18 +132,43 @@ quality 80, no crop, and no enlargement; Payload can emit same-dimension
 derivatives for a small original, duplicating storage. Before any real import,
 the native configuration must be reviewed/merged and the importer must enforce
 source-byte, decoded-pixel/dimension, processing-time, and concurrency bounds.
-The planner's 100 MiB per-source cap only limits input bytes. The synthetic
-unit-tested `media_safety.py` helpers define conservative defaults for source
-bytes, width/height, decoded pixel count, a cooperative processing deadline,
-and active-work/queue bounds. They are not wired into an importer or Payload's
-image decoder. The importer must read image dimensions through its selected
-decoder and reject over-limit inputs before decoding; check the deadline during
-processing and stop the worker on timeout; and acquire a `MediaWorkSlots`
-slot around processing. These helpers cannot interrupt a stuck native decoder,
-so importer wiring must run decoding in a worker that can be terminated. The
-limits are technical defaults for review, not a verified capacity target, and
-must be checked against the non-production environment before real uploads.
-No S3 upload, privacy, access-control or delivery behavior is verified here.
+The planner's 100 MiB per-source cap only limits input bytes. The unit-tested
+`media_safety.py` helpers define technical defaults for source bytes, per-frame
+dimensions, aggregate decoded pixels, processing time, and admission slots.
+The optional synthetic planner path uses these helpers with a terminable Sharp
+worker. They are not integrated into a Payload importer or upload flow. The
+worker deadline starts before slot admission and bounds queue wait, stdin
+transfer, and child processing after launch. Admission wait uses the smaller
+of its configured queue timeout and the remaining worker deadline. Failure
+cleanup gets at most one additional second to confirm the child has exited. If
+the kill or wait operation fails and exit remains unconfirmed, a fatal cleanup
+error stops the planner and permanently disables that slot set; the child may
+still be running and operator cleanup may be required. The report never claims
+that an unconfirmed worker was terminated. Archive reading/decompression,
+operating-system process creation, and report writing remain outside the
+interruptible boundary. A future importer must put its full preparation and
+decode pipeline behind an interruptible boundary before integration is
+approved.
+
+For **synthetic fixtures only**, `plan_drupal_media.py --validate-synthetic-images`
+now connects the plan to Sharp's all-frame metadata and decode path in a
+separate Node process. Aggregate pixel limits apply across every frame, and the
+planner rejects a file if any frame is corrupt. Image bytes travel through a
+private process pipe; the worker creates no temporary files. The only persisted
+artifact is the requested report, created with mode `0600` and never replaced.
+Results retain every Drupal file ID in a deduplicated plan group and explicitly
+report that no Payload or storage writes occurred. The worker's 256 MiB
+JavaScript heap setting is not a native-memory cap; pixel and byte limits do not
+prove a total process memory ceiling. Its semaphore is local to one planner
+invocation and does not coordinate concurrent processes. These defaults are
+unverified capacity safeguards, not an environment-tested memory or global
+concurrency guarantee. If cleanup cannot confirm worker exit, no further
+planner image work proceeds. Importer integration remains gated on a complete
+terminable preparation/decode boundary, shared admission control, and approved
+non-production capacity validation. This offline dry run does not import
+Payload records, upload files, or verify a provider, privacy, or delivery.
+The synthetic-fixture label records the operator's selected mode; it is not
+independent proof of input provenance.
 
 The Python checkpoint validates private artifacts and produces a preparation
 report:
