@@ -126,9 +126,19 @@ jobs:
         run: npm run ci
 
   migration-tests:
+    needs: setup
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - name: Restore node_modules
+        uses: actions/cache@v6
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
       - name: Run Python migration tests
         run: python3 -m unittest discover -s scripts/migration -p 'test_*.py'
 
