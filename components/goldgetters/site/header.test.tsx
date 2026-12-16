@@ -9,7 +9,7 @@ type NavItem = {
 
 const mocks = vi.hoisted(() => ({
   getSiteNavItems: vi.fn<() => NavItem[]>(() => [
-    { href: '/contact', label: 'contact' },
+    { href: '/contact', label: 'Contact' },
   ]),
 }));
 
@@ -38,7 +38,7 @@ describe('GoldgettersHeader', () => {
     cleanup();
     mocks.getSiteNavItems.mockReset();
     mocks.getSiteNavItems.mockReturnValue([
-      { href: '/contact', label: 'contact' },
+      { href: '/contact', label: 'Contact' },
     ]);
   });
 
@@ -49,14 +49,14 @@ describe('GoldgettersHeader', () => {
       name: 'Hoofdnavigatie',
     });
     expect(desktopNav.querySelectorAll('a')).toHaveLength(1);
-    expect(screen.getAllByRole('link', { name: 'contact' }).length).toBe(2);
+    expect(screen.getAllByRole('link', { name: 'Contact' }).length).toBe(2);
     expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
   });
 
   it('renders all enabled siteNavItems and toggles mobile menu when multiple items exist', () => {
     mocks.getSiteNavItems.mockReturnValue([
       { href: '/statistieken', label: 'statistieken' },
-      { href: '/contact', label: 'contact' },
+      { href: '/contact', label: 'Contact' },
     ]);
 
     render(<GoldgettersHeader />);

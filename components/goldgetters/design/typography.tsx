@@ -4,15 +4,17 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 export const displayTitleVariants = cva(
-  'max-w-full break-words font-display uppercase text-brand-ink',
+  'max-w-full break-words font-display text-brand-ink',
   {
     variants: {
       size: {
-        hero: 'text-[clamp(2.1rem,11vw,5.6rem)] leading-[0.9] tracking-[0.01em] sm:text-7xl lg:text-[clamp(7rem,15vh,8.5rem)]',
-        panel: 'text-[2rem] leading-[0.95]',
-        detail: 'text-[1.15rem] tracking-[0.05em]',
-        intro: 'text-[clamp(2.8rem,12vw,3.8rem)] leading-[0.92] sm:text-6xl',
-        callout: 'text-[clamp(2rem,4vw,3.2rem)] leading-[0.96]',
+        hero: 'text-[2rem] font-bold leading-[2.25rem] tracking-[-0.03em] sm:text-[4rem] sm:leading-[4.25rem] sm:tracking-[-0.035em]',
+        panel: 'text-[1.25rem] font-semibold leading-7 tracking-[-0.015em]',
+        detail: 'text-base font-semibold leading-6 tracking-[-0.005em]',
+        intro:
+          'text-[1.75rem] font-bold leading-[2.125rem] tracking-[-0.02em] sm:text-[2.5rem] sm:leading-[2.875rem] sm:tracking-[-0.03em]',
+        callout:
+          'text-[1.75rem] font-semibold leading-[2.125rem] tracking-[-0.02em]',
       },
       tone: {
         default: '',
@@ -73,23 +75,26 @@ export function BodyText({ className, size, tone, ...props }: BodyTextProps) {
   );
 }
 
-export const textLinkVariants = cva('transition-opacity hover:opacity-75', {
-  variants: {
-    variant: {
-      footer: 'font-medium text-brand-copy hover:text-brand-ink',
-      nav: 'rounded-full px-2.5 py-2 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-brand-control-foreground transition-colors hover:bg-brand-hover hover:text-brand-ink sm:px-4 sm:py-[0.65rem] sm:text-[0.75rem] sm:tracking-[0.22em]',
+export const textLinkVariants = cva(
+  'transition-colors duration-150 ease-out hover:opacity-80',
+  {
+    variants: {
+      variant: {
+        footer: 'font-medium text-brand-copy hover:text-brand-ink',
+        nav: 'rounded-lg px-2.5 py-2 text-sm font-normal tracking-[0.01em] text-brand-control-foreground transition-colors duration-150 ease-out hover:bg-brand-hover hover:text-brand-ink sm:px-3.5 sm:py-2',
+      },
+    },
+    defaultVariants: {
+      variant: 'nav',
     },
   },
-  defaultVariants: {
-    variant: 'nav',
-  },
-});
+);
 
 const wordmarkVariants = cva('min-w-0 text-gold', {
   variants: {
     variant: {
       header:
-        'max-w-[58vw] truncate text-base font-semibold uppercase tracking-[0.14em] sm:max-w-none sm:text-2xl sm:tracking-[0.18em]',
+        'max-w-[58vw] truncate font-display text-base font-bold tracking-[-0.02em] sm:max-w-none sm:text-xl',
     },
   },
   defaultVariants: {
@@ -107,7 +112,7 @@ export function Wordmark({ className, variant, ...props }: WordmarkProps) {
 }
 
 export const sectionLabelVariants = cva(
-  'max-w-full break-words text-[0.68rem] font-bold uppercase tracking-[0.16em] text-brand-muted sm:text-[0.72rem] sm:tracking-[0.28em]',
+  'max-w-full break-words text-xs font-normal tracking-[0.02em] text-brand-gold-ink sm:text-sm',
   {
     variants: {
       tone: {
@@ -126,5 +131,20 @@ type SectionLabelProps = React.HTMLAttributes<HTMLParagraphElement> &
 export function SectionLabel({ className, tone, ...props }: SectionLabelProps) {
   return (
     <p className={cn(sectionLabelVariants({ tone }), className)} {...props} />
+  );
+}
+
+export function MonoText({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span
+      className={cn(
+        'font-mono text-sm font-medium leading-5 tabular-nums text-brand-copy',
+        className,
+      )}
+      {...props}
+    />
   );
 }

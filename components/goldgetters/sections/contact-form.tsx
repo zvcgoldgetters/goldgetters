@@ -1,11 +1,12 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { ArrowRight, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import type { TurnstileRef } from '@/components/turnstile';
 import { Turnstile } from '@/components/turnstile';
 import { nl } from '@/lib/i18n/nl';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
+import { ContactFormNotice } from '@/components/goldgetters/design/contact-form-notice';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -19,7 +20,6 @@ import {
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import {
   Field,
   FieldError,
@@ -151,10 +151,7 @@ export function ContactForm() {
             <h2>{nl.contact.form.title}</h2>
           </DisplayTitle>
         </GoldgettersStack>
-        <Badge variant="outline" layout="note">
-          <ShieldCheck />
-          <span>{nl.contact.form.note}</span>
-        </Badge>
+        <ContactFormNotice>{nl.contact.form.note}</ContactFormNotice>
         <Separator />
       </GoldgettersCardHeader>
 

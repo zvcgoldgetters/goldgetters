@@ -3,17 +3,23 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-const goldgettersCardVariants = cva('relative overflow-hidden', {
-  variants: {
-    variant: {
-      default: '',
-      contact: '',
+const goldgettersCardVariants = cva(
+  'relative overflow-hidden rounded-2xl border border-border transition-colors duration-150 ease-out',
+  {
+    variants: {
+      variant: {
+        default: 'bg-card',
+        warm: 'bg-brand-surface-warm',
+        subtle: 'bg-brand-surface-subtle',
+        elevated: 'bg-card shadow-showcase',
+        contact: 'bg-brand-surface-warm',
+      },
+    },
+    defaultVariants: {
+      variant: 'default',
     },
   },
-  defaultVariants: {
-    variant: 'default',
-  },
-});
+);
 
 const goldgettersCardHeaderVariants = cva('gap-4 px-5 pt-5 sm:px-6 sm:pt-6');
 

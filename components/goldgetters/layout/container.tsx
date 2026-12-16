@@ -2,7 +2,7 @@ import React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-const goldgettersContainerVariants = cva('mx-auto w-full max-w-7xl', {
+const goldgettersContainerVariants = cva('mx-auto w-full max-w-6xl', {
   variants: {
     inset: {
       default: 'px-5 sm:px-8',

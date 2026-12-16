@@ -1,22 +1,29 @@
 import type { Metadata } from 'next';
-import { Barlow, Oswald } from 'next/font/google';
+import { Alata, Radio_Canada_Big, Red_Hat_Mono } from 'next/font/google';
 import './globals.css';
 import { GoldgettersShell } from '@/components/goldgetters/layout/shell';
 import { GoldgettersHeader } from '@/components/goldgetters/site/header';
 import { GoldgettersFooter } from '@/components/goldgetters/site/footer';
 import { buildDefaultMetadata } from '@/lib/seo';
 
-const sans = Barlow({
-  variable: '--font-sans',
+const sans = Alata({
+  variable: '--font-alata',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: '400',
   display: 'swap',
 });
 
-const display = Oswald({
-  variable: '--font-display',
+const display = Radio_Canada_Big({
+  variable: '--font-radio-canada-big',
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+  weight: ['600', '700'],
+  display: 'swap',
+});
+
+const mono = Red_Hat_Mono({
+  variable: '--font-red-hat-mono',
+  subsets: ['latin'],
+  weight: '500',
   display: 'swap',
 });
 
@@ -37,7 +44,9 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className={`${sans.variable} ${display.variable} antialiased`}>
+      <body
+        className={`${sans.variable} ${display.variable} ${mono.variable} antialiased`}
+      >
         <GoldgettersShell>
           <GoldgettersHeader />
           <main>{children}</main>
