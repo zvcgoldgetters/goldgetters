@@ -4,5 +4,5 @@ export const siteNavItems = [
   // { href: '/wedstrijden', label: 'wedstrijden' },
   // { href: '/fotos', label: "foto's" },
   // { href: '/statistieken', label: 'statistieken' },
-  { href: '/contact', label: 'contact' },
+  { href: '/contact', label: 'Contact' },
 ] as const;
