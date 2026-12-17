@@ -40,6 +40,23 @@ export type ImportRecord = {
   reconcileTeams?: boolean;
   requireExistingMapping?: boolean;
   additiveAppearances?: boolean;
+  replaceMatchEvents?: boolean;
+};
+
+type MatchEventInput = {
+  eventType: 'goal' | 'yellow-card' | 'red-card';
+  ownGoal: 'none' | 'goldgetters' | 'opponent';
+  minute?: number;
+  playerSourceId?: string;
+  assistPlayerSourceId?: string;
+};
+
+type ResolvedMatchEvent = {
+  eventType: 'goal' | 'yellow-card' | 'red-card';
+  ownGoal: 'none' | 'goldgetters' | 'opponent';
+  minute?: number;
+  player?: number;
+  assistPlayer?: number;
 };
 
 /** Fail rather than report a dry run successful if its rollback fails. */
@@ -248,6 +265,91 @@ async function guardProjectionRecord(
   }
 }
 
+async function resolveMatchEventReferences(
+  payload: Payload,
+  req: PayloadRequest,
+  events: MatchEventInput[],
+  unresolved: SourceReference[],
+): Promise<ResolvedMatchEvent[]> {
+  const playerCache = new Map<string, number | null>();
+  const resolvePlayerId = async (
+    sourceId: string,
+    field: 'player' | 'assistPlayer',
+  ): Promise<number | undefined> => {
+    if (playerCache.has(sourceId)) {
+      const cached = playerCache.get(sourceId) ?? null;
+      if (cached === null) {
+        unresolved.push({
+          field,
+          sourceType: 'drupal-user-player',
+          sourceId,
+          targetCollection: 'players',
+        });
+        return undefined;
+      }
+      return cached;
+    }
+    const refMapping = await findMapping(
+      payload,
+      req,
+      'drupal-user-player',
+      sourceId,
+    );
+    if (!refMapping || refMapping.targetCollection !== 'players') {
+      playerCache.set(sourceId, null);
+      unresolved.push({
+        field,
+        sourceType: 'drupal-user-player',
+        sourceId,
+        targetCollection: 'players',
+      });
+      return undefined;
+    }
+    const id = Number(refMapping.targetId);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      throw new Error('Invalid mapped target ID');
+    }
+    const target = await payload.find({
+      collection: 'players',
+      where: { id: { equals: id } },
+      limit: 1,
+      depth: 0,
+      req,
+      overrideAccess: true,
+    });
+    if (target.docs.length === 0) {
+      playerCache.set(sourceId, null);
+      unresolved.push({
+        field,
+        sourceType: 'drupal-user-player',
+        sourceId,
+        targetCollection: 'players',
+      });
+      return undefined;
+    }
+    playerCache.set(sourceId, id);
+    return id;
+  };
+
+  const resolvedEvents: ResolvedMatchEvent[] = [];
+  for (const rawEvent of events) {
+    const playerId = rawEvent.playerSourceId
+      ? await resolvePlayerId(rawEvent.playerSourceId, 'player')
+      : undefined;
+    const assistPlayerId = rawEvent.assistPlayerSourceId
+      ? await resolvePlayerId(rawEvent.assistPlayerSourceId, 'assistPlayer')
+      : undefined;
+    resolvedEvents.push({
+      eventType: rawEvent.eventType,
+      ownGoal: rawEvent.ownGoal,
+      ...(rawEvent.minute === undefined ? {} : { minute: rawEvent.minute }),
+      ...(playerId === undefined ? {} : { player: playerId }),
+      ...(assistPlayerId === undefined ? {} : { assistPlayer: assistPlayerId }),
+    });
+  }
+  return resolvedEvents;
+}
+
 async function resolveReferences(
   payload: Payload,
   req: PayloadRequest,
@@ -319,6 +421,14 @@ async function resolveReferences(
         targetCollection: 'matches',
       });
     }
+  }
+  if (record.replaceMatchEvents && Array.isArray(record.data.events)) {
+    data.events = await resolveMatchEventReferences(
+      payload,
+      req,
+      record.data.events as MatchEventInput[],
+      unresolved,
+    );
   }
   return { data, unresolved };
 }
@@ -776,9 +886,13 @@ export async function applyPayloadRecord(
     const blockingUnresolved = unresolved.filter(
       (reference) =>
         !(
-          record.additiveAppearances &&
-          reference.field === 'appearances' &&
-          reference.targetCollection === 'players'
+          (record.additiveAppearances &&
+            reference.field === 'appearances' &&
+            reference.targetCollection === 'players') ||
+          (record.replaceMatchEvents &&
+            (reference.field === 'player' ||
+              reference.field === 'assistPlayer') &&
+            reference.targetCollection === 'players')
         ),
     );
     const { data, retainedTeams } = await reconcileSeasonTeams(
@@ -789,7 +903,10 @@ export async function applyPayloadRecord(
       resolved,
     );
     const targetState =
-      mapping && blockingUnresolved.length === 0 && !record.additiveAppearances
+      mapping &&
+      blockingUnresolved.length === 0 &&
+      !record.additiveAppearances &&
+      !record.replaceMatchEvents
         ? await targetUnchanged(payload, req, record, mapping, data)
         : false;
     if (mapping && targetState === true) {
@@ -894,6 +1011,108 @@ export async function applyPayloadRecord(
         collection: 'matches',
         id: mapping.targetId,
         data: { appearances: desiredIds },
+        req,
+        overrideAccess: true,
+      });
+      if (beforeCommit && !dryRun) {
+        await beforeCommit(req, 'update', {
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+          unresolved,
+        });
+      }
+      await finishOwnedTransaction(req, sharedReq, dryRun);
+      return {
+        action: 'update',
+        unresolved,
+        retainedTeams: 0,
+        linkedPlayers: 0,
+        preservedPlayerLinks: 0,
+      } as const;
+    }
+    if (record.replaceMatchEvents && mapping) {
+      const current = await payload
+        .findByID({
+          collection: 'matches',
+          id: mapping.targetId,
+          depth: 0,
+          req,
+          overrideAccess: true,
+        })
+        .catch(() => null);
+      if (!current) {
+        if (!sharedReq) {
+          await killTransaction(req);
+        }
+        return {
+          action: 'skipped',
+          unresolved: [
+            {
+              field: 'match',
+              sourceType: record.sourceType,
+              sourceId: record.sourceId,
+              targetCollection: 'matches',
+            },
+          ],
+          reviewReason: 'mapped_match_missing',
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+        } as const;
+      }
+      const normalizeEvent = (item: unknown) => {
+        if (typeof item !== 'object' || item === null) {
+          return null;
+        }
+        const obj = item as Record<string, unknown>;
+        const player = readRelationId(obj, 'player');
+        const assistPlayer = readRelationId(obj, 'assistPlayer');
+        const minute = typeof obj.minute === 'number' ? obj.minute : null;
+        return {
+          eventType: typeof obj.eventType === 'string' ? obj.eventType : 'goal',
+          ownGoal: typeof obj.ownGoal === 'string' ? obj.ownGoal : 'none',
+          minute,
+          player: player === null ? null : Number(player),
+          assistPlayer: assistPlayer === null ? null : Number(assistPlayer),
+        };
+      };
+      const existingEvents = (
+        Array.isArray(current.events) ? current.events : []
+      )
+        .map(normalizeEvent)
+        .filter((item) => item !== null);
+      const desiredEvents = Array.isArray(data.events)
+        ? (data.events as ResolvedMatchEvent[])
+        : [];
+      const desiredNormalized = desiredEvents.map(normalizeEvent);
+      const unchanged =
+        existingEvents.length === desiredNormalized.length &&
+        JSON.stringify(existingEvents) === JSON.stringify(desiredNormalized);
+      if (unchanged) {
+        if (beforeCommit && !dryRun) {
+          await beforeCommit(req, 'unchanged', {
+            retainedTeams: 0,
+            linkedPlayers: 0,
+            preservedPlayerLinks: 0,
+            unresolved,
+          });
+          await finishOwnedTransaction(req, sharedReq, dryRun);
+        } else if (!sharedReq) {
+          await killTransaction(req);
+        }
+        return {
+          action: 'unchanged',
+          unresolved,
+          retainedTeams: 0,
+          linkedPlayers: 0,
+          preservedPlayerLinks: 0,
+        } as const;
+      }
+      await payload.update({
+        collection: 'matches',
+        id: mapping.targetId,
+        data: { events: desiredEvents },
         req,
         overrideAccess: true,
       });

@@ -224,6 +224,121 @@ describe('Payload importer input', () => {
       ]),
     ).rejects.toThrow('Invalid match appearance reference');
   });
+  it('validates match-events inputs and rejects invalid event combinations', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'match-events.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const load = async (records: object[]) => {
+      const content = JSON.stringify(records);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            sha256: createHash('sha256').update(content).digest('hex'),
+            size: Buffer.byteLength(content),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'staging',
+          ['manifest_path']: manifestPath,
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          collections: [{ name: 'match-events', path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+
+    const valid = {
+      ['source_type']: 'match',
+      ['source_id']: '259',
+      data: {
+        events: [
+          { eventType: 'goal', ownGoal: 'none' },
+          {
+            eventType: 'goal',
+            ownGoal: 'none',
+            minute: 48,
+            ['player_source_id']: '14',
+            ['assist_player_source_id']: '19',
+          },
+          { eventType: 'goal', ownGoal: 'goldgetters', minute: 50 },
+          {
+            eventType: 'yellow-card',
+            ownGoal: 'none',
+            minute: 55,
+            ['player_source_id']: '14',
+          },
+        ],
+      },
+      references: [],
+    };
+    expect((await load([valid])).records[0]).toMatchObject({
+      collection: 'matches',
+      requireExistingMapping: true,
+      replaceMatchEvents: true,
+    });
+
+    await expect(
+      load([
+        {
+          ...valid,
+          data: {
+            events: [
+              {
+                eventType: 'goal',
+                ownGoal: 'goldgetters',
+                ['assist_player_source_id']: '14',
+              },
+            ],
+          },
+        },
+      ]),
+    ).rejects.toThrow(
+      'Assists can only be recorded for goals or opponent own goals',
+    );
+    await expect(
+      load([
+        {
+          ...valid,
+          data: {
+            events: [
+              {
+                eventType: 'goal',
+                ownGoal: 'none',
+                minute: -1,
+              },
+            ],
+          },
+        },
+      ]),
+    ).rejects.toThrow('Invalid match event minute');
+    await expect(
+      load([
+        {
+          ...valid,
+          data: {
+            events: [
+              {
+                eventType: 'goal',
+                ownGoal: 'none',
+                ['player_source_id']: '14',
+                ['assist_player_source_id']: '14',
+              },
+            ],
+          },
+        },
+      ]),
+    ).rejects.toThrow('A player cannot assist their own goal');
+  });
   it('accepts a player team source reference but rejects user links and unknown fields', async () => {
     mkdirSync(directory, { recursive: true });
     const source = join(directory, 'players.json');
