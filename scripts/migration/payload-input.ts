@@ -5,6 +5,98 @@ import { resolve } from 'node:path';
 import { isUserRole } from '../../payload/access/roles';
 import type { ImportRecord } from './payload-adapter';
 
+function parseCanonicalPlayerId(value: unknown, errorMessage: string): string {
+  const id = required(value);
+  if (
+    !Number.isSafeInteger(Number(id)) ||
+    Number(id) <= 0 ||
+    String(Number(id)) !== id
+  ) {
+    throw new Error(errorMessage);
+  }
+  return id;
+}
+
+function parseEventMinute(rawMinute: unknown): number | undefined {
+  if (rawMinute === undefined || rawMinute === null) {
+    return undefined;
+  }
+  const maxMinute = 120;
+  if (
+    typeof rawMinute !== 'number' ||
+    !Number.isSafeInteger(rawMinute) ||
+    rawMinute < 0 ||
+    rawMinute > maxMinute
+  ) {
+    throw new Error('Invalid match event minute');
+  }
+  return rawMinute;
+}
+
+function parseMatchEventInput(rawEvent: unknown) {
+  if (!object(rawEvent)) {
+    throw new Error('Invalid match event');
+  }
+  const allowedEventKeys = new Set([
+    'eventType',
+    'ownGoal',
+    'minute',
+    'player_source_id',
+    'assist_player_source_id',
+  ]);
+  if (Object.keys(rawEvent).some((key) => !allowedEventKeys.has(key))) {
+    throw new Error('Unsupported match event field');
+  }
+  const eventType = required(rawEvent.eventType);
+  if (!['goal', 'yellow-card', 'red-card'].includes(eventType)) {
+    throw new Error('Invalid match event type');
+  }
+  const ownGoal =
+    rawEvent.ownGoal === undefined ? 'none' : required(rawEvent.ownGoal);
+  if (!['none', 'goldgetters', 'opponent'].includes(ownGoal)) {
+    throw new Error('Invalid match event ownGoal');
+  }
+  if (eventType !== 'goal' && ownGoal !== 'none') {
+    throw new Error('Own goal can only be set on goal events');
+  }
+  const minute = parseEventMinute(rawEvent.minute);
+  const playerSourceId =
+    rawEvent.player_source_id === undefined ||
+    rawEvent.player_source_id === null
+      ? undefined
+      : parseCanonicalPlayerId(
+          rawEvent.player_source_id,
+          'Invalid match event player reference',
+        );
+  const hasAssist =
+    rawEvent.assist_player_source_id !== undefined &&
+    rawEvent.assist_player_source_id !== null;
+  if (hasAssist && (eventType !== 'goal' || ownGoal === 'goldgetters')) {
+    throw new Error(
+      'Assists can only be recorded for goals or opponent own goals',
+    );
+  }
+  const assistPlayerSourceId = hasAssist
+    ? parseCanonicalPlayerId(
+        rawEvent.assist_player_source_id,
+        'Invalid match event assist reference',
+      )
+    : undefined;
+  if (
+    assistPlayerSourceId !== undefined &&
+    assistPlayerSourceId === playerSourceId
+  ) {
+    throw new Error('A player cannot assist their own goal');
+  }
+  return {
+    eventType,
+    ownGoal,
+    ...(minute === undefined ? {} : { minute }),
+    ...(playerSourceId === undefined ? {} : { playerSourceId }),
+    ...(assistPlayerSourceId === undefined ? {} : { assistPlayerSourceId }),
+  };
+}
+
 const supported = new Set([
   'teams',
   'venues',
@@ -16,6 +108,7 @@ const supported = new Set([
   'matches',
   'bookings',
   'match-appearances',
+  'match-events',
   'previews',
   'reports',
   'news',
@@ -341,6 +434,7 @@ export async function loadPayloadInput(configPath: string) {
       ['drupal-user-players', 'players'],
       ['drupal-users', 'users'],
       ['match-appearances', 'matches'],
+      ['match-events', 'matches'],
     ]);
     const name = collectionAliases.get(inputName) ?? inputName;
     const content = verified.get(resolve(required(collection.path)));
@@ -401,7 +495,8 @@ export async function loadPayloadInput(configPath: string) {
         (relationshipFields[name] ?? []).some(
           (field) =>
             Object.hasOwn(data as object, field) &&
-            !(name === 'players' && field === 'team' && data.team === null),
+            !(name === 'players' && field === 'team' && data.team === null) &&
+            !(inputName === 'match-events' && field === 'events'),
         )
       ) {
         throw new Error('Relationship values must use source references');
@@ -424,7 +519,11 @@ export async function loadPayloadInput(configPath: string) {
       ) {
         throw new Error('Invalid shirt number');
       }
-      if (name === 'matches' && inputName !== 'match-appearances') {
+      if (
+        name === 'matches' &&
+        inputName !== 'match-appearances' &&
+        inputName !== 'match-events'
+      ) {
         if (
           Object.keys(data).some(
             (field) =>
@@ -553,11 +652,14 @@ export async function loadPayloadInput(configPath: string) {
         throw new Error('Reserved user source type');
       }
       const specialAppearance = inputName === 'match-appearances';
-      const identity = JSON.stringify([
-        sourceType,
-        sourceId,
-        ...(specialAppearance ? ['appearances'] : []),
-      ]);
+      const specialMatchEvents = inputName === 'match-events';
+      const identityParts = [sourceType, sourceId];
+      if (specialAppearance) {
+        identityParts.push('appearances');
+      } else if (specialMatchEvents) {
+        identityParts.push('events');
+      }
+      const identity = JSON.stringify(identityParts);
       if (identities.has(identity)) {
         throw new Error('Duplicate source identity');
       }
@@ -565,6 +667,7 @@ export async function loadPayloadInput(configPath: string) {
       let labelData = data;
       if (
         !specialAppearance &&
+        !specialMatchEvents &&
         name !== 'bookings' &&
         (name === 'matches' ||
           name === 'previews' ||
@@ -572,7 +675,11 @@ export async function loadPayloadInput(configPath: string) {
           name === 'news')
       ) {
         labelData = { ...data, title: required(data.title) };
-      } else if (!specialAppearance && name !== 'bookings') {
+      } else if (
+        !specialAppearance &&
+        !specialMatchEvents &&
+        name !== 'bookings'
+      ) {
         labelData = { ...data, name: required(data.name) };
       }
       if (row.references !== undefined && !Array.isArray(row.references)) {
@@ -621,6 +728,23 @@ export async function loadPayloadInput(configPath: string) {
           references.some((reference) => reference.field !== 'appearances'))
       ) {
         throw new Error('Invalid match appearances input');
+      }
+      if (specialMatchEvents) {
+        if (
+          sourceType !== 'match' ||
+          !Number.isSafeInteger(Number(sourceId)) ||
+          Number(sourceId) <= 0 ||
+          String(Number(sourceId)) !== sourceId ||
+          references.length !== 0 ||
+          Object.keys(data).some((field) => field !== 'events') ||
+          !Array.isArray(data.events) ||
+          data.events.length === 0
+        ) {
+          throw new Error('Invalid match events input');
+        }
+        labelData = {
+          events: data.events.map(parseMatchEventInput),
+        };
       }
       if (
         name === 'bookings' &&
@@ -701,8 +825,9 @@ export async function loadPayloadInput(configPath: string) {
         data: labelData,
         references,
         reconcileTeams: row.reconcile_teams === true,
-        requireExistingMapping: specialAppearance,
+        requireExistingMapping: specialAppearance || specialMatchEvents,
         additiveAppearances: specialAppearance,
+        replaceMatchEvents: specialMatchEvents,
       });
     }
   }
