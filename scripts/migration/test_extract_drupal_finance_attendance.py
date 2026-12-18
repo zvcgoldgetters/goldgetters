@@ -113,6 +113,37 @@ class ExtractDrupalFinanceAttendanceTests(unittest.TestCase):
         self.assertNotIn("comment", str(reconciliation))
         self.assertNotIn("name", str(bookings))
 
+    def test_includes_players_with_match_events_without_yes_rsvp(self):
+        fixture = FIXTURE + """
+CREATE TABLE `wedstrijdverloop` (
+  `id` int NOT NULL,
+  `wedstrijd` int NOT NULL,
+  `minuut` int NOT NULL,
+  `speler1` int NOT NULL,
+  `speler2` int NOT NULL,
+  `type` varchar(32) NOT NULL
+);
+INSERT INTO `wedstrijdverloop` VALUES
+  (1, 300, 5, 15, 16, 'doelpunt'),
+  (2, 300, 12, 14, 21, 'doelpunt'),
+  (3, 300, 20, 22, -1, 'geel'),
+  (4, 300, 25, -2, 15, 'doelpunt'),
+  (5, 300, 30, -1, -1, 'doelpunt'),
+  (6, 401, 10, 23, -1, 'doelpunt');
+"""
+        _, appearances, report = extract(fixture.encode())
+        self.assertEqual(appearances, [{
+            "source_type": "match", "source_id": "300", "data": {},
+            "references": [
+                {"field": "appearances", "source_type": "drupal-user-player", "source_id": uid, "target_collection": "players"}
+                for uid in ("14", "15", "16", "21", "22")
+            ],
+        }])
+        reconciliation = report["appearance_reconciliation"]
+        self.assertEqual(reconciliation["eligible_yes_response_count"], 2)
+        self.assertEqual(reconciliation["event_inferred_appearance_count"], 4)
+        self.assertEqual(reconciliation["distinct_match_player_links"], 5)
+
     def test_undated_source_paid_booking_stays_open_and_is_flagged_repeatably(self):
         fixture = FIXTURE.replace(
             "(500,'boeking',1,1760000000),(501,'boeking',1,1760000001),",
