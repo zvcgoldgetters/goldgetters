@@ -144,6 +144,54 @@ INSERT INTO `wedstrijdverloop` VALUES
         self.assertEqual(reconciliation["event_inferred_appearance_count"], 4)
         self.assertEqual(reconciliation["distinct_match_player_links"], 5)
 
+    def test_skips_published_match_without_yes_rsvp_when_events_have_no_players(self):
+        fixture = FIXTURE.replace(
+            "(401,'wedstrijd',0,1760000004);",
+            "(401,'wedstrijd',0,1760000004),(301,'wedstrijd',1,1760000005),(302,'wedstrijd',1,1760000006);",
+        ) + """
+CREATE TABLE `wedstrijdverloop` (
+  `id` int NOT NULL,
+  `wedstrijd` int NOT NULL,
+  `minuut` int NOT NULL,
+  `speler1` int NOT NULL,
+  `speler2` int NOT NULL,
+  `type` varchar(32) NOT NULL
+);
+INSERT INTO `wedstrijdverloop` VALUES
+  (1, 301, 10, -1, -1, 'doelpunt'),
+  (2, 301, 20, -2, 24, 'doelpunt'),
+  (3, 302, 15, 25, -1, 'doelpunt');
+"""
+        _, appearances, report = extract(fixture.encode())
+        self.assertEqual(appearances, [
+            {
+                "source_type": "match",
+                "source_id": "300",
+                "data": {},
+                "references": [{
+                    "field": "appearances",
+                    "source_type": "drupal-user-player",
+                    "source_id": "14",
+                    "target_collection": "players",
+                }],
+            },
+            {
+                "source_type": "match",
+                "source_id": "302",
+                "data": {},
+                "references": [{
+                    "field": "appearances",
+                    "source_type": "drupal-user-player",
+                    "source_id": "25",
+                    "target_collection": "players",
+                }],
+            },
+        ])
+        reconciliation = report["appearance_reconciliation"]
+        self.assertEqual(reconciliation["linked_match_count"], 2)
+        self.assertEqual(reconciliation["event_inferred_appearance_count"], 1)
+        self.assertEqual(reconciliation["distinct_match_player_links"], 2)
+
     def test_undated_source_paid_booking_stays_open_and_is_flagged_repeatably(self):
         fixture = FIXTURE.replace(
             "(500,'boeking',1,1760000000),(501,'boeking',1,1760000001),",
