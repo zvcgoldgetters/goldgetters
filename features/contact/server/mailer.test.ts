@@ -51,16 +51,76 @@ describe('sendContactEmail', () => {
     expect(createTransportMock).not.toHaveBeenCalled();
   });
 
-  it('returns false when transporter verification fails', async () => {
+  it('returns false and logs sanitized metadata when transporter verification fails', async () => {
     isSmtpConfiguredMock.mockReturnValue(true);
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
     const sendMail = vi.fn();
     createTransportMock.mockReturnValue({
       sendMail,
-      verify: vi.fn().mockRejectedValue(new Error('auth failed')),
+      verify: vi.fn().mockRejectedValue(
+        Object.assign(
+          new Error('auth failed for club@example.test with pass'),
+          {
+            code: 'EAUTH',
+            responseCode: 535,
+          },
+        ),
+      ),
     });
 
     await expect(sendContactEmail(sampleData)).resolves.toBe(false);
+    expect(createTransportMock).toHaveBeenCalledWith({
+      auth: { pass: 'pass', user: 'club@example.test' },
+      host: 'smtp.example.test',
+      port: SMTP_DEFAULT_PORT,
+      requireTLS: true,
+      secure: false,
+    });
     expect(sendMail).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Contact email transport verification failed.',
+      { errorCode: 'EAUTH', responseCode: 535 },
+    );
+    const serialized = JSON.stringify(consoleErrorSpy.mock.calls);
+    expect(serialized).not.toContain('club@example.test');
+    expect(serialized).not.toContain('pass');
+    expect(serialized).not.toContain('sender@example.test');
+    consoleErrorSpy.mockRestore();
+  });
+
+  it('returns false and logs sanitized metadata when sendMail fails', async () => {
+    isSmtpConfiguredMock.mockReturnValue(true);
+    const consoleErrorSpy = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const sendMail = vi.fn().mockRejectedValue(
+      Object.assign(
+        new Error('550 rejected recipient sender@example.test / secret-token'),
+        {
+          code: 'EENVELOPE',
+          response: '550 5.1.1 sender@example.test rejected',
+          responseCode: 550,
+          rejected: ['club@example.test'],
+        },
+      ),
+    );
+    createTransportMock.mockReturnValue({
+      sendMail,
+      verify: vi.fn().mockResolvedValue(true),
+    });
+
+    await expect(sendContactEmail(sampleData)).resolves.toBe(false);
+    expect(consoleErrorSpy).toHaveBeenCalledWith(
+      'Contact email delivery failed.',
+      { errorCode: 'EENVELOPE', responseCode: 550 },
+    );
+    const serialized = JSON.stringify(consoleErrorSpy.mock.calls);
+    expect(serialized).not.toContain('sender@example.test');
+    expect(serialized).not.toContain('club@example.test');
+    expect(serialized).not.toContain('secret-token');
+    consoleErrorSpy.mockRestore();
   });
 
   it('uses TLS on port 465, falls back to smtpUser, and escapes HTML content', async () => {

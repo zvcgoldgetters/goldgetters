@@ -7,6 +7,11 @@ const validEnv = {
   ['PAYLOAD_SERVER_URL']: 'https://private-url.example.test',
   ['DATABASE_URI']: 'libsql://private-database.example.test',
   ['DATABASE_AUTH_TOKEN']: 'private-database-token',
+  ['SMTP_HOST']: 'smtp.private.example.test',
+  ['SMTP_USER']: 'private-smtp-user',
+  ['SMTP_PASS']: 'private-smtp-password',
+  ['CONTACT_EMAIL_TO']: 'private-to@example.test',
+  ['CONTACT_EMAIL_FROM']: 'private-from@example.test',
 };
 
 function runCheck(env: Record<string, string>) {
@@ -26,10 +31,16 @@ describe('production environment command', () => {
     const result = runCheck({
       ...validEnv,
       ['PAYLOAD_SECRET']: 'weak-private',
+      ['SMTP_HOST']: '',
+      ['SMTP_USER']: '',
+      ['SMTP_PASS']: '',
+      ['CONTACT_EMAIL_TO']: '',
+      ['CONTACT_EMAIL_FROM']: '',
     });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('PAYLOAD_SECRET must be at least');
-    expect(result.stderr).toContain('Warning: SMTP is not configured.');
+    expect(result.stderr).toContain('Error: SMTP is required in production;');
+    expect(result.stderr).toContain('Warning: Turnstile is not configured.');
     [...Object.values(validEnv), 'weak-private'].forEach((value) => {
       expect(result.stdout + result.stderr).not.toContain(value);
     });
@@ -41,7 +52,7 @@ describe('production environment command', () => {
     expect(result.stdout).toContain(
       'Production environment validation passed.',
     );
-    expect(result.stderr).toContain('Warning: SMTP is not configured.');
+    expect(result.stderr).toContain('Warning: Turnstile is not configured.');
     Object.values(validEnv).forEach((value) => {
       expect(result.stdout + result.stderr).not.toContain(value);
     });
