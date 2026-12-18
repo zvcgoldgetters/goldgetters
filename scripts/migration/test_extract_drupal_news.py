@@ -44,6 +44,14 @@ CREATE TABLE `field_data_field_blikvanger` (
   `delta` int(10) unsigned NOT NULL,
   `field_blikvanger_nid` int(10) unsigned
 );
+CREATE TABLE `field_data_field_blikvanger_afbeelding` (
+  `entity_type` varchar(128) NOT NULL,
+  `bundle` varchar(128) NOT NULL,
+  `deleted` tinyint(4) NOT NULL,
+  `entity_id` int(10) unsigned NOT NULL,
+  `delta` int(10) unsigned NOT NULL,
+  `field_blikvanger_afbeelding_fid` int(10) unsigned
+);
 INSERT INTO `node` VALUES
   (3012, 'blikvanger', 'Banner', 1, 1, 1700000000, 1700000000),
   (3100, 'article', 'Season Kickoff!', 3002, 1, 1700000000, 1700000100),
@@ -60,7 +68,9 @@ INSERT INTO `field_data_field_artikel_image` VALUES
   ('node', 'article', 0, 3101, 0, NULL);
 INSERT INTO `field_data_field_blikvanger` VALUES
   ('node', 'article', 0, 3100, 0, 3012),
-  ('node', 'article', 0, 3101, 0, NULL);
+  ('node', 'article', 0, 3101, 0, 3012);
+INSERT INTO `field_data_field_blikvanger_afbeelding` VALUES
+  ('node', 'blikvanger', 0, 3012, 0, 502);
 """
 
 
@@ -91,7 +101,26 @@ class NewsExtractionTests(unittest.TestCase):
                     'target_nid': 3012,
                     'reason': 'deferred_until_m4_media',
                 },
+                {
+                    'nid': 3101,
+                    'field': 'field_blikvanger',
+                    'target_nid': 3012,
+                    'reason': 'deferred_until_m4_media',
+                },
             ],
+        )
+
+    def test_include_media_resolves_artikel_image_or_blikvanger_fallback(self):
+        records, report = extract_news(FIXTURE, include_media=True, skip_user_refs=True)
+        self.assertEqual(report['deferred_for_review'], [])
+        self.assertEqual(records[0]['data']['_status'], 'published')
+        self.assertEqual(
+            records[0]['references'],
+            [{'field': 'image', 'source_type': 'file', 'source_id': '501', 'target_collection': 'media'}],
+        )
+        self.assertEqual(
+            records[1]['references'],
+            [{'field': 'image', 'source_type': 'file', 'source_id': '502', 'target_collection': 'media'}],
         )
 
     def test_rejects_invalid_image_or_blikvanger_references(self):
