@@ -97,22 +97,26 @@ function parseMatchEventInput(rawEvent: unknown) {
   };
 }
 
-const supported = new Set([
-  'teams',
-  'venues',
+const orderedCollectionNames = [
   'leagues',
+  'venues',
+  'drupal-users',
+  'teams',
   'seasons',
   'players',
   'drupal-user-players',
-  'drupal-users',
   'matches',
-  'bookings',
   'match-appearances',
   'match-events',
+  'bookings',
   'previews',
   'reports',
   'news',
-]);
+] as const;
+const supported = new Set<string>(orderedCollectionNames);
+const collectionOrder = new Map<string, number>(
+  orderedCollectionNames.map((name, index) => [name, index]),
+);
 const narrativeRefs = new Map([
   ['match', 'matches'],
   ['author', 'users'],
@@ -422,7 +426,7 @@ export async function loadPayloadInput(configPath: string) {
   const records: ImportRecord[] = [];
   const identities = new Set<string>();
   const newsSlugs = new Set<string>();
-  for (const collection of raw.collections) {
+  const validatedCollections = raw.collections.map((collection) => {
     if (!object(collection)) {
       throw new Error('Invalid collection');
     }
@@ -430,6 +434,18 @@ export async function loadPayloadInput(configPath: string) {
     if (!supported.has(inputName)) {
       throw new Error(`Unsupported target collection: ${inputName}`);
     }
+    return {
+      inputName,
+      path: resolve(required(collection.path)),
+    };
+  });
+  const orderedCollections = [...validatedCollections].sort(
+    (left, right) =>
+      (collectionOrder.get(left.inputName) ?? Number.MAX_SAFE_INTEGER) -
+      (collectionOrder.get(right.inputName) ?? Number.MAX_SAFE_INTEGER),
+  );
+  for (const collection of orderedCollections) {
+    const { inputName, path } = collection;
     const collectionAliases = new Map([
       ['drupal-user-players', 'players'],
       ['drupal-users', 'users'],
@@ -437,7 +453,7 @@ export async function loadPayloadInput(configPath: string) {
       ['match-events', 'matches'],
     ]);
     const name = collectionAliases.get(inputName) ?? inputName;
-    const content = verified.get(resolve(required(collection.path)));
+    const content = verified.get(path);
     if (!content) {
       throw new Error('Collection input is not a verified artifact');
     }

@@ -1021,4 +1021,104 @@ describe('Payload importer input', () => {
       'Invalid news references',
     );
   });
+
+  it('orders dependency collections before dependents (teams before seasons)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'gg-payload-order-'));
+    const leaguesPath = join(root, 'leagues.json');
+    const teamsPath = join(root, 'teams.json');
+    const seasonsPath = join(root, 'seasons.json');
+    const manifestPath = join(root, 'manifest.json');
+    const configPath = join(root, 'config.json');
+
+    const leaguesPayload = JSON.stringify([
+      {
+        ['source_type']: 'league',
+        ['source_id']: '1',
+        data: { name: 'Reeks 1' },
+        references: [],
+      },
+    ]);
+    const teamsPayload = JSON.stringify([
+      {
+        ['source_type']: 'team',
+        ['source_id']: '10',
+        data: { name: 'Goldgetters', shortName: 'GG' },
+        references: [
+          {
+            field: 'league',
+            ['source_type']: 'league',
+            ['source_id']: '1',
+            ['target_collection']: 'leagues',
+          },
+        ],
+      },
+    ]);
+    const seasonsPayload = JSON.stringify([
+      {
+        ['source_type']: 'season',
+        ['source_id']: '20',
+        data: {
+          name: '2021-2022',
+          startDate: '2021-09-01',
+          endDate: '2022-06-30',
+        },
+        references: [
+          {
+            field: 'teams',
+            ['source_type']: 'team',
+            ['source_id']: '10',
+            ['target_collection']: 'teams',
+          },
+        ],
+      },
+    ]);
+
+    writeFileSync(leaguesPath, leaguesPayload);
+    writeFileSync(teamsPath, teamsPayload);
+    writeFileSync(seasonsPath, seasonsPayload);
+
+    const manifest = JSON.stringify({
+      ['schema_version']: 1,
+      ['exported_at']: '2026-01-01T00:00:00Z',
+      artifacts: [
+        {
+          path: leaguesPath,
+          size: Buffer.byteLength(leaguesPayload),
+          sha256: createHash('sha256').update(leaguesPayload).digest('hex'),
+        },
+        {
+          path: teamsPath,
+          size: Buffer.byteLength(teamsPayload),
+          sha256: createHash('sha256').update(teamsPayload).digest('hex'),
+        },
+        {
+          path: seasonsPath,
+          size: Buffer.byteLength(seasonsPayload),
+          sha256: createHash('sha256').update(seasonsPayload).digest('hex'),
+        },
+      ],
+    });
+    writeFileSync(manifestPath, manifest);
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+        ['manifest_path']: manifestPath,
+        collections: [
+          { name: 'seasons', path: seasonsPath },
+          { name: 'teams', path: teamsPath },
+          { name: 'leagues', path: leaguesPath },
+        ],
+      }),
+    );
+
+    const loaded = await loadPayloadInput(configPath);
+    expect(loaded.records.map((record) => record.collection)).toEqual([
+      'leagues',
+      'teams',
+      'seasons',
+    ]);
+  });
 });
