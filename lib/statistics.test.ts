@@ -326,7 +326,7 @@ describe('statistics derivation', () => {
       ownGoals: 0,
     });
     expect(summary.players.get(playerThreeId)).toEqual({
-      appearances: 0,
+      appearances: 1,
       goals: 0,
       assists: 1,
       yellowCards: 0,

@@ -11,6 +11,10 @@ import {
   isTeamManager,
 } from '../access/roles';
 import { relationship } from './shared';
+import {
+  revalidateStatisticsAfterChange,
+  revalidateStatisticsAfterDelete,
+} from './revalidation';
 
 const maxMatchMinute = 120;
 
@@ -175,4 +179,8 @@ export const Matches: CollectionConfig = {
       ],
     },
   ],
+  hooks: {
+    afterChange: [revalidateStatisticsAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete],
+  },
 };

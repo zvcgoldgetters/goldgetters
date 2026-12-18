@@ -362,6 +362,18 @@ const extractMatchScope = (match: MatchRecordForStats): StatisticsScope => ({
       : null,
 });
 
+const extractEventParticipantIds = (
+  events: readonly MatchEventRecordInput[] | null | undefined,
+): (string | number)[] =>
+  (events ?? []).flatMap((event) => {
+    const ownGoal = event.ownGoal ?? 'none';
+    const playerId =
+      ownGoal !== 'opponent' ? resolveRelationId(event.player) : null;
+    const assistPlayerId = resolveRelationId(event.assistPlayer);
+
+    return [playerId, assistPlayerId].filter(hasId);
+  });
+
 export function deriveStatisticsFromMatches(
   matches: readonly MatchRecordForStats[],
   filter?: StatisticsFilter,
@@ -369,7 +381,10 @@ export function deriveStatisticsFromMatches(
   const appearances: AppearanceStat[] = matches.flatMap((match) => {
     const scope = extractMatchScope(match);
     const uniquePlayerIds = Array.from(
-      new Set((match.appearances ?? []).map(resolveRelationId).filter(hasId)),
+      new Set([
+        ...(match.appearances ?? []).map(resolveRelationId).filter(hasId),
+        ...extractEventParticipantIds(match.events),
+      ]),
     );
 
     return uniquePlayerIds.map((playerId) => ({
@@ -394,4 +409,354 @@ export function deriveStatisticsFromMatches(
     players: derivePlayerStatistics(appearances, events, filter),
     team: deriveTeamTotals(events, filter),
   };
+}
+
+export type PublicSeasonOption = {
+  id: string | number;
+  name: string;
+};
+
+export type PublicPlayerStatsRow = {
+  playerId: string | number;
+  playerName: string;
+  shirtNumber: number | null;
+  appearances: number;
+  goals: number;
+  assists: number;
+  yellowCards: number;
+  redCards: number;
+  ownGoals: number;
+};
+
+export type MatchOutcomeSummary = {
+  matchCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+};
+
+export type GoalMinuteBucket = {
+  label: string;
+  scored: number;
+  scoredRegular: number;
+  scoredOwnGoal: number;
+  conceded: number;
+  concededRegular: number;
+  concededOwnGoal: number;
+};
+
+export type PublicVenueStatsRow = {
+  venueId: string | number;
+  venueName: string;
+  matchCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  lastPlayedAt: string | null;
+};
+
+export type PublicStatisticsData = {
+  seasons: PublicSeasonOption[];
+  selectedSeasonId: string | null;
+  divisionName: string | null;
+  matchCount: number;
+  team: TeamStatistics;
+  players: PublicPlayerStatsRow[];
+  playersByCategory: {
+    competition: PublicPlayerStatsRow[];
+    friendly: PublicPlayerStatsRow[];
+  };
+  results: {
+    competition: MatchOutcomeSummary;
+    friendly: MatchOutcomeSummary;
+  };
+  goalMinutes: GoalMinuteBucket[];
+  goalMinutesByCategory: {
+    competition: GoalMinuteBucket[];
+    friendly: GoalMinuteBucket[];
+  };
+  venues: PublicVenueStatsRow[];
+  venuesByCategory: {
+    competition: PublicVenueStatsRow[];
+    friendly: PublicVenueStatsRow[];
+  };
+};
+
+export type MatchCategory = 'competition' | 'friendly';
+
+export type MinuteGoalKind =
+  'scoredRegular' | 'scoredOwnGoal' | 'concededRegular' | 'concededOwnGoal';
+
+export type EnrichedMatchRecord = MatchRecordForStats & {
+  category: MatchCategory;
+  leagueId: string | null;
+  venueId: string | null;
+  date: string | null;
+  homeTeamId: string | null;
+  awayTeamId: string | null;
+  homeScore: number | null;
+  awayScore: number | null;
+  minuteGoals: { minute: number; kind: MinuteGoalKind }[];
+};
+
+const GOAL_MINUTE_BUCKETS: readonly {
+  label: string;
+  min: number;
+  max: number;
+}[] = [
+  { label: "0-10'", min: 0, max: 10 },
+  { label: "11-20'", min: 11, max: 20 },
+  { label: "21-30'", min: 21, max: 30 },
+  { label: "31-40'", min: 31, max: 40 },
+  { label: "41-50'", min: 41, max: 50 },
+  { label: "51+'", min: 51, max: Number.POSITIVE_INFINITY },
+];
+
+function comparePlayerRows(
+  first: PublicPlayerStatsRow,
+  second: PublicPlayerStatsRow,
+): number {
+  if (first.goals !== second.goals) {
+    return second.goals - first.goals;
+  }
+  if (first.assists !== second.assists) {
+    return second.assists - first.assists;
+  }
+  if (first.appearances !== second.appearances) {
+    return second.appearances - first.appearances;
+  }
+  return first.playerName.localeCompare(second.playerName, 'nl-BE');
+}
+
+export function classifyLeagueType(type: string | null): MatchCategory {
+  const normalized = type?.trim().toLowerCase() ?? '';
+  if (normalized === 'friendly' || normalized === 'vriendschappelijk') {
+    return 'friendly';
+  }
+  return 'competition';
+}
+
+export function isGoldgettersTeam(
+  name: string | null,
+  slug: string | null,
+): boolean {
+  const normalizedSlug = slug?.trim().toLowerCase() ?? '';
+  if (
+    normalizedSlug === 'goldgetters' ||
+    normalizedSlug === 'zvc-goldgetters'
+  ) {
+    return true;
+  }
+  const normalizedName = name?.trim().toLowerCase() ?? '';
+  return normalizedName.includes('goldgetters');
+}
+
+export function mapSummaryPlayers(
+  summaryPlayers: ReturnType<typeof deriveStatisticsFromMatches>['players'],
+  playerMetaById: Map<string, { name: string; shirtNumber: number | null }>,
+): PublicPlayerStatsRow[] {
+  return Array.from(summaryPlayers.entries())
+    .flatMap(([playerId, stats]) => {
+      const meta = playerMetaById.get(String(playerId));
+      if (!meta) {
+        return [];
+      }
+      return [
+        {
+          playerId,
+          playerName: meta.name,
+          shirtNumber: meta.shirtNumber,
+          appearances: stats.appearances,
+          goals: stats.goals,
+          assists: stats.assists,
+          yellowCards: stats.yellowCards,
+          redCards: stats.redCards,
+          ownGoals: stats.ownGoals,
+        },
+      ];
+    })
+    .toSorted(comparePlayerRows);
+}
+
+function resolveGoldgettersScore(
+  match: EnrichedMatchRecord,
+  goldgettersTeamIds: ReadonlySet<string>,
+): { goalsFor: number; goalsAgainst: number } | null {
+  if (match.homeScore === null || match.awayScore === null) {
+    return null;
+  }
+
+  const isHome =
+    match.homeTeamId !== null && goldgettersTeamIds.has(match.homeTeamId);
+  const isAway =
+    match.awayTeamId !== null && goldgettersTeamIds.has(match.awayTeamId);
+
+  if (!isHome && !isAway) {
+    return null;
+  }
+
+  return {
+    goalsFor: isHome ? match.homeScore : match.awayScore,
+    goalsAgainst: isHome ? match.awayScore : match.homeScore,
+  };
+}
+
+export function computeResultsSummary(
+  matches: readonly EnrichedMatchRecord[],
+  category: MatchCategory,
+  goldgettersTeamIds: ReadonlySet<string>,
+): MatchOutcomeSummary {
+  return matches
+    .filter((match) => match.category === category)
+    .reduce<MatchOutcomeSummary>(
+      (summary, match) => {
+        const nextBase = { ...summary, matchCount: summary.matchCount + 1 };
+        const score = resolveGoldgettersScore(match, goldgettersTeamIds);
+        if (!score) {
+          return nextBase;
+        }
+
+        const withGoals = {
+          ...nextBase,
+          goalsFor: nextBase.goalsFor + score.goalsFor,
+          goalsAgainst: nextBase.goalsAgainst + score.goalsAgainst,
+        };
+
+        if (score.goalsFor > score.goalsAgainst) {
+          return { ...withGoals, wins: withGoals.wins + 1 };
+        }
+        if (score.goalsFor === score.goalsAgainst) {
+          return { ...withGoals, draws: withGoals.draws + 1 };
+        }
+        return { ...withGoals, losses: withGoals.losses + 1 };
+      },
+      {
+        matchCount: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+        goalsFor: 0,
+        goalsAgainst: 0,
+      },
+    );
+}
+
+function compareVenueRows(
+  first: PublicVenueStatsRow,
+  second: PublicVenueStatsRow,
+): number {
+  if (first.matchCount !== second.matchCount) {
+    return second.matchCount - first.matchCount;
+  }
+  if (first.wins !== second.wins) {
+    return second.wins - first.wins;
+  }
+  const firstDiff = first.goalsFor - first.goalsAgainst;
+  const secondDiff = second.goalsFor - second.goalsAgainst;
+  if (firstDiff !== secondDiff) {
+    return secondDiff - firstDiff;
+  }
+  return first.venueName.localeCompare(second.venueName, 'nl-BE');
+}
+
+function aggregateVenueRow(
+  matches: readonly EnrichedMatchRecord[],
+  meta: { id: string | number; name: string },
+  goldgettersTeamIds: ReadonlySet<string>,
+): PublicVenueStatsRow {
+  return matches.reduce<PublicVenueStatsRow>(
+    (acc, match) => {
+      const lastPlayedAt =
+        match.date !== null &&
+        (acc.lastPlayedAt === null || match.date > acc.lastPlayedAt)
+          ? match.date
+          : acc.lastPlayedAt;
+
+      const score = resolveGoldgettersScore(match, goldgettersTeamIds);
+      if (!score) {
+        return {
+          ...acc,
+          matchCount: acc.matchCount + 1,
+          lastPlayedAt,
+        };
+      }
+
+      return {
+        ...acc,
+        matchCount: acc.matchCount + 1,
+        wins: acc.wins + (score.goalsFor > score.goalsAgainst ? 1 : 0),
+        draws: acc.draws + (score.goalsFor === score.goalsAgainst ? 1 : 0),
+        losses: acc.losses + (score.goalsFor < score.goalsAgainst ? 1 : 0),
+        goalsFor: acc.goalsFor + score.goalsFor,
+        goalsAgainst: acc.goalsAgainst + score.goalsAgainst,
+        lastPlayedAt,
+      };
+    },
+    {
+      venueId: meta.id,
+      venueName: meta.name,
+      matchCount: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      goalsFor: 0,
+      goalsAgainst: 0,
+      lastPlayedAt: null,
+    },
+  );
+}
+
+export function computeVenueStats(
+  matches: readonly EnrichedMatchRecord[],
+  venueMetaById: ReadonlyMap<string, { id: string | number; name: string }>,
+  goldgettersTeamIds: ReadonlySet<string>,
+): PublicVenueStatsRow[] {
+  return Array.from(venueMetaById.entries())
+    .flatMap(([venueId, meta]) => {
+      const venueMatches = matches.filter((match) => match.venueId === venueId);
+      return venueMatches.length > 0
+        ? [aggregateVenueRow(venueMatches, meta, goldgettersTeamIds)]
+        : [];
+    })
+    .toSorted(compareVenueRows);
+}
+
+export function computeGoalMinuteBuckets(
+  matches: readonly EnrichedMatchRecord[],
+): GoalMinuteBucket[] {
+  const allMinuteGoals = matches.flatMap((match) => match.minuteGoals);
+  if (allMinuteGoals.length === 0) {
+    return [];
+  }
+
+  return GOAL_MINUTE_BUCKETS.map((bucket) => {
+    const inBucket = allMinuteGoals.filter(
+      (goal) => goal.minute >= bucket.min && goal.minute <= bucket.max,
+    );
+    const scoredRegular = inBucket.filter(
+      (goal) => goal.kind === 'scoredRegular',
+    ).length;
+    const scoredOwnGoal = inBucket.filter(
+      (goal) => goal.kind === 'scoredOwnGoal',
+    ).length;
+    const concededRegular = inBucket.filter(
+      (goal) => goal.kind === 'concededRegular',
+    ).length;
+    const concededOwnGoal = inBucket.filter(
+      (goal) => goal.kind === 'concededOwnGoal',
+    ).length;
+    return {
+      label: bucket.label,
+      scored: scoredRegular + scoredOwnGoal,
+      scoredRegular,
+      scoredOwnGoal,
+      conceded: concededRegular + concededOwnGoal,
+      concededRegular,
+      concededOwnGoal,
+    };
+  });
 }

@@ -3,6 +3,6 @@ export const siteNavItems = [
   // { href: '/ploeg', label: 'ploeg' },
   // { href: '/wedstrijden', label: 'wedstrijden' },
   // { href: '/fotos', label: "foto's" },
-  // { href: '/statistieken', label: 'statistieken' },
+  { href: '/statistieken', label: 'Statistieken' },
   { href: '/contact', label: 'Contact' },
 ] as const;

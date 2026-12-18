@@ -6,6 +6,10 @@ import {
   isTeamManager,
 } from '../access/roles';
 import { slugField } from './shared';
+import {
+  revalidateStatisticsAfterChange,
+  revalidateStatisticsAfterDelete,
+} from './revalidation';
 
 export const Venues: CollectionConfig = {
   slug: 'venues',
@@ -26,4 +30,8 @@ export const Venues: CollectionConfig = {
     { name: 'mapUrl', type: 'text' },
     { name: 'legacyVenueId', type: 'number' },
   ],
+  hooks: {
+    afterChange: [revalidateStatisticsAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete],
+  },
 };
