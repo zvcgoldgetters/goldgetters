@@ -153,8 +153,18 @@ describe('Payload email adapter', () => {
     );
   });
 
-  it('logs transport failures inside the background task without failing password-reset responses', async () => {
-    const transportError = new Error('SMTP connection refused');
+  it('logs sanitized transport failures inside the background task without leaking recipients, tokens, or credentials', async () => {
+    const transportError = Object.assign(
+      new Error(
+        '535 Authentication failed for smtp-user / password; reset-token-123 for member@example.test',
+      ),
+      {
+        code: 'EAUTH',
+        response: '535 5.7.8 Rejected recipient member@example.test',
+        responseCode: 535,
+        rejected: ['member@example.test'],
+      },
+    );
     const sendMail = vi.fn().mockRejectedValue(transportError);
     const logError = vi.fn();
     vi.mocked(nodemailer.createTransport).mockReturnValue({
@@ -181,8 +191,13 @@ describe('Payload email adapter', () => {
       (() => Promise<void>) | undefined;
     await scheduledTask?.();
     expect(logError).toHaveBeenCalledWith(
-      { err: transportError },
+      { errorCode: 'EAUTH', responseCode: 535 },
       'Payload email delivery failed.',
     );
+    const serialized = JSON.stringify(logError.mock.calls);
+    expect(serialized).not.toContain('member@example.test');
+    expect(serialized).not.toContain('reset-token-123');
+    expect(serialized).not.toContain('password');
+    expect(serialized).not.toContain('smtp-user');
   });
 });

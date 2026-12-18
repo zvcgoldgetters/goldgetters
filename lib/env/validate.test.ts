@@ -46,11 +46,9 @@ describe('validateProductionEnv', () => {
       'PAYLOAD_AUTO_LOGIN_ENABLED must be disabled in production.',
       'PAYLOAD_SERVER_URL / NEXT_PUBLIC_SITE_URL must be a valid https:// URL.',
       'DATABASE_AUTH_TOKEN is required when using a remote libsql:// or https:// DATABASE_URI.',
+      'SMTP is required in production; missing: SMTP_HOST, SMTP_USER, SMTP_PASS, CONTACT_EMAIL_TO, CONTACT_EMAIL_FROM.',
     ]);
-    expect(result.warnings).toEqual([
-      'SMTP is not configured.',
-      'Turnstile is not configured.',
-    ]);
+    expect(result.warnings).toEqual(['Turnstile is not configured.']);
   });
 
   it('reports missing required vars when environment is empty', () => {
@@ -61,7 +59,9 @@ describe('validateProductionEnv', () => {
       'PAYLOAD_SECRET is required in production.',
       'PAYLOAD_SERVER_URL or NEXT_PUBLIC_SITE_URL is required in production.',
       'DATABASE_URI or DATABASE_URL is required in production.',
+      'SMTP is required in production; missing: SMTP_HOST, SMTP_USER, SMTP_PASS, CONTACT_EMAIL_TO, CONTACT_EMAIL_FROM.',
     ]);
+    expect(result.warnings).toEqual(['Turnstile is not configured.']);
   });
 
   it('flags partially configured SMTP or Turnstile without leaking values', () => {

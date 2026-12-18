@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import nodemailer from 'nodemailer';
 import type { PayloadEmailAdapter, SendEmailOptions } from 'payload';
+import { extractSafeSmtpError } from '@/lib/email/safe-error';
 
 type PayloadEmailAdapterOptions = {
   smtpHost: string;
@@ -74,7 +75,10 @@ export function createPayloadEmailAdapter(
             from: formatFromAddress(message.from, options),
           });
         } catch (err) {
-          payload.logger.error({ err }, 'Payload email delivery failed.');
+          payload.logger.error(
+            extractSafeSmtpError(err),
+            'Payload email delivery failed.',
+          );
         }
       });
 

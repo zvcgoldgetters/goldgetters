@@ -122,6 +122,25 @@ function checkDatabaseErrors(env: NodeJS.ProcessEnv): string[] {
   return [];
 }
 
+function checkRequiredGroup(
+  env: NodeJS.ProcessEnv,
+  keys: readonly string[],
+  groupName: string,
+): string[] {
+  const missing = keys.filter((key) => readEnvValue(env, key) === undefined);
+  if (missing.length === keys.length) {
+    return [
+      `${groupName} is required in production; missing: ${missing.join(', ')}.`,
+    ];
+  }
+  if (missing.length > 0) {
+    return [
+      `${groupName} is partially configured; missing: ${missing.join(', ')}.`,
+    ];
+  }
+  return [];
+}
+
 function checkOptionalGroup(
   env: NodeJS.ProcessEnv,
   keys: readonly string[],
@@ -151,7 +170,7 @@ function checkOptionalGroup(
 export function validateProductionEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvValidationResult {
-  const smtpCheck = checkOptionalGroup(env, SMTP_KEYS, 'SMTP');
+  const smtpErrors = checkRequiredGroup(env, SMTP_KEYS, 'SMTP');
   const turnstileCheck = checkOptionalGroup(env, TURNSTILE_KEYS, 'Turnstile');
 
   const errors = [
@@ -159,11 +178,11 @@ export function validateProductionEnv(
     ...checkAutoLoginErrors(env),
     ...checkServerUrlErrors(env),
     ...checkDatabaseErrors(env),
-    ...smtpCheck.errors,
+    ...smtpErrors,
     ...turnstileCheck.errors,
   ];
 
-  const warnings = [...smtpCheck.warnings, ...turnstileCheck.warnings];
+  const warnings = [...turnstileCheck.warnings];
 
   return {
     valid: errors.length === 0,
