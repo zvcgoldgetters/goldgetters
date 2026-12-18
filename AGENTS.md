@@ -20,12 +20,18 @@ Goldgetters is a Next.js 16 application with a public frontend and an integrated
 - `components/goldgetters/` - project-specific design, layout, section, and site components.
 - `components/` - legacy/shared components still used by routes.
 - `components/navigation/` - site navigation data.
-- `features/contact/` - contact form schema and server integrations for mail and Turnstile.
-- `lib/env/` - environment parsing helpers; prefer these over direct `process.env` reads in app code.
-- `lib/i18n/` - localized copy.
+- `features/` - domain-vertical feature slices (for example `features/contact/` for contact form schema and mail/Turnstile integrations) owning feature views, Payload queries, schemas, and server actions.
+- `lib/` - pure TypeScript domain calculations, formatting, SEO, and shared infrastructure (`lib/env/` over direct `process.env` reads, `lib/i18n/` for localized copy).
 - `payload/collections/` - Payload collection definitions.
 - `migrations/` - Payload migrations.
 - `e2e/` - Playwright tests and page objects.
+
+## Architecture and Import Boundaries
+
+- `app/` stays thin: route entrypoints (`page.tsx`, `loading.tsx`), layouts, and metadata compose `features/`, `components/`, and `lib/` without embedding business math or raw query logic.
+- `features/<domain>/` owns domain-specific views, Payload queries, schemas, and server actions; it may import from `components/` and `lib/`.
+- `components/` stays domain-agnostic and reusable across features (`components/ui/` for stock shadcn primitives; `components/goldgetters/` for branded design, layout, section, and site components); do not import `features/` into `components/`.
+- `lib/` stays React-free and UI-free (no JSX, React components, or Tailwind/UI imports) so pure domain logic, formatting, and shared helpers can be tested independently.
 
 ## Setup
 
