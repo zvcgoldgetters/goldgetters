@@ -333,13 +333,14 @@ def _appearances(dump: bytes):
         node = nodes.get(match_id)
         if node is None or node[0] != "wedstrijd" or node[1] != "1":
             continue
-        match_players = yes.setdefault(match_id, set())
         for event in match_record["data"]["events"]:
             for key in ("player_source_id", "assist_player_source_id"):
                 player_id = event.get(key)
-                if player_id is not None and player_id not in match_players:
-                    match_players.add(player_id)
-                    event_inferred_appearance_count += 1
+                if player_id is not None:
+                    match_players = yes.setdefault(match_id, set())
+                    if player_id not in match_players:
+                        match_players.add(player_id)
+                        event_inferred_appearance_count += 1
 
     records = []
     for match_id, player_ids in sorted(yes.items(), key=lambda item: int(item[0])):
