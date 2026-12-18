@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildDefaultMetadata,
+  buildManifestConfig,
   buildPageMetadata,
   buildRobotsConfig,
   buildSitemapEntries,
@@ -81,5 +82,32 @@ describe('seo helpers', () => {
       url: 'https://goldgetters.be/nieuws/season-kickoff',
       lastModified: new Date('2026-01-10T12:00:00.000Z'),
     });
+  });
+
+  it('builds a web app manifest with 192x192 and 512x512 PNG icons', () => {
+    const manifest = buildManifestConfig();
+    expect(manifest.name).toBe('ZVC Goldgetters');
+    expect(manifest.short_name).toBe('Goldgetters');
+    expect(manifest.start_url).toBe('/');
+    expect(manifest.icons).toEqual([
+      {
+        src: '/icons/icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/icons/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: '/icons/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
+    ]);
   });
 });
