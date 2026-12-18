@@ -21,6 +21,7 @@ test('header navigation opens contact page and logo returns home', async ({
   const contactPage = new ContactPage(page);
 
   await homePage.goto();
+  await homePage.openNavMenuIfCollapsed();
   await homePage.contactNavLink.click();
 
   await expect(page).toHaveURL('/contact');

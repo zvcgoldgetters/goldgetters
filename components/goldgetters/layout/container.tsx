@@ -10,6 +10,7 @@ const goldgettersContainerVariants = cva('mx-auto w-full max-w-6xl', {
     },
     spacing: {
       none: '',
+      sm: 'py-10 lg:py-12',
       md: 'py-16 lg:py-24',
       lg: 'py-20 lg:py-24',
     },

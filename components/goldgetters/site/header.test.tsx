@@ -55,7 +55,7 @@ describe('GoldgettersHeader', () => {
 
   it('renders all enabled siteNavItems and toggles mobile menu when multiple items exist', () => {
     mocks.getSiteNavItems.mockReturnValue([
-      { href: '/statistieken', label: 'statistieken' },
+      { href: '/statistieken', label: 'Statistieken' },
       { href: '/contact', label: 'Contact' },
     ]);
 
@@ -67,7 +67,7 @@ describe('GoldgettersHeader', () => {
     expect(desktopNav.querySelectorAll('a')).toHaveLength(2);
     expect(
       desktopNav.querySelector('a[href="/statistieken"]')?.textContent,
-    ).toBe('statistieken');
+    ).toBe('Statistieken');
 
     const toggle = screen.getByRole('button', { name: 'Open menu' });
     fireEvent.click(toggle);

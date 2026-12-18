@@ -6,6 +6,10 @@ import {
   isDirector,
 } from '../access/roles';
 import { relationship } from './shared';
+import {
+  revalidateStatisticsAfterChange,
+  revalidateStatisticsAfterDelete,
+} from './revalidation';
 
 export const Seasons: CollectionConfig = {
   slug: 'seasons',
@@ -31,4 +35,8 @@ export const Seasons: CollectionConfig = {
     relationship('teams', 'teams', { hasMany: true }),
     { name: 'rankingUrl', type: 'text' },
   ],
+  hooks: {
+    afterChange: [revalidateStatisticsAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete],
+  },
 };

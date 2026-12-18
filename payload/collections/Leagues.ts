@@ -6,6 +6,10 @@ import {
   isDirector,
 } from '../access/roles';
 import { slugField } from './shared';
+import {
+  revalidateStatisticsAfterChange,
+  revalidateStatisticsAfterDelete,
+} from './revalidation';
 
 export const Leagues: CollectionConfig = {
   slug: 'leagues',
@@ -25,4 +29,8 @@ export const Leagues: CollectionConfig = {
     { name: 'type', type: 'text' },
     { name: 'website', type: 'text' },
   ],
+  hooks: {
+    afterChange: [revalidateStatisticsAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete],
+  },
 };

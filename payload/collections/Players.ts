@@ -7,6 +7,10 @@ import {
   isDirectorField,
 } from '../access/roles';
 import { relationship } from './shared';
+import {
+  revalidateStatisticsAfterChange,
+  revalidateStatisticsAfterDelete,
+} from './revalidation';
 
 export const Players: CollectionConfig = {
   slug: 'players',
@@ -47,4 +51,8 @@ export const Players: CollectionConfig = {
     },
     { name: 'shirtNumber', type: 'number' },
   ],
+  hooks: {
+    afterChange: [revalidateStatisticsAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete],
+  },
 };
