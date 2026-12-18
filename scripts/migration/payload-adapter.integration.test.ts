@@ -1905,6 +1905,12 @@ describe('Payload importer adapter', () => {
         ['target_nid']: 3012,
         reason: 'deferred_until_m4_media',
       },
+      {
+        nid: 3101,
+        field: 'field_blikvanger',
+        ['target_nid']: 3012,
+        reason: 'deferred_until_m4_media',
+      },
     ]);
     const content = readFileSync(output);
     const manifest = JSON.stringify({
