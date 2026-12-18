@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
+from extract_drupal_match_events import extract_match_events
 from extract_drupal_user_players import (
     INSERT_WITH_COLS_RE,
     _parse_int,
@@ -318,6 +319,28 @@ def _appearances(dump: bytes):
             continue
         eligible_yes_response_count += 1
         yes.setdefault(match_id, set()).add(user_id)
+
+    try:
+        event_records, _ = extract_match_events(dump)
+    except ValueError as error:
+        if str(error) != "Missing required table wedstrijdverloop":
+            raise
+        event_records = []
+
+    event_inferred_appearance_count = 0
+    for match_record in event_records:
+        match_id = str(match_record["source_id"])
+        node = nodes.get(match_id)
+        if node is None or node[0] != "wedstrijd" or node[1] != "1":
+            continue
+        match_players = yes.setdefault(match_id, set())
+        for event in match_record["data"]["events"]:
+            for key in ("player_source_id", "assist_player_source_id"):
+                player_id = event.get(key)
+                if player_id is not None and player_id not in match_players:
+                    match_players.add(player_id)
+                    event_inferred_appearance_count += 1
+
     records = []
     for match_id, player_ids in sorted(yes.items(), key=lambda item: int(item[0])):
         refs = [{"field": "appearances", "source_type": "drupal-user-player", "source_id": uid, "target_collection": "players"} for uid in sorted(player_ids, key=int)]
@@ -326,6 +349,7 @@ def _appearances(dump: bytes):
         "yes_response_count": response_counts.get("yes", 0),
         "eligible_yes_response_count": eligible_yes_response_count,
         "excluded_yes_invite_count": excluded_yes_invite_count,
+        "event_inferred_appearance_count": event_inferred_appearance_count,
         "distinct_match_player_links": sum(len(player_ids) for player_ids in yes.values()),
         "linked_match_count": len(records),
         "excluded_yes_counts": appearance_exclusion_counts,
@@ -354,7 +378,7 @@ def extract(dump: bytes):
         "income_count": sum(1 for row in bookings if row["data"]["amount"] > 0),
         "rsvp_response_counts": dict(sorted(responses.items())),
         "appearance_match_count": len(appearances),
-        "appearance_proxy": "RSVP yes; indicates intention, not verified attendance",
+        "appearance_proxy": "RSVP yes plus players with match events (goals, assists, cards)",
         "appearance_reconciliation": appearance_reconciliation,
     }
     return bookings, appearances, report
