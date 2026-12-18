@@ -74,6 +74,53 @@ describe('Payload email adapter', () => {
     expect(logError).not.toHaveBeenCalled();
   });
 
+  it('logs success without recipient or message metadata', async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: 'private-id' });
+    const logError = vi.fn();
+    const logInfo = vi.fn();
+    const schedule = vi.fn<(task: () => Promise<void>) => void>();
+    vi.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+
+    const adapter = createPayloadEmailAdapter({
+      fromAddress: 'noreply@example.test',
+      fromName: 'Goldgetters',
+      smtpHost: 'smtp.example.test',
+      smtpPass: 'fixture-smtp-secret',
+      smtpPort: SMTP_STARTTLS_PORT,
+      smtpUser: 'smtp-user',
+      schedule,
+    });
+
+    await adapter({
+      payload: { logger: { error: logError, info: logInfo } } as never,
+    }).sendEmail({
+      html: '<p>fixture-body-secret</p>',
+      subject: 'fixture-private-subject',
+      text: 'fixture-body-secret',
+      to: 'member@example.test',
+    });
+    expect(sendMail).not.toHaveBeenCalled();
+
+    await schedule.mock.calls[0]?.[0]();
+
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    expect(logInfo).toHaveBeenCalledWith(
+      { event: 'email_delivery_succeeded' },
+      'Payload email delivery succeeded.',
+    );
+    expect(logError).not.toHaveBeenCalled();
+    const loggedValues = JSON.stringify(logInfo.mock.calls);
+    [
+      'fixture-smtp-secret',
+      'fixture-body-secret',
+      'fixture-private-subject',
+      'member@example.test',
+      'private-id',
+    ].forEach((secret) => expect(loggedValues).not.toContain(secret));
+  });
+
   it('uses implicit TLS without requireTLS on port 465', () => {
     vi.mocked(nodemailer.createTransport).mockReturnValue({
       sendMail: vi.fn(),
@@ -99,6 +146,7 @@ describe('Payload email adapter', () => {
   it('falls back to asynchronous timer scheduling when called outside a Next request scope', async () => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: 'message-id' });
     const logError = vi.fn();
+    const logInfo = vi.fn();
     vi.mocked(after).mockImplementation(() => {
       throw new Error('outside request scope');
     });
@@ -116,7 +164,9 @@ describe('Payload email adapter', () => {
     });
 
     await expect(
-      adapter({ payload: { logger: { error: logError } } as never }).sendEmail({
+      adapter({
+        payload: { logger: { error: logError, info: logInfo } } as never,
+      }).sendEmail({
         subject: 'Reset your password',
         to: 'member@example.test',
       }),
@@ -127,6 +177,10 @@ describe('Payload email adapter', () => {
       expect(sendMail).toHaveBeenCalledTimes(1);
     });
     expect(logError).not.toHaveBeenCalled();
+    expect(logInfo).toHaveBeenCalledWith(
+      { event: 'email_delivery_succeeded' },
+      'Payload email delivery succeeded.',
+    );
   });
 
   it('logs an error and resolves cleanly without scheduling when SMTP is not configured', async () => {
@@ -154,9 +208,17 @@ describe('Payload email adapter', () => {
   });
 
   it('logs transport failures inside the background task without failing password-reset responses', async () => {
-    const transportError = new Error('SMTP connection refused');
+    const transportError = Object.assign(
+      new Error('SMTP secret=fixture-smtp-secret body=fixture-body-secret'),
+      {
+        code: 'EAUTH',
+        response:
+          '535 recipient=member@example.test password=fixture-smtp-secret',
+      },
+    );
     const sendMail = vi.fn().mockRejectedValue(transportError);
     const logError = vi.fn();
+    const logInfo = vi.fn();
     vi.mocked(nodemailer.createTransport).mockReturnValue({
       sendMail,
     } as never);
@@ -171,8 +233,12 @@ describe('Payload email adapter', () => {
     });
 
     await expect(
-      adapter({ payload: { logger: { error: logError } } as never }).sendEmail({
-        subject: 'Reset your password',
+      adapter({
+        payload: { logger: { error: logError, info: logInfo } } as never,
+      }).sendEmail({
+        html: '<p>fixture-body-secret</p>',
+        subject: 'fixture-private-subject',
+        text: 'fixture-body-secret',
         to: 'member@example.test',
       }),
     ).resolves.toBeUndefined();
@@ -181,8 +247,103 @@ describe('Payload email adapter', () => {
       (() => Promise<void>) | undefined;
     await scheduledTask?.();
     expect(logError).toHaveBeenCalledWith(
-      { err: transportError },
+      { event: 'email_delivery_failed', code: 'EAUTH' },
       'Payload email delivery failed.',
     );
+    expect(logInfo).not.toHaveBeenCalled();
+    const loggedValues = JSON.stringify(logError.mock.calls);
+    [
+      'fixture-smtp-secret',
+      'fixture-body-secret',
+      'fixture-private-subject',
+      'member@example.test',
+      '535 recipient',
+    ].forEach((secret) => expect(loggedValues).not.toContain(secret));
+  });
+
+  it('records partial recipient rejection without logging addresses', async () => {
+    const sendMail = vi.fn().mockResolvedValue({
+      accepted: ['accepted@example.test'],
+      rejected: ['rejected@example.test'],
+    });
+    const logError = vi.fn();
+    const logInfo = vi.fn();
+    const schedule = vi.fn<(task: () => Promise<void>) => void>();
+    vi.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+
+    const adapter = createPayloadEmailAdapter({
+      fromAddress: 'noreply@example.test',
+      fromName: 'Goldgetters',
+      smtpHost: 'smtp.example.test',
+      smtpPass: 'fixture-smtp-secret',
+      smtpPort: SMTP_STARTTLS_PORT,
+      smtpUser: 'smtp-user',
+      schedule,
+    });
+
+    await adapter({
+      payload: { logger: { error: logError, info: logInfo } } as never,
+    }).sendEmail({
+      subject: 'Synthetic subject',
+      text: 'Synthetic body',
+      to: ['accepted@example.test', 'rejected@example.test'],
+    });
+    await schedule.mock.calls[0]?.[0]();
+
+    expect(logError).toHaveBeenCalledWith(
+      {
+        event: 'email_delivery_partial_failure',
+        acceptedCount: 1,
+        rejectedCount: 1,
+      },
+      'Payload email delivery partially failed.',
+    );
+    expect(logInfo).not.toHaveBeenCalled();
+    const loggedValues = JSON.stringify(logError.mock.calls);
+    expect(loggedValues).not.toContain('accepted@example.test');
+    expect(loggedValues).not.toContain('rejected@example.test');
+    expect(loggedValues).not.toContain('Synthetic body');
+  });
+
+  it('uses a fixed failure code for unknown transport errors', async () => {
+    const sendMail = vi
+      .fn()
+      .mockRejectedValue(
+        Object.assign(new Error('private data'), { code: 'SECRET' }),
+      );
+    const logError = vi.fn();
+    const logInfo = vi.fn();
+    vi.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail,
+    } as never);
+
+    const adapter = createPayloadEmailAdapter({
+      fromAddress: 'noreply@example.test',
+      fromName: 'Goldgetters',
+      smtpHost: 'smtp.example.test',
+      smtpPass: 'fixture-smtp-secret',
+      smtpPort: SMTP_STARTTLS_PORT,
+      smtpUser: 'smtp-user',
+    });
+
+    await adapter({
+      payload: { logger: { error: logError, info: logInfo } } as never,
+    }).sendEmail({
+      subject: 'Synthetic subject',
+      text: 'Synthetic body',
+      to: 'member@example.test',
+    });
+
+    const scheduledTask = vi.mocked(after).mock.calls[0]?.[0] as
+      (() => Promise<void>) | undefined;
+    await scheduledTask?.();
+
+    expect(logError).toHaveBeenCalledWith(
+      { event: 'email_delivery_failed', code: 'unknown' },
+      'Payload email delivery failed.',
+    );
+    expect(JSON.stringify(logError.mock.calls)).not.toContain('private data');
   });
 });
