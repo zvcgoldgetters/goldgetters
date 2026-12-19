@@ -5,11 +5,12 @@ import type {
 } from 'payload';
 
 export const STATISTICS_CACHE_TAG = 'statistics';
+export const ALBUMS_CACHE_TAG = 'albums';
 
-function revalidateStatisticsCache(): void {
+function revalidateCache(tag: string, path: string): void {
   try {
-    revalidateTag(STATISTICS_CACHE_TAG, 'max');
-    revalidatePath('/statistieken', 'layout');
+    revalidateTag(tag, 'max');
+    revalidatePath(path, 'layout');
   } catch {
     // Next.js cache stores are unavailable in standalone scripts and Vitest.
   }
@@ -17,10 +18,18 @@ function revalidateStatisticsCache(): void {
 
 export const revalidateStatisticsAfterChange: CollectionAfterChangeHook =
   () => {
-    revalidateStatisticsCache();
+    revalidateCache(STATISTICS_CACHE_TAG, '/statistieken');
   };
 
 export const revalidateStatisticsAfterDelete: CollectionAfterDeleteHook =
   () => {
-    revalidateStatisticsCache();
+    revalidateCache(STATISTICS_CACHE_TAG, '/statistieken');
   };
+
+export const revalidateAlbumsAfterChange: CollectionAfterChangeHook = () => {
+  revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
+};
+
+export const revalidateAlbumsAfterDelete: CollectionAfterDeleteHook = () => {
+  revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
+};

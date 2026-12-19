@@ -8,7 +8,7 @@ const publicPages = [
   { path: '/nieuws', heading: 'Nieuws' },
   { path: '/ploeg', heading: 'Ploeg' },
   { path: '/wedstrijden', heading: 'Wedstrijden' },
-  { path: '/fotos', heading: "Foto's" },
+  { path: '/fotos', heading: "Foto's & Albums." },
   { path: '/statistieken', heading: 'Statistieken' },
 ] as const;
 
@@ -25,6 +25,13 @@ publicPages.forEach(({ path, heading }) => {
     await expect(
       page.getByRole('heading', { name: heading, level: 1 }),
     ).toBeVisible();
+    if (path === '/fotos') {
+      await expect(
+        page.getByText(
+          'Wedstrijdbeelden, toernooien en clubmomenten door de seizoenen heen.',
+        ),
+      ).toBeVisible();
+    }
     await expect(
       page.getByRole('link', { name: 'ZVC Goldgetters' }),
     ).toHaveAttribute('href', '/');
