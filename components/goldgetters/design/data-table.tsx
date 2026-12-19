@@ -1,7 +1,13 @@
 import React from 'react';
+import Link from 'next/link';
 import { ArrowDown, ArrowUp, ArrowUpDown, Medal } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { TableCell, TableHead } from '@/components/ui/table';
+import {
+  Table,
+  TableCaption,
+  TableCell,
+  TableHead,
+} from '@/components/ui/table';
 import {
   clampRatio,
   formatInvertedHeatmapBg,
@@ -311,4 +317,67 @@ export function DataTableSkeleton({
       <Skeleton className="h-10 w-full" />
     </div>
   );
+}
+
+export function MobileCardList({ children }: { children: React.ReactNode }) {
+  return <div className="grid gap-3 md:hidden">{children}</div>;
+}
+
+export function DesktopTableFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="hidden overflow-hidden rounded-xl border bg-card text-card-foreground shadow-sm md:block">
+      {children}
+    </div>
+  );
+}
+
+export function WideDataTable({
+  className,
+  ...props
+}: React.ComponentProps<typeof Table>) {
+  return <Table className={cn('min-w-[48rem]', className)} {...props} />;
+}
+
+export function HiddenTableCaption({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableCaption>) {
+  return <TableCaption className={cn('sr-only', className)} {...props} />;
+}
+
+export function RightAlignedHead({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableHead>) {
+  return <TableHead className={cn('text-right', className)} {...props} />;
+}
+
+export function RightAlignedCell({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableCell>) {
+  return <TableCell className={cn('text-right', className)} {...props} />;
+}
+
+export function TableCellStack({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-w-48 flex-col gap-1">{children}</div>;
+}
+
+export function TablePrimaryLink({
+  className,
+  ...props
+}: React.ComponentProps<typeof Link>) {
+  return (
+    <Link
+      className={cn(
+        'font-medium text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function TableCellMeta({ children }: { children: React.ReactNode }) {
+  return <span className="text-xs text-muted-foreground">{children}</span>;
 }
