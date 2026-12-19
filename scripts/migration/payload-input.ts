@@ -272,21 +272,99 @@ function parseJson(content: string): unknown {
   }
 }
 
+const allowedPlayerPositions = new Set(['goalkeeper', 'outfield']);
+const allowedPlayerClubRoles = new Set([
+  'captain',
+  'chairman',
+  'secretary',
+  'webmaster',
+  'player',
+]);
+const allowedPlayerLicenseStatuses = new Set(['player', 'none']);
+
+const ISO_DATE_LENGTH = 10;
+
+function parseIsoDateOnly(value: unknown, errorMessage: string): string {
+  const raw = required(value).trim();
+  const date = raw.endsWith('T00:00:00.000Z')
+    ? raw.slice(0, ISO_DATE_LENGTH)
+    : raw;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    throw new Error(errorMessage);
+  }
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  if (
+    !Number.isFinite(parsed.getTime()) ||
+    parsed.toISOString().slice(0, ISO_DATE_LENGTH) !== date
+  ) {
+    throw new Error(errorMessage);
+  }
+  return `${date}T00:00:00.000Z`;
+}
+
+function parseOptionalEnum(
+  value: unknown,
+  allowed: Set<string>,
+  errorMessage: string,
+): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  const parsed = required(value);
+  if (!allowed.has(parsed)) {
+    throw new Error(errorMessage);
+  }
+  return parsed;
+}
+
+function parseOptionalPositiveInt(
+  value: unknown,
+  errorMessage: string,
+): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(errorMessage);
+  }
+  return value;
+}
+
+function parseOptionalNonNegativeInt(
+  value: unknown,
+  errorMessage: string,
+): number | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new Error(errorMessage);
+  }
+  return value;
+}
+
 /** Convert an explicitly reviewed Drupal user projection, not a raw user dump. */
 function projectDrupalUser(value: unknown): Record<string, unknown> {
+  const allowedKeys = new Set([
+    'uid',
+    'player_name',
+    'player_status',
+    'shirt_number',
+    'position',
+    'club_role',
+    'license_status',
+    'joined_at',
+    'birth_date',
+    'legacy_picture_fid',
+  ]);
   if (
     !object(value) ||
-    Object.keys(value).some(
-      (key) => !['uid', 'player_name', 'player_status'].includes(key),
-    )
+    Object.keys(value).some((key) => !allowedKeys.has(key))
   ) {
     throw new Error('Invalid Drupal user projection');
   }
-  if (
-    typeof value.uid !== 'number' ||
-    !Number.isSafeInteger(value.uid) ||
-    value.uid <= 0
-  ) {
+  const uid = parseOptionalPositiveInt(value.uid, 'Invalid Drupal user ID');
+  if (uid === undefined) {
     throw new Error('Invalid Drupal user ID');
   }
   const playerName = required(value.player_name);
@@ -294,10 +372,51 @@ function projectDrupalUser(value: unknown): Record<string, unknown> {
   if (!['active', 'reserve', 'inactive', 'historical'].includes(status)) {
     throw new Error('Invalid reviewed player status');
   }
+  const shirtNumber = parseOptionalNonNegativeInt(
+    value.shirt_number,
+    'Invalid shirt number',
+  );
+  const position = parseOptionalEnum(
+    value.position,
+    allowedPlayerPositions,
+    'Invalid player position',
+  );
+  const clubRole = parseOptionalEnum(
+    value.club_role,
+    allowedPlayerClubRoles,
+    'Invalid player club role',
+  );
+  const licenseStatus = parseOptionalEnum(
+    value.license_status,
+    allowedPlayerLicenseStatuses,
+    'Invalid player license status',
+  );
+  const joinedAt =
+    value.joined_at === undefined || value.joined_at === null
+      ? undefined
+      : parseIsoDateOnly(value.joined_at, 'Invalid player joined date');
+  const birthDate =
+    value.birth_date === undefined || value.birth_date === null
+      ? undefined
+      : parseIsoDateOnly(value.birth_date, 'Invalid player birth date');
+  parseOptionalPositiveInt(
+    value.legacy_picture_fid,
+    'Invalid legacy picture file ID',
+  );
+  const data: Record<string, unknown> = {
+    name: playerName,
+    status,
+    ...(shirtNumber !== undefined ? { shirtNumber } : {}),
+    ...(position !== undefined ? { position } : {}),
+    ...(clubRole !== undefined ? { clubRole } : {}),
+    ...(licenseStatus !== undefined ? { licenseStatus } : {}),
+    ...(joinedAt !== undefined ? { joinedAt } : {}),
+    ...(birthDate !== undefined ? { birthDate } : {}),
+  };
   return {
     ['source_type']: 'drupal-user-player',
-    ['source_id']: String(value.uid),
-    data: { name: playerName, status },
+    ['source_id']: String(uid),
+    data,
   };
 }
 
@@ -520,7 +639,18 @@ export async function loadPayloadInput(configPath: string) {
       if (
         name === 'players' &&
         Object.keys(data).some(
-          (field) => !['name', 'status', 'shirtNumber', 'team'].includes(field),
+          (field) =>
+            ![
+              'name',
+              'status',
+              'shirtNumber',
+              'team',
+              'position',
+              'clubRole',
+              'licenseStatus',
+              'joinedAt',
+              'birthDate',
+            ].includes(field),
         )
       ) {
         throw new Error('Unsupported player field');
@@ -534,6 +664,53 @@ export async function loadPayloadInput(configPath: string) {
           data.shirtNumber < 0)
       ) {
         throw new Error('Invalid shirt number');
+      }
+      if (
+        name === 'players' &&
+        data.position !== undefined &&
+        data.position !== null &&
+        (typeof data.position !== 'string' ||
+          !allowedPlayerPositions.has(data.position))
+      ) {
+        throw new Error('Invalid player position');
+      }
+      if (
+        name === 'players' &&
+        data.clubRole !== undefined &&
+        data.clubRole !== null &&
+        (typeof data.clubRole !== 'string' ||
+          !allowedPlayerClubRoles.has(data.clubRole))
+      ) {
+        throw new Error('Invalid player club role');
+      }
+      if (
+        name === 'players' &&
+        data.licenseStatus !== undefined &&
+        data.licenseStatus !== null &&
+        (typeof data.licenseStatus !== 'string' ||
+          !allowedPlayerLicenseStatuses.has(data.licenseStatus))
+      ) {
+        throw new Error('Invalid player license status');
+      }
+      if (
+        name === 'players' &&
+        data.joinedAt !== undefined &&
+        data.joinedAt !== null
+      ) {
+        data.joinedAt = parseIsoDateOnly(
+          data.joinedAt,
+          'Invalid player joined date',
+        );
+      }
+      if (
+        name === 'players' &&
+        data.birthDate !== undefined &&
+        data.birthDate !== null
+      ) {
+        data.birthDate = parseIsoDateOnly(
+          data.birthDate,
+          'Invalid player birth date',
+        );
       }
       if (
         name === 'matches' &&
