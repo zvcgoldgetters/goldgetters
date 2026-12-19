@@ -9,10 +9,12 @@ const goldgettersCardVariants = cva(
     variants: {
       variant: {
         default: 'bg-card',
-        warm: 'bg-brand-surface-warm',
+        warm: 'rounded-[20px] border-brand-border bg-brand-surface-warm shadow-sm',
         subtle: 'bg-brand-surface-subtle',
         elevated: 'bg-card shadow-showcase',
         contact: 'bg-brand-surface-warm',
+        outlined:
+          'h-full gap-0 py-0 rounded-[20px] border-brand-border bg-brand-surface hover:border-brand-outline',
       },
     },
     defaultVariants: {
