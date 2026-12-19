@@ -148,3 +148,101 @@ export function MonoText({
     />
   );
 }
+
+type ActionLinkProps = React.ComponentProps<'a'> & {
+  asChild?: boolean;
+};
+
+export const inlineActionLinkClassName =
+  'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+export function InlineActionLink({
+  className,
+  asChild = false,
+  ...props
+}: ActionLinkProps) {
+  const Comp = asChild ? Slot : 'a';
+  return (
+    <Comp className={cn(inlineActionLinkClassName, className)} {...props} />
+  );
+}
+
+export const backLinkClassName =
+  'inline-flex items-center gap-1.5 text-sm text-brand-copy transition-colors duration-150 ease-out hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+export function BackLink({
+  className,
+  asChild = false,
+  ...props
+}: ActionLinkProps) {
+  const Comp = asChild ? Slot : 'a';
+  return <Comp className={cn(backLinkClassName, className)} {...props} />;
+}
+
+export const editorialLinkClassName =
+  'text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+export function EditorialLink({
+  className,
+  asChild = false,
+  ...props
+}: ActionLinkProps) {
+  const Comp = asChild ? Slot : 'a';
+  return <Comp className={cn(editorialLinkClassName, className)} {...props} />;
+}
+
+export function EditorialBlockquote({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLQuoteElement>) {
+  return (
+    <blockquote
+      className={cn(
+        'flex flex-col gap-1 border-l-2 border-gold py-1 pl-6 text-brand-copy',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function EditorialList({
+  ordered = false,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLUListElement | HTMLOListElement> & {
+  ordered?: boolean;
+}) {
+  if (ordered) {
+    return (
+      <ol
+        className={cn(
+          'list-decimal space-y-2 pl-5 text-base leading-7 text-brand-copy',
+          className,
+        )}
+        {...props}
+      />
+    );
+  }
+  return (
+    <ul
+      className={cn(
+        'list-disc space-y-2 pl-5 text-base leading-7 text-brand-copy',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function EditorialDivider({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn('border-t border-brand-border pt-6', className)}
+      {...props}
+    />
+  );
+}
