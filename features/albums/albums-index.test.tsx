@@ -1,0 +1,80 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AlbumsIndex } from './albums-index';
+import type { PublishedAlbumPage } from './data';
+
+const populatedPage: PublishedAlbumPage = {
+  albums: [
+    {
+      id: 1,
+      slug: 'galawedstrijd-2026-1',
+      title: 'Galawedstrijd 2026',
+      eventDate: '2026-03-16T00:00:00.000Z',
+      seasonLabel: '2025-2026',
+      photoCount: 12,
+      coverImage: {
+        src: '/api/media/file/cover-w960.webp',
+        alt: 'Galawedstrijd cover',
+      },
+    },
+    {
+      id: 2,
+      slug: 'clubfeest-2025-2',
+      title: 'Clubfeest 2025',
+      eventDate: '2025-05-10T00:00:00.000Z',
+      seasonLabel: '2024-2025',
+      photoCount: 8,
+      coverImage: null,
+    },
+  ],
+  page: 1,
+  totalPages: 1,
+  totalAlbums: 2,
+  totalPhotos: 20,
+  hasNextPage: false,
+  hasPrevPage: false,
+};
+
+afterEach(cleanup);
+
+describe('AlbumsIndex', () => {
+  it('renders featured album spotlight, season filter, and grid links to /fotos/[slug]', () => {
+    render(<AlbumsIndex result={populatedPage} />);
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: "Foto's & Albums." }),
+    ).toBeTruthy();
+    expect(screen.getByText('Clubarchief · 2 albums')).toBeTruthy();
+    expect(screen.getByText("20 foto's")).toBeTruthy();
+    expect(screen.queryByText(/momenteel niet beschikbaar/i)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Bekijk album' }).getAttribute('href'),
+    ).toBe('/fotos/galawedstrijd-2026-1');
+    expect(
+      screen.getByRole('link', { name: 'Open album' }).getAttribute('href'),
+    ).toBe('/fotos/clubfeest-2025-2');
+    expect(
+      screen.getByRole('tab', { name: 'Alle seizoenen (2)' }),
+    ).toBeTruthy();
+  });
+
+  it('renders empty state when no albums are published', () => {
+    render(
+      <AlbumsIndex
+        result={{
+          albums: [],
+          page: 1,
+          totalPages: 0,
+          totalAlbums: 0,
+          totalPhotos: 0,
+          hasNextPage: false,
+          hasPrevPage: false,
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('Er zijn nog geen fotoalbums gepubliceerd.'),
+    ).toBeTruthy();
+  });
+});

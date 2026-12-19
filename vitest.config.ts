@@ -34,6 +34,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, './'),
+      '@payload-config': resolve(__dirname, './payload.config.ts'),
     },
   },
 });

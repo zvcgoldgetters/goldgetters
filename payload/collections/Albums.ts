@@ -10,6 +10,10 @@ import {
   immutableOwnerField,
   relationship,
 } from './shared';
+import {
+  revalidateAlbumsAfterChange,
+  revalidateAlbumsAfterDelete,
+} from './revalidation';
 
 export const Albums: CollectionConfig = {
   slug: 'albums',
@@ -25,6 +29,10 @@ export const Albums: CollectionConfig = {
     delete: allowEditorialOwnerOrAdmin('owner'),
     readVersions: isEditorial,
   }),
+  hooks: {
+    afterChange: [revalidateAlbumsAfterChange],
+    afterDelete: [revalidateAlbumsAfterDelete],
+  },
   fields: [
     { name: 'title', type: 'text', required: true },
     { name: 'eventDate', type: 'date' },
