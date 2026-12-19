@@ -1,20 +1,104 @@
 // @vitest-environment node
-import { execFileSync } from 'node:child_process';
+/* eslint-disable @typescript-eslint/naming-convention -- Fixtures use the external Drupal projection and media plan formats. */
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getPayload } from 'payload';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadPayloadInput } from './payload-input';
 import { runPayloadRecords } from './payload-run';
+import { linkPlayerPhoto } from './payload-adapter';
 
 const repositoryRoot = fileURLToPath(new URL('../../', import.meta.url));
 const directory = mkdtempSync(
   join(tmpdir(), 'goldgetters-player-profile-e2e-'),
 );
 const TEST_TIMEOUT_MS = 120_000;
+const FIRST_USER_UID = 14;
+const RESERVE_PLAYER_UID = 15;
+const MISSING_USER_UID = 154;
+const PLAYER_PHOTO_FID = 42;
+const RESERVE_PHOTO_FID = 43;
+const UNPLANNED_PHOTO_FID = 44;
+const MISSING_PHOTO_FID = 99;
+
+type MediaImportReport = {
+  dryRun: boolean;
+  media: {
+    createdMedia: number;
+    reusedMedia: number;
+    createdFileMappings: number;
+    existingFileMappings: number;
+  };
+  playerPhotos: {
+    linked: number;
+    unchanged: number;
+    preserved: number;
+    unresolved: { uid: number; fid: number }[];
+  };
+};
+
+function runMediaCli(args: string[]): MediaImportReport {
+  const output = execFileSync(process.execPath, args, {
+    cwd: repositoryRoot,
+    env: process.env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  const start = output.lastIndexOf('\n{\n');
+  return JSON.parse(
+    start === -1 ? output : output.slice(start + 1),
+  ) as MediaImportReport;
+}
+
+function mediaCliFailure(args: string[]): {
+  stderr: string;
+  status: number | null;
+} {
+  try {
+    execFileSync(process.execPath, args, {
+      cwd: repositoryRoot,
+      env: process.env,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return { stderr: '', status: 0 };
+  } catch (error) {
+    const failure = error as { stderr?: string; status?: number | null };
+    return {
+      stderr: String(failure.stderr ?? error),
+      status: failure.status ?? null,
+    };
+  }
+}
+
+function mediaCliResult(args: string[]) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: repositoryRoot,
+    env: process.env,
+    encoding: 'utf8',
+  });
+  const start = result.stdout.lastIndexOf('\n{\n');
+  const report = JSON.parse(
+    start < 0 ? result.stdout : result.stdout.slice(start + 1),
+  ) as MediaImportReport;
+  return { status: result.status, report };
+}
+
+function photoIdOf(player: unknown): unknown {
+  if (typeof player !== 'object' || player === null || !('photo' in player)) {
+    return undefined;
+  }
+  const photo = (player as { photo?: unknown }).photo;
+  if (typeof photo === 'object' && photo !== null && 'id' in photo) {
+    return (photo as { id?: unknown }).id;
+  }
+  return photo;
+}
 
 const DRUPAL_PLAYER_PROFILE_SQL = `
 CREATE TABLE \`users\` (
@@ -290,6 +374,9 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         sort: 'name',
       });
       const bram = savedPlayers.docs.find((doc) => doc.name === 'Bram Active');
+      if (!bram) {
+        throw new Error('Expected imported player');
+      }
       expect(bram).toMatchObject({
         name: 'Bram Active',
         status: 'active',
@@ -300,6 +387,398 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       });
       expect(String(bram?.joinedAt)).toMatch(/^2018-09-01/);
       expect(String(bram?.birthDate)).toMatch(/^1994-05-12/);
+      const bytes = await sharp({
+        create: { width: 64, height: 64, channels: 3, background: '#aabbcc' },
+      })
+        .png()
+        .toBuffer();
+      const image = await payload.create({
+        collection: 'media',
+        data: { alt: 'Photo' },
+        file: {
+          name: 'player-photo.png',
+          mimetype: 'image/png',
+          data: bytes,
+          size: bytes.length,
+        },
+        overrideAccess: true,
+      });
+      await payload.create({
+        collection: 'source-records',
+        data: {
+          sourceType: 'file',
+          sourceId: String(PLAYER_PHOTO_FID),
+          targetCollection: 'media',
+          targetId: String(image.id),
+        },
+        overrideAccess: true,
+      });
+      expect(
+        await linkPlayerPhoto(
+          payload,
+          FIRST_USER_UID,
+          MISSING_PHOTO_FID,
+          false,
+        ),
+      ).toBe('unresolved');
+      expect(
+        await linkPlayerPhoto(
+          payload,
+          MISSING_USER_UID,
+          PLAYER_PHOTO_FID,
+          false,
+        ),
+      ).toBe('unresolved');
+      await expect(
+        linkPlayerPhoto(payload, FIRST_USER_UID, MISSING_PHOTO_FID, false, 1),
+      ).rejects.toThrow('Simulated media IDs are restricted to dry runs');
+      expect(
+        await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, true),
+      ).toBe('linked');
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: bram.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toBeNull();
+      expect(
+        await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, false),
+      ).toBe('linked');
+      expect(
+        await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, false),
+      ).toBe('unchanged');
+      const manual = await payload.create({
+        collection: 'media',
+        data: { alt: 'Manual' },
+        file: {
+          name: 'manual-photo.png',
+          mimetype: 'image/png',
+          data: bytes,
+          size: bytes.length,
+        },
+        overrideAccess: true,
+      });
+      await payload.update({
+        collection: 'players',
+        id: bram.id,
+        data: { photo: manual.id },
+        overrideAccess: true,
+      });
+      expect(
+        await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, false),
+      ).toBe('preserved');
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: bram.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toBe(manual.id);
+
+      // Exercise the real media CLI, including repeat runs and source mapping.
+      const archive = join(directory, 'photos.tar.gz');
+      const planPath = join(directory, 'photo-plan.json');
+      const photoProjection = join(directory, 'photo-players.json');
+      writeFileSync(join(directory, 'reserve.png'), bytes);
+      execFileSync('tar', ['-czf', archive, '-C', directory, 'reserve.png']);
+      const plan = {
+        schema_version: 1,
+        archive_sha256: createHash('sha256')
+          .update(readFileSync(archive))
+          .digest('hex'),
+        objects: [
+          {
+            source_scheme: 'public',
+            mime: 'image/png',
+            sha256: createHash('sha256').update(bytes).digest('hex'),
+            sources: [
+              {
+                fid: RESERVE_PHOTO_FID,
+                archive_path: 'reserve.png',
+                references: [
+                  {
+                    table: 'users',
+                    column: 'picture',
+                    entity_id: RESERVE_PLAYER_UID,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        issues: [],
+        dangling_file_references: [],
+      };
+      writeFileSync(planPath, JSON.stringify(plan));
+      writeFileSync(
+        photoProjection,
+        JSON.stringify([
+          {
+            uid: RESERVE_PLAYER_UID,
+            player_status: 'reserve',
+            legacy_picture_fid: RESERVE_PHOTO_FID,
+          },
+        ]),
+      );
+      const cli = [
+        '--import',
+        'tsx',
+        join(repositoryRoot, 'scripts/migration/import-drupal-media.ts'),
+        '--plan',
+        planPath,
+        '--archive',
+        archive,
+        '--players',
+        photoProjection,
+        '--env',
+        'local',
+      ];
+      const reserve = savedPlayers.docs.find(
+        (doc) => doc.name === 'Rik Reserve',
+      );
+      if (!reserve) {
+        throw new Error('Expected reserve player');
+      }
+      const mediaBeforeDryRun = await payload.count({
+        collection: 'media',
+        overrideAccess: true,
+      });
+      const dryRun = runMediaCli(cli);
+      expect(dryRun.dryRun).toBe(true);
+      expect(dryRun.playerPhotos).toEqual({
+        linked: 1,
+        unchanged: 0,
+        preserved: 0,
+        unresolved: [],
+      });
+      // Dry-run summaries count planned creations without writing them.
+      expect(dryRun.media).toMatchObject({
+        createdMedia: 1,
+        createdFileMappings: 1,
+      });
+      expect(
+        await payload.count({ collection: 'media', overrideAccess: true }),
+      ).toEqual(mediaBeforeDryRun);
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: reserve.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toBeNull();
+
+      const firstApply = runMediaCli([...cli, 'apply']);
+      expect(firstApply.dryRun).toBe(false);
+      expect(firstApply.playerPhotos).toEqual({
+        linked: 1,
+        unchanged: 0,
+        preserved: 0,
+        unresolved: [],
+      });
+      expect(firstApply.media).toMatchObject({
+        createdMedia: 1,
+        createdFileMappings: 1,
+      });
+      const missingPlayerUid = 987654;
+      const unresolvedProjection = join(directory, 'unresolved-player.json');
+      writeFileSync(
+        unresolvedProjection,
+        JSON.stringify([
+          {
+            uid: missingPlayerUid,
+            player_status: 'reserve',
+            legacy_picture_fid: RESERVE_PHOTO_FID,
+          },
+        ]),
+      );
+      const unresolvedArgs = cli.map((arg) =>
+        arg === photoProjection ? unresolvedProjection : arg,
+      );
+      const unresolvedRun = mediaCliResult([...unresolvedArgs, 'apply']);
+      expect(unresolvedRun.status).toBe(1);
+      expect(unresolvedRun.report.dryRun).toBe(false);
+      expect(unresolvedRun.report.playerPhotos.unresolved).toContainEqual({
+        uid: missingPlayerUid,
+        fid: RESERVE_PHOTO_FID,
+      });
+      const linked = await payload.findByID({
+        collection: 'players',
+        id: reserve.id,
+        depth: 0,
+        overrideAccess: true,
+      });
+      const linkedPhotoId = photoIdOf(linked);
+      if (typeof linkedPhotoId !== 'number') {
+        throw new Error('Expected linked media ID');
+      }
+      const mediaMappings = await payload.find({
+        collection: 'source-records',
+        where: {
+          and: [
+            { sourceType: { equals: 'file' } },
+            { sourceId: { equals: String(RESERVE_PHOTO_FID) } },
+          ],
+        },
+        limit: 2,
+        depth: 0,
+        overrideAccess: true,
+      });
+      expect(mediaMappings.docs).toHaveLength(1);
+      expect(mediaMappings.docs[0]).toMatchObject({
+        targetCollection: 'media',
+        targetId: String(linkedPhotoId),
+      });
+      const linkedMedia = await payload.findByID({
+        collection: 'media',
+        id: linkedPhotoId,
+        depth: 0,
+        overrideAccess: true,
+      });
+      expect(linkedMedia.alt ?? '').toBe('');
+      expect(typeof linkedMedia.filename).toBe('string');
+
+      // Filename equality does not prove that the description is importer-owned.
+      const seededFilename = linkedMedia.filename ?? '';
+      await payload.update({
+        collection: 'media',
+        id: linkedPhotoId,
+        data: { alt: seededFilename },
+        overrideAccess: true,
+      });
+      const repeat = runMediaCli([...cli, 'apply']);
+      expect(repeat.playerPhotos).toEqual({
+        linked: 0,
+        unchanged: 1,
+        preserved: 0,
+        unresolved: [],
+      });
+      expect(repeat.media).toMatchObject({
+        createdMedia: 0,
+        existingFileMappings: 1,
+      });
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: reserve.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toEqual(linkedPhotoId);
+      expect(
+        (
+          await payload.findByID({
+            collection: 'media',
+            id: linkedPhotoId,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).alt,
+      ).toBe(seededFilename);
+
+      const editorialAlt = 'Editorial reserve portrait';
+      await payload.update({
+        collection: 'media',
+        id: linkedPhotoId,
+        data: { alt: editorialAlt },
+        overrideAccess: true,
+      });
+      const editorialRepeat = runMediaCli([...cli, 'apply']);
+      expect(editorialRepeat.playerPhotos).toEqual({
+        linked: 0,
+        unchanged: 1,
+        preserved: 0,
+        unresolved: [],
+      });
+      expect(
+        (
+          await payload.findByID({
+            collection: 'media',
+            id: linkedPhotoId,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).alt,
+      ).toBe(editorialAlt);
+
+      await payload.update({
+        collection: 'players',
+        id: reserve.id,
+        data: { photo: manual.id },
+        overrideAccess: true,
+      });
+      const manualSelection = runMediaCli([...cli, 'apply']);
+      expect(manualSelection.playerPhotos).toEqual({
+        linked: 0,
+        unchanged: 0,
+        preserved: 1,
+        unresolved: [],
+      });
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: reserve.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toBe(manual.id);
+      expect(
+        (
+          await payload.findByID({
+            collection: 'media',
+            id: image.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).alt,
+      ).toBe('Photo');
+
+      const missingPlanPath = join(directory, 'missing-photo-plan.json');
+      writeFileSync(
+        missingPlanPath,
+        JSON.stringify({
+          ...plan,
+          dangling_file_references: [
+            {
+              fid: UNPLANNED_PHOTO_FID,
+              table: 'users',
+              column: 'picture',
+              entity_id: RESERVE_PLAYER_UID,
+            },
+          ],
+        }),
+      );
+      const missingPlanCli = cli.map((arg) =>
+        arg === planPath ? missingPlanPath : arg,
+      );
+      const missingPlanFailure = mediaCliFailure([...missingPlanCli, 'apply']);
+      expect(missingPlanFailure.status).not.toBe(0);
+      expect(missingPlanFailure.stderr).toContain(
+        'Media plan has unresolved issues or dangling references',
+      );
+      expect(
+        (
+          await payload.findByID({
+            collection: 'players',
+            id: reserve.id,
+            depth: 0,
+            overrideAccess: true,
+          })
+        ).photo,
+      ).toBe(manual.id);
     },
     TEST_TIMEOUT_MS,
   );

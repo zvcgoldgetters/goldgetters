@@ -22,6 +22,7 @@ const makePlayer = (
     licenseStatus: 'player' | 'none' | null;
     joinedYear: number | null;
     age: number | null;
+    photo: { src: string; alt: string } | null;
   }>,
 ) => ({
   id: 1,
@@ -42,6 +43,23 @@ const makePlayer = (
 });
 
 describe('TeamRoster', () => {
+  it('renders the editorial description for a shared player photo', () => {
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers: [
+            makePlayer({
+              photo: { src: '/shared.jpg', alt: 'Club editorial portrait' },
+            }),
+          ],
+          reservePlayers: [],
+          birthdays: [],
+        }}
+      />,
+    );
+    expect(screen.getByAltText('Club editorial portrait')).toBeTruthy();
+  });
   it('renders the hero, 4-col core squad with balancing summary card, filterable reserves table, and birthday calendar', () => {
     const corePlayers = Array.from({ length: 7 }, (_, index) =>
       makePlayer({
@@ -127,6 +145,48 @@ describe('TeamRoster', () => {
     fireEvent.click(goalkeeperTab);
     expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
     expect(within(reserveRegion).queryByText('Reserve Veld')).toBeNull();
+  });
+
+  it('describes core portraits and reserve avatars with the player name', () => {
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers: [
+            makePlayer({
+              id: 1,
+              name: 'Kern Speler',
+              photo: {
+                src: '/api/media/file/kern-speler-960.jpg',
+                alt: 'Kern Speler',
+              },
+            }),
+          ],
+          reservePlayers: [
+            makePlayer({
+              id: 2,
+              name: 'Reserve Keeper',
+              initials: 'RK',
+              status: 'reserve',
+              shirtNumber: null,
+              position: 'goalkeeper',
+              photo: {
+                src: '/api/media/file/reserve-keeper-960.jpg',
+                alt: 'Reserve Keeper',
+              },
+            }),
+          ],
+          birthdays: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByAltText('Kern Speler')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Reserven' })).getByAltText(
+        'Reserve Keeper',
+      ),
+    ).toBeTruthy();
   });
 
   it('renders an empty state when no core or reserve players exist', () => {
