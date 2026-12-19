@@ -43,6 +43,23 @@ const makePlayer = (
 });
 
 describe('TeamRoster', () => {
+  it('renders the editorial description for a shared player photo', () => {
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers: [
+            makePlayer({
+              photo: { src: '/shared.jpg', alt: 'Club editorial portrait' },
+            }),
+          ],
+          reservePlayers: [],
+          birthdays: [],
+        }}
+      />,
+    );
+    expect(screen.getByAltText('Club editorial portrait')).toBeTruthy();
+  });
   it('renders the hero, 4-col core squad with balancing summary card, filterable reserves table, and birthday calendar', () => {
     const corePlayers = Array.from({ length: 7 }, (_, index) =>
       makePlayer({

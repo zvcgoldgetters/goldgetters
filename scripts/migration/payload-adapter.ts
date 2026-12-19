@@ -509,31 +509,6 @@ async function targetUnchanged(
   );
 }
 
-async function linkedMediaHasGeneratedFilenameAlt(
-  payload: Payload,
-  mediaId: number,
-  req: PayloadRequest,
-): Promise<boolean | null> {
-  const media = (
-    await payload.find({
-      collection: 'media',
-      where: { id: { equals: mediaId } },
-      limit: 1,
-      depth: 0,
-      req,
-      overrideAccess: true,
-    })
-  ).docs[0];
-  if (!media || !readStringField(media, 'mimeType').startsWith('image/')) {
-    return null;
-  }
-  const alt = readStringField(media, 'alt');
-  if (alt.length === 0) {
-    return false;
-  }
-  return alt === readStringField(media, 'filename');
-}
-
 async function finishOwnedTransaction(
   req: PayloadRequest,
   sharedReq: PayloadRequest | undefined,
@@ -614,31 +589,13 @@ export async function linkPlayerPhoto(
       await killTransaction(req);
       return 'unresolved';
     }
-    const shouldClearImportedAlt: boolean | null = mediaMapping
-      ? await linkedMediaHasGeneratedFilenameAlt(payload, mediaId, req)
-      : false;
-    if (shouldClearImportedAlt === null) {
-      await killTransaction(req);
-      return 'unresolved';
-    }
     const current = readRelationId(player, 'photo');
     if (current !== null && current !== undefined) {
       if (Number(current) !== mediaId) {
         await killTransaction(req);
         return 'preserved';
       }
-      if (shouldClearImportedAlt && !dryRun) {
-        await payload.update({
-          collection: 'media',
-          id: mediaId,
-          data: { alt: '' },
-          req,
-          overrideAccess: true,
-        });
-        await finishOwnedTransaction(req, undefined, false);
-      } else {
-        await killTransaction(req);
-      }
+      await killTransaction(req);
       return 'unchanged';
     }
     if (!dryRun) {
@@ -649,15 +606,6 @@ export async function linkPlayerPhoto(
         req,
         overrideAccess: true,
       });
-      if (shouldClearImportedAlt) {
-        await payload.update({
-          collection: 'media',
-          id: mediaId,
-          data: { alt: '' },
-          req,
-          overrideAccess: true,
-        });
-      }
     }
     await finishOwnedTransaction(req, undefined, dryRun);
     return 'linked';

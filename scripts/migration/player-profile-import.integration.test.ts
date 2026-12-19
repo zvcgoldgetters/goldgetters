@@ -1,6 +1,6 @@
 // @vitest-environment node
 /* eslint-disable @typescript-eslint/naming-convention -- Fixtures use the external Drupal projection and media plan formats. */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -55,7 +55,10 @@ function runMediaCli(args: string[]): MediaImportReport {
   ) as MediaImportReport;
 }
 
-function mediaCliFailure(args: string[]): string {
+function mediaCliFailure(args: string[]): {
+  stderr: string;
+  status: number | null;
+} {
   try {
     execFileSync(process.execPath, args, {
       cwd: repositoryRoot,
@@ -63,10 +66,27 @@ function mediaCliFailure(args: string[]): string {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    return '';
+    return { stderr: '', status: 0 };
   } catch (error) {
-    return String((error as { stderr?: string }).stderr ?? error);
+    const failure = error as { stderr?: string; status?: number | null };
+    return {
+      stderr: String(failure.stderr ?? error),
+      status: failure.status ?? null,
+    };
   }
+}
+
+function mediaCliResult(args: string[]) {
+  const result = spawnSync(process.execPath, args, {
+    cwd: repositoryRoot,
+    env: process.env,
+    encoding: 'utf8',
+  });
+  const start = result.stdout.lastIndexOf('\n{\n');
+  const report = JSON.parse(
+    start < 0 ? result.stdout : result.stdout.slice(start + 1),
+  ) as MediaImportReport;
+  return { status: result.status, report };
 }
 
 function photoIdOf(player: unknown): unknown {
@@ -569,6 +589,28 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         createdMedia: 1,
         createdFileMappings: 1,
       });
+      const missingPlayerUid = 987654;
+      const unresolvedProjection = join(directory, 'unresolved-player.json');
+      writeFileSync(
+        unresolvedProjection,
+        JSON.stringify([
+          {
+            uid: missingPlayerUid,
+            player_status: 'reserve',
+            legacy_picture_fid: RESERVE_PHOTO_FID,
+          },
+        ]),
+      );
+      const unresolvedArgs = cli.map((arg) =>
+        arg === photoProjection ? unresolvedProjection : arg,
+      );
+      const unresolvedRun = mediaCliResult([...unresolvedArgs, 'apply']);
+      expect(unresolvedRun.status).toBe(1);
+      expect(unresolvedRun.report.dryRun).toBe(false);
+      expect(unresolvedRun.report.playerPhotos.unresolved).toContainEqual({
+        uid: missingPlayerUid,
+        fid: RESERVE_PHOTO_FID,
+      });
       const linked = await payload.findByID({
         collection: 'players',
         id: reserve.id,
@@ -605,9 +647,8 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       expect(linkedMedia.alt ?? '').toBe('');
       expect(typeof linkedMedia.filename).toBe('string');
 
-      // Older imports seeded the storage filename as alt; re-import clears
-      // only that generated placeholder so the player-name fallback wins.
-      const seededFilename = String(linkedMedia.filename ?? '');
+      // Filename equality does not prove that the description is importer-owned.
+      const seededFilename = linkedMedia.filename ?? '';
       await payload.update({
         collection: 'media',
         id: linkedPhotoId,
@@ -644,7 +685,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
             overrideAccess: true,
           })
         ).alt,
-      ).toBe('');
+      ).toBe(seededFilename);
 
       const editorialAlt = 'Editorial reserve portrait';
       await payload.update({
@@ -723,7 +764,9 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       const missingPlanCli = cli.map((arg) =>
         arg === planPath ? missingPlanPath : arg,
       );
-      expect(mediaCliFailure([...missingPlanCli, 'apply'])).toContain(
+      const missingPlanFailure = mediaCliFailure([...missingPlanCli, 'apply']);
+      expect(missingPlanFailure.status).not.toBe(0);
+      expect(missingPlanFailure.stderr).toContain(
         'Media plan has unresolved issues or dangling references',
       );
       expect(

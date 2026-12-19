@@ -634,10 +634,25 @@ async function run(): Promise<void> {
     }
 
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    if (
+      opts.apply &&
+      (report.media.errors.length > 0 ||
+        report.playerPhotos.unresolved.length > 0 ||
+        Object.values(report.collections).some((s) => s.unresolved.length > 0))
+    ) {
+      process.exitCode = 1;
+    }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
     await payload.destroy();
   }
 }
 
-await run();
+try {
+  await run();
+} catch (error) {
+  process.stderr.write(
+    `${error instanceof Error ? error.message : String(error)}\n`,
+  );
+  process.exitCode = 1;
+}
