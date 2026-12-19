@@ -6,6 +6,10 @@ import {
   isEditorial,
 } from '../access/roles';
 import {
+  revalidateNewsAfterChange,
+  revalidateNewsAfterDelete,
+} from './revalidation';
+import {
   displayAttributionField,
   immutableOwnerField,
   relationship,
@@ -26,6 +30,10 @@ export const News: CollectionConfig = {
     delete: allowEditorialOwnerOrAdmin('owner'),
     readVersions: isEditorial,
   }),
+  hooks: {
+    afterChange: [revalidateNewsAfterChange],
+    afterDelete: [revalidateNewsAfterDelete],
+  },
   fields: [
     { name: 'title', type: 'text', required: true },
     slugField(),

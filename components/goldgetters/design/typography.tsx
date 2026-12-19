@@ -59,19 +59,42 @@ export const bodyTextVariants = cva('', {
       default: 'text-brand-copy',
       muted: 'text-brand-muted',
     },
+    measure: {
+      default: '',
+      prose: 'max-w-prose',
+    },
+    clamp: {
+      none: '',
+      two: 'line-clamp-2',
+    },
   },
   defaultVariants: {
     size: 'large',
     tone: 'default',
+    measure: 'default',
+    clamp: 'none',
   },
 });
 
 type BodyTextProps = React.HTMLAttributes<HTMLParagraphElement> &
   VariantProps<typeof bodyTextVariants>;
 
-export function BodyText({ className, size, tone, ...props }: BodyTextProps) {
+export function BodyText({
+  className,
+  size,
+  tone,
+  measure,
+  clamp,
+  ...props
+}: BodyTextProps) {
   return (
-    <p className={cn(bodyTextVariants({ size, tone }), className)} {...props} />
+    <p
+      className={cn(
+        bodyTextVariants({ size, tone, measure, clamp }),
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -132,6 +155,13 @@ export function SectionLabel({ className, tone, ...props }: SectionLabelProps) {
   return (
     <p className={cn(sectionLabelVariants({ tone }), className)} {...props} />
   );
+}
+
+export function GoldText({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement>) {
+  return <span className={cn('text-gold', className)} {...props} />;
 }
 
 export function MonoText({

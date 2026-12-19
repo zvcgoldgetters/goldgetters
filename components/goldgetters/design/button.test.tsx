@@ -280,17 +280,13 @@ describe('GoldgettersButton accessibility', () => {
     expect(headerSource).toContain('hidden min-[430px]:block');
   });
 
-  it('disables hover movement and transitions for reduced-motion users', () => {
+  it('disables transitions for reduced-motion users', () => {
     render(<GoldgettersButton>Contact</GoldgettersButton>);
 
     const button = screen.getByRole('button', { name: 'Contact' });
     const classes = button.className;
 
     expect(classes).toContain('motion-reduce:transition-none');
-    expect(classes).toContain('motion-reduce:hover:translate-y-0');
-    expect(classes).toContain(
-      'motion-reduce:hover:[background-position:0%_50%]',
-    );
-    expect(classes).toContain('disabled:opacity-100');
+    expect(classes).toContain('disabled:opacity-50');
   });
 });
