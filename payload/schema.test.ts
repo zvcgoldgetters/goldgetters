@@ -25,6 +25,7 @@ describe('Payload schema setup', () => {
       '20261208_214907_media_s3_object_key',
       '20261213_083215_20261213_nullable_booking_date',
       '20261213_184630_native_media_image_sizes',
+      '20261219_115000_player_team_profile_fields',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));

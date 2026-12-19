@@ -6,6 +6,10 @@ import {
   hideFromAdminUnlessRoles,
   isTeamManager,
 } from '../access/roles';
+import {
+  revalidateTeamAfterChange,
+  revalidateTeamAfterDelete,
+} from './revalidation';
 import { relationship, slugField } from './shared';
 
 export const Teams: CollectionConfig = {
@@ -20,6 +24,10 @@ export const Teams: CollectionConfig = {
     update: isTeamManager,
     delete: isTeamManager,
   }),
+  hooks: {
+    afterChange: [revalidateTeamAfterChange],
+    afterDelete: [revalidateTeamAfterDelete],
+  },
   fields: [
     { name: 'name', type: 'text', required: true },
     slugField('name'),
@@ -40,5 +48,8 @@ export const Teams: CollectionConfig = {
       },
     },
     { name: 'website', type: 'text' },
+    relationship('image', 'media'),
+    relationship('logo', 'media'),
+    relationship('kitImage', 'media'),
   ],
 };
