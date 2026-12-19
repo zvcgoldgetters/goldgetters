@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { getPayload, type Payload } from 'payload';
+import { linkPlayerPhoto } from './payload-adapter';
 
 interface PlannedSource {
   fid: number;
@@ -43,11 +44,18 @@ interface ExtractedRecord {
   references?: ExtractedReference[];
 }
 
+type PlayerProjection = {
+  uid: number;
+  player_status: string;
+  legacy_picture_fid?: number;
+};
+
 interface CliOptions {
   planPath: string;
   archivePath: string;
   newsPath?: string;
   albumsPath?: string;
+  playersPath?: string;
   environment: string;
   apply: boolean;
 }
@@ -57,6 +65,7 @@ function parseArgs(argv: string[]): CliOptions {
   let archivePath = '';
   let newsPath: string | undefined;
   let albumsPath: string | undefined;
+  let playersPath: string | undefined;
   let environment = 'staging';
   let apply = false;
 
@@ -70,6 +79,8 @@ function parseArgs(argv: string[]): CliOptions {
       newsPath = argv[++i] ?? '';
     } else if (arg === '--albums') {
       albumsPath = argv[++i] ?? '';
+    } else if (arg === '--players') {
+      playersPath = argv[++i] ?? '';
     } else if (arg === '--env') {
       environment = argv[++i] ?? '';
     } else if (arg === 'apply') {
@@ -82,7 +93,15 @@ function parseArgs(argv: string[]): CliOptions {
   if (!planPath || !archivePath) {
     throw new Error('Provide --plan <path> and --archive <path>');
   }
-  return { planPath, archivePath, newsPath, albumsPath, environment, apply };
+  return {
+    planPath,
+    archivePath,
+    newsPath,
+    albumsPath,
+    playersPath,
+    environment,
+    apply,
+  };
 }
 
 function sha256Hex(bytes: Buffer): string {
@@ -101,6 +120,18 @@ function uniqueFilenameForObject(
   const ext = path.posix.extname(rawName);
   const stem = rawName.slice(0, rawName.length - ext.length);
   return `${stem}-${canonicalFid}${ext}`;
+}
+
+function isPlayerPictureObject(obj: PlannedObject): boolean {
+  return obj.sources.some((source) =>
+    source.references.some(
+      (reference) =>
+        typeof reference === 'object' &&
+        reference !== null &&
+        (reference as Record<string, unknown>).table === 'users' &&
+        (reference as Record<string, unknown>).column === 'picture',
+    ),
+  );
 }
 
 async function findSourceMapping(
@@ -230,6 +261,28 @@ async function run(): Promise<void> {
   if (plan.issues.length > 0 || plan.dangling_file_references.length > 0) {
     throw new Error('Media plan has unresolved issues or dangling references');
   }
+  const players: PlayerProjection[] = opts.playersPath
+    ? (JSON.parse(readFileSync(opts.playersPath, 'utf8')) as PlayerProjection[])
+    : [];
+  if (
+    !Array.isArray(players) ||
+    players.some(
+      (player) =>
+        !player ||
+        !Number.isSafeInteger(player.uid) ||
+        player.uid <= 0 ||
+        !['active', 'reserve', 'historical', 'inactive'].includes(
+          player.player_status,
+        ) ||
+        (player.legacy_picture_fid !== undefined &&
+          player.legacy_picture_fid !== null &&
+          (!Number.isSafeInteger(player.legacy_picture_fid) ||
+            player.legacy_picture_fid <= 0)),
+    ) ||
+    new Set(players.map((player) => player.uid)).size !== players.length
+  ) {
+    throw new Error('Invalid player projection');
+  }
 
   const basenameCounts = new Map<string, number>();
   for (const obj of plan.objects) {
@@ -322,7 +375,7 @@ async function run(): Promise<void> {
             collection: 'media',
             data: {
               legacyFileId: canonicalFid,
-              alt: filename,
+              alt: isPlayerPictureObject(obj) ? '' : filename,
             },
             file: {
               data: buffer,
@@ -508,6 +561,38 @@ async function run(): Promise<void> {
       await importCollection('albums', albumRecords);
     }
 
+    const playerPhotos = {
+      linked: 0,
+      unchanged: 0,
+      preserved: 0,
+      unresolved: [] as { uid: number; fid: number }[],
+    };
+    for (const player of players) {
+      if (
+        !['active', 'reserve'].includes(player.player_status) ||
+        !player.legacy_picture_fid
+      ) {
+        continue;
+      }
+      const result = await linkPlayerPhoto(
+        payload,
+        player.uid,
+        player.legacy_picture_fid,
+        !opts.apply,
+        !opts.apply
+          ? dryRunFileIdMap.get(String(player.legacy_picture_fid))
+          : undefined,
+      );
+      if (result === 'unresolved') {
+        playerPhotos.unresolved.push({
+          uid: player.uid,
+          fid: player.legacy_picture_fid,
+        });
+      } else {
+        playerPhotos[result] += 1;
+      }
+    }
+
     const finishedAt = new Date().toISOString();
     const report = {
       runId,
@@ -516,6 +601,7 @@ async function run(): Promise<void> {
       startedAt,
       finishedAt,
       media: mediaSummary,
+      playerPhotos,
       collections: contentSummaries,
     };
 
@@ -528,11 +614,17 @@ async function run(): Promise<void> {
         overrideAccess: true,
       });
       if (runDocs.docs[0]) {
+        const hasUnresolved =
+          report.media.errors.length > 0 ||
+          report.playerPhotos.unresolved.length > 0 ||
+          Object.values(report.collections).some(
+            (summary) => summary.unresolved.length > 0,
+          );
         await payload.update({
           collection: 'import-runs',
           id: runDocs.docs[0].id,
           data: {
-            status: 'completed',
+            status: hasUnresolved ? 'failed' : 'completed',
             finishedAt,
             summary: report,
           },

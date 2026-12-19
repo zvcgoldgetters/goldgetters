@@ -99,6 +99,33 @@ each Drupal file ID (`sourceType: "file"`, `sourceId: fid`) separate from the
 content group, so duplicate bytes can be planned once without dropping source
 provenance.
 
+To include the reviewed player projection, pass `--player-projection` with its
+private JSON path to the planner. Pass that same projection as `--players` to
+`import-drupal-media.ts`. Only active and reserve players are considered. The
+import resolves both player and media by Drupal source ID, fills only empty photo
+fields, and reports unresolved player and picture source IDs plus preserved
+manual selections. Run a dry run first and review missing references before any
+separately approved apply.
+Imported player-picture media are created with an empty alt so the team page
+uses the player-name fallback. A repeat import clears only a filename-seeded
+alt and preserves genuine editorial alt text.
+The public image delivery rules from the team page must be deployed before
+expecting the linked player variants to render.
+Add `--player-photos-only` to the planner to exclude unrelated media from this
+follow-up; the projection remains required. Missing player references are still
+reported, while unrelated dangling references are outside that scoped plan.
+
+```bash
+PAYLOAD_MIGRATING=true PAYLOAD_IMPORT_TRANSACTIONS=true node --import tsx \
+  scripts/migration/import-drupal-media.ts --env local \
+  --plan /private/migration/media-plan.json \
+  --archive /private/migration/files.tar.gz \
+  --players /private/migration/drupal-user-players.json
+```
+
+This command is a dry run. Apply is a separate operation and must follow the
+approved target-specific import procedure.
+
 For a synthetic or other non-production reconciliation, an administrator may
 provide a private Payload snapshot alongside the same plan:
 

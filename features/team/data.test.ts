@@ -95,6 +95,57 @@ describe('findPublicTeamRoster unit behavior', () => {
     expect(serialized).not.toContain('1994');
   });
 
+  it('uses the player name when imported media has no alt and keeps editorial alt text', async () => {
+    const find = vi.fn().mockResolvedValueOnce({
+      docs: [
+        {
+          id: 1,
+          name: 'Kern Speler',
+          status: 'active',
+          shirtNumber: 7,
+          team: null,
+          position: 'outfield',
+          photo: {
+            mimeType: 'image/jpeg',
+            alt: '',
+            filename: 'player-picture.jpg',
+            sizes: {
+              w960: { filename: 'player-picture-960.jpg' },
+            },
+          },
+        },
+        {
+          id: 2,
+          name: 'Reserve Speler',
+          status: 'reserve',
+          shirtNumber: null,
+          team: null,
+          position: 'goalkeeper',
+          photo: {
+            mimeType: 'image/png',
+            alt: 'Eigen reserveportret',
+            filename: 'reserve-picture.png',
+            sizes: {
+              w480: { filename: 'reserve-picture-480.png' },
+            },
+          },
+        },
+      ],
+    });
+
+    const roster = await findPublicTeamRoster({ find });
+
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(roster.corePlayers[0]?.photo).toEqual({
+      src: '/api/media/file/player-picture-960.jpg',
+      alt: 'Kern Speler',
+    });
+    expect(roster.reservePlayers[0]?.photo).toEqual({
+      src: '/api/media/file/reserve-picture-480.png',
+      alt: 'Eigen reserveportret',
+    });
+  });
+
   it('skips querying teams when no players have a team relation', async () => {
     const find = vi.fn().mockResolvedValueOnce({ docs: [] });
 

@@ -22,6 +22,7 @@ const makePlayer = (
     licenseStatus: 'player' | 'none' | null;
     joinedYear: number | null;
     age: number | null;
+    photo: { src: string; alt: string } | null;
   }>,
 ) => ({
   id: 1,
@@ -127,6 +128,48 @@ describe('TeamRoster', () => {
     fireEvent.click(goalkeeperTab);
     expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
     expect(within(reserveRegion).queryByText('Reserve Veld')).toBeNull();
+  });
+
+  it('describes core portraits and reserve avatars with the player name', () => {
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers: [
+            makePlayer({
+              id: 1,
+              name: 'Kern Speler',
+              photo: {
+                src: '/api/media/file/kern-speler-960.jpg',
+                alt: 'Kern Speler',
+              },
+            }),
+          ],
+          reservePlayers: [
+            makePlayer({
+              id: 2,
+              name: 'Reserve Keeper',
+              initials: 'RK',
+              status: 'reserve',
+              shirtNumber: null,
+              position: 'goalkeeper',
+              photo: {
+                src: '/api/media/file/reserve-keeper-960.jpg',
+                alt: 'Reserve Keeper',
+              },
+            }),
+          ],
+          birthdays: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByAltText('Kern Speler')).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Reserven' })).getByAltText(
+        'Reserve Keeper',
+      ),
+    ).toBeTruthy();
   });
 
   it('renders an empty state when no core or reserve players exist', () => {
