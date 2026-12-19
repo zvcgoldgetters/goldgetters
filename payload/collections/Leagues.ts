@@ -7,6 +7,8 @@ import {
 } from '../access/roles';
 import { slugField } from './shared';
 import {
+  revalidateMatchesAfterChange,
+  revalidateMatchesAfterDelete,
   revalidateStatisticsAfterChange,
   revalidateStatisticsAfterDelete,
 } from './revalidation';
@@ -30,7 +32,13 @@ export const Leagues: CollectionConfig = {
     { name: 'website', type: 'text' },
   ],
   hooks: {
-    afterChange: [revalidateStatisticsAfterChange],
-    afterDelete: [revalidateStatisticsAfterDelete],
+    afterChange: [
+      revalidateStatisticsAfterChange,
+      revalidateMatchesAfterChange,
+    ],
+    afterDelete: [
+      revalidateStatisticsAfterDelete,
+      revalidateMatchesAfterDelete,
+    ],
   },
 };

@@ -7,6 +7,8 @@ import {
 } from '../access/roles';
 import { relationship } from './shared';
 import {
+  revalidateMatchesAfterChange,
+  revalidateMatchesAfterDelete,
   revalidateStatisticsAfterChange,
   revalidateStatisticsAfterDelete,
 } from './revalidation';
@@ -36,7 +38,13 @@ export const Seasons: CollectionConfig = {
     { name: 'rankingUrl', type: 'text' },
   ],
   hooks: {
-    afterChange: [revalidateStatisticsAfterChange],
-    afterDelete: [revalidateStatisticsAfterDelete],
+    afterChange: [
+      revalidateStatisticsAfterChange,
+      revalidateMatchesAfterChange,
+    ],
+    afterDelete: [
+      revalidateStatisticsAfterDelete,
+      revalidateMatchesAfterDelete,
+    ],
   },
 };
