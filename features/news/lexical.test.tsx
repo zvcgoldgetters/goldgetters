@@ -12,6 +12,9 @@ describe('isSafeHref', () => {
     expect(isSafeHref('//evil.example/phish')).toBeNull();
     expect(isSafeHref('/\\evil.example/phish')).toBeNull();
     expect(isSafeHref('javascript:alert(1)')).toBeNull();
+    expect(isSafeHref('java\nscript:alert(1)')).toBeNull();
+    expect(isSafeHref('java\tscript:alert(1)')).toBeNull();
+    expect(isSafeHref('/news\n//evil.example')).toBeNull();
     expect(isSafeHref(null)).toBeNull();
   });
 });

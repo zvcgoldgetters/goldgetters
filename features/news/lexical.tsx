@@ -28,6 +28,13 @@ export function isSafeHref(rawUrl: unknown): string | null {
   if (typeof rawUrl !== 'string') {
     return null;
   }
+  // Browsers and URL parsers can discard embedded ASCII controls while
+  // normalizing a URL. Reject them before parsing so obfuscated schemes and
+  // malformed relative paths never become active links.
+  // eslint-disable-next-line no-control-regex -- Reject control characters before URL normalization.
+  if (/[\u0000-\u001f\u007f-\u009f]/u.test(rawUrl)) {
+    return null;
+  }
   const trimmed = rawUrl.trim();
   if (trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
     return null;
