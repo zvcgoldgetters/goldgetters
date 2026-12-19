@@ -10,9 +10,19 @@ const goldgettersStackVariants = cva('flex flex-col', {
       lg: 'gap-6',
       xl: 'gap-8',
     },
+    fill: {
+      false: '',
+      true: 'h-full',
+    },
+    maxWidth: {
+      none: '',
+      intro: 'max-w-3xl',
+    },
   },
   defaultVariants: {
     gap: 'lg',
+    fill: false,
+    maxWidth: 'none',
   },
 });
 
@@ -24,11 +34,16 @@ interface GoldgettersStackProps
 export function GoldgettersStack({
   className,
   gap,
+  fill,
+  maxWidth,
   ...props
 }: GoldgettersStackProps) {
   return (
     <div
-      className={cn(goldgettersStackVariants({ gap }), className)}
+      className={cn(
+        goldgettersStackVariants({ gap, fill, maxWidth }),
+        className,
+      )}
       {...props}
     />
   );
