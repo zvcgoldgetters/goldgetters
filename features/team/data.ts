@@ -76,6 +76,7 @@ function getInitials(name: string): string {
 function normalizeImage(
   value: unknown,
   altFallback: string,
+  useContextualAlt = false,
 ): PublicMediaImage | null {
   if (typeof value !== 'object' || value === null) {
     return null;
@@ -115,7 +116,7 @@ function normalizeImage(
   const alt = typeof media.alt === 'string' ? media.alt.trim() : '';
   return {
     src: `/api/media/file/${encodeURIComponent(filename)}`,
-    alt: alt || altFallback,
+    alt: useContextualAlt ? altFallback : alt || altFallback,
   };
 }
 
@@ -262,7 +263,7 @@ async function findPublicTeamRosterDirect(
               : null,
           teamName:
             teamId !== null ? (teamNamesById[String(teamId)] ?? null) : null,
-          photo: normalizeImage(doc.photo, name),
+          photo: normalizeImage(doc.photo, name, true),
           position: normalizePosition(doc.position),
           clubRole: normalizeClubRole(doc.clubRole),
           licenseStatus: normalizeLicenseStatus(doc.licenseStatus),

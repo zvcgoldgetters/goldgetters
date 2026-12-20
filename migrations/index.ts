@@ -18,6 +18,7 @@ import * as migration_20261208_214907_media_s3_object_key from './20261208_21490
 import * as migration_20261213_083215_20261213_nullable_booking_date from './20261213_083215_20261213_nullable_booking_date';
 import * as migration_20261213_184630_native_media_image_sizes from './20261213_184630_native_media_image_sizes';
 import * as migration_20261219_115000_player_team_profile_fields from './20261219_115000_player_team_profile_fields';
+import * as migration_20261219_130000_player_photo_import_suppression from './20261219_130000_player_photo_import_suppression';
 
 export const migrations = [
   {
@@ -119,5 +120,10 @@ export const migrations = [
     up: migration_20261219_115000_player_team_profile_fields.up,
     down: migration_20261219_115000_player_team_profile_fields.down,
     name: '20261219_115000_player_team_profile_fields',
+  },
+  {
+    up: migration_20261219_130000_player_photo_import_suppression.up,
+    down: migration_20261219_130000_player_photo_import_suppression.down,
+    name: '20261219_130000_player_photo_import_suppression',
   },
 ];

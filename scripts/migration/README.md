@@ -99,6 +99,52 @@ each Drupal file ID (`sourceType: "file"`, `sourceId: fid`) separate from the
 content group, so duplicate bytes can be planned once without dropping source
 provenance.
 
+To include the reviewed player projection, pass `--player-projection` with its
+private JSON path to the planner. Pass that same projection as `--players` to
+`import-drupal-media.ts`. Only active and reserve players are considered. The
+import resolves both player and media by Drupal source ID, fills only empty photo
+fields, and reports unresolved player and picture source IDs plus preserved
+manual selections. Run a dry run first and review missing references before any
+separately approved apply.
+Players with photo import suppression enabled remain empty on repeat imports.
+Existing empty photos predate this setting and cannot be classified automatically;
+review and mark intentional clears before an authorized import. Directors can
+disable suppression to permit a later import to fill the photo again.
+For local file-backed SQLite only, the adapter waits up to five seconds for
+writer contention. Remote libSQL/Turso endpoints reject the adapter's
+`PRAGMA busy_timeout`, so this setting is disabled for remote database URIs.
+The file-backed regression holds an import transaction for longer than that
+wait, verifies the competing editor request reports failure, then retries the
+same clear after the import finishes and checks the suppression hook prevents a
+later import from restoring the photo. In a separate local Payload admin check,
+the failed save showed a generic error, left the photo field visibly empty, and
+disabled Save. To retry, select the same photo again, clear it again, and save;
+the successful retry persisted an empty photo and enabled suppression. This is
+local SQLite evidence only. Hosted Turso contention and timeout behavior have
+not been verified, and the admin UI may require that manual re-selection and
+clear after a failed save.
+Imported player-picture media are created with an empty alt so the team page
+uses the player-name fallback. Repeat imports preserve existing shared media
+descriptions, including both empty and editorially supplied alt text. The team
+page supplies the player's name as contextual image text without rewriting the
+shared media description.
+The public image delivery rules from the team page must be deployed before
+expecting the linked player variants to render.
+Add `--player-photos-only` to the planner to exclude unrelated media from this
+follow-up; the projection remains required. Missing player references are still
+reported, while unrelated dangling references are outside that scoped plan.
+
+```bash
+PAYLOAD_MIGRATING=true PAYLOAD_IMPORT_TRANSACTIONS=true node --import tsx \
+  scripts/migration/import-drupal-media.ts --env local \
+  --plan /private/migration/media-plan.json \
+  --archive /private/migration/files.tar.gz \
+  --players /private/migration/drupal-user-players.json
+```
+
+This command is a dry run. Apply is a separate operation and must follow the
+approved target-specific import procedure.
+
 For a synthetic or other non-production reconciliation, an administrator may
 provide a private Payload snapshot alongside the same plan:
 

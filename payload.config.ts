@@ -32,6 +32,7 @@ import { createMediaStorage } from './payload/s3Storage';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
+const FILE_SQLITE_BUSY_TIMEOUT_MS = 5_000;
 
 if (!serverEnv.payloadSecret) {
   throw new Error('PAYLOAD_SECRET must be set');
@@ -101,6 +102,11 @@ export default buildConfig({
     // Import operations need target and source mapping writes to commit together.
     transactionOptions:
       process.env.PAYLOAD_IMPORT_TRANSACTIONS === 'true' ? {} : false,
+    // The local file-backed regression uses this bounded wait for SQLite
+    // writer contention. Remote libSQL/Turso endpoints reject PRAGMA statements.
+    busyTimeout: serverEnv.databaseUri.startsWith('file:')
+      ? FILE_SQLITE_BUSY_TIMEOUT_MS
+      : 0,
     client: {
       url: serverEnv.databaseUri,
       authToken: serverEnv.databaseAuthToken,

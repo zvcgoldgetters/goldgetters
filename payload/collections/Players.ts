@@ -54,6 +54,20 @@ export const Players: CollectionConfig = {
     { name: 'shirtNumber', type: 'number' },
     relationship('photo', 'media'),
     {
+      name: 'photoImportSuppressed',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description:
+          'Prevent the Drupal import from filling an empty photo. Clear this setting to allow it again.',
+      },
+      access: {
+        create: isDirectorField,
+        read: isDirectorField,
+        update: isDirectorField,
+      },
+    },
+    {
       name: 'position',
       type: 'select',
       options: ['goalkeeper', 'outfield'],
@@ -78,6 +92,25 @@ export const Players: CollectionConfig = {
     },
   ],
   hooks: {
+    beforeChange: [
+      ({ data, operation, originalDoc, req }) => {
+        const changes = data as Record<string, unknown>;
+        const previousPhoto = (originalDoc as Record<string, unknown> | null)
+          ?.photo;
+        const requestedPhoto = changes.photo;
+        if (
+          operation === 'update' &&
+          req.context.skipPlayerPhotoSuppression !== true &&
+          Object.hasOwn(changes, 'photo') &&
+          requestedPhoto === null &&
+          previousPhoto !== null &&
+          previousPhoto !== undefined
+        ) {
+          return { ...changes, photoImportSuppressed: true };
+        }
+        return data;
+      },
+    ],
     afterChange: [revalidateStatisticsAfterChange, revalidateTeamAfterChange],
     afterDelete: [revalidateStatisticsAfterDelete, revalidateTeamAfterDelete],
   },

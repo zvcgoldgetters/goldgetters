@@ -424,6 +424,28 @@ describe('core Payload domain model', () => {
       },
     });
 
+    const photoImportSuppressedField = findField(
+      Players,
+      'photoImportSuppressed',
+    );
+    expect(photoImportSuppressedField).toMatchObject({
+      access: {
+        create: isDirectorField,
+        read: isDirectorField,
+        update: isDirectorField,
+      },
+    });
+    const photoSuppressionReadAccess =
+      photoImportSuppressedField && 'access' in photoImportSuppressedField
+        ? photoImportSuppressedField.access?.read
+        : undefined;
+    expect(await photoSuppressionReadAccess?.(reqForUser('director'))).toBe(
+      true,
+    );
+    expect(await photoSuppressionReadAccess?.(reqForUser('team-manager'))).toBe(
+      false,
+    );
+
     await Promise.all(
       ['contactEmail', 'contactPhone'].map(async (fieldName) => {
         const field = findField(Teams, fieldName);
