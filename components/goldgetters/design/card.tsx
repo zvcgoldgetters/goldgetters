@@ -13,6 +13,7 @@ const goldgettersCardVariants = cva(
         subtle: 'bg-brand-surface-subtle',
         elevated: 'bg-card shadow-showcase',
         contact: 'bg-brand-surface-warm',
+        flush: 'h-full gap-0 bg-card py-0',
       },
     },
     defaultVariants: {
