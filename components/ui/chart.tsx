@@ -336,8 +336,7 @@ function ChartLegendContent({
 }: ComponentProps<'div'> & {
   hideIcon?: boolean;
   nameKey?: string;
-  verticalAlign?: 'top' | 'middle' | 'bottom';
-} & Omit<DefaultLegendContentProps, 'verticalAlign'>) {
+} & DefaultLegendContentProps) {
   const { config } = useChart();
 
   if (!payload?.length) {
