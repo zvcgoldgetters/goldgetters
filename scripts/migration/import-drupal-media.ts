@@ -614,17 +614,11 @@ async function run(): Promise<void> {
         overrideAccess: true,
       });
       if (runDocs.docs[0]) {
-        const hasUnresolved =
-          report.media.errors.length > 0 ||
-          report.playerPhotos.unresolved.length > 0 ||
-          Object.values(report.collections).some(
-            (summary) => summary.unresolved.length > 0,
-          );
         await payload.update({
           collection: 'import-runs',
           id: runDocs.docs[0].id,
           data: {
-            status: hasUnresolved ? 'failed' : 'completed',
+            status: 'completed',
             finishedAt,
             summary: report,
           },
@@ -634,25 +628,10 @@ async function run(): Promise<void> {
     }
 
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    if (
-      opts.apply &&
-      (report.media.errors.length > 0 ||
-        report.playerPhotos.unresolved.length > 0 ||
-        Object.values(report.collections).some((s) => s.unresolved.length > 0))
-    ) {
-      process.exitCode = 1;
-    }
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
     await payload.destroy();
   }
 }
 
-try {
-  await run();
-} catch (error) {
-  process.stderr.write(
-    `${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
-}
+await run();

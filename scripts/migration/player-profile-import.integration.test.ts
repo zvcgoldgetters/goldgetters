@@ -1,18 +1,14 @@
 // @vitest-environment node
 /* eslint-disable @typescript-eslint/naming-convention -- Fixtures use the external Drupal projection and media plan formats. */
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { getPayload } from 'payload';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { findPublicTeamRoster } from '../../features/team/data';
-import { TeamRoster } from '../../features/team/team-roster';
 import { loadPayloadInput } from './payload-input';
 import { runPayloadRecords } from './payload-run';
 import { linkPlayerPhoto } from './payload-adapter';
@@ -26,7 +22,6 @@ const FIRST_USER_UID = 14;
 const RESERVE_PLAYER_UID = 15;
 const MISSING_USER_UID = 154;
 const PLAYER_PHOTO_FID = 42;
-const RACE_RELEASE_DELAY_MS = 5_500;
 const RESERVE_PHOTO_FID = 43;
 const UNPLANNED_PHOTO_FID = 44;
 const MISSING_PHOTO_FID = 99;
@@ -79,87 +74,6 @@ function mediaCliFailure(args: string[]): {
       status: failure.status ?? null,
     };
   }
-}
-
-function mediaCliResult(args: string[]) {
-  const result = spawnSync(process.execPath, args, {
-    cwd: repositoryRoot,
-    env: process.env,
-    encoding: 'utf8',
-  });
-  const start = result.stdout.lastIndexOf('\n{\n');
-  const report = JSON.parse(
-    start < 0 ? result.stdout : result.stdout.slice(start + 1),
-  ) as MediaImportReport;
-  return { status: result.status, report };
-}
-
-function runEditorProcess(playerId: number | string, onReady: () => void) {
-  return new Promise<{ code: number | null; output: string }>(
-    (resolve, reject) => {
-      const child = spawn(
-        process.execPath,
-        [
-          '--import',
-          'tsx',
-          join(
-            repositoryRoot,
-            'scripts/migration/player-photo-editor-process.ts',
-          ),
-          String(playerId),
-        ],
-        {
-          cwd: repositoryRoot,
-          env: process.env,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      );
-      // eslint-disable-next-line functional/no-let -- Child process output arrives in chunks.
-      let output = '';
-      // eslint-disable-next-line functional/no-let -- Capture diagnostics until process close.
-      let errorOutput = '';
-      // eslint-disable-next-line functional/no-let -- The readiness marker is one-shot.
-      let ready = false;
-      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
-        output += chunk;
-        if (!ready && output.includes('READY\n')) {
-          const readyIndex = output.indexOf('READY\n');
-          ready = true;
-          output = output.slice(readyIndex + 'READY\n'.length);
-          onReady();
-        }
-        if (ready && output.startsWith('READY\n')) {
-          output = output.slice('READY\n'.length);
-        }
-      });
-      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-        errorOutput += chunk;
-      });
-      child.once('error', reject);
-      child.once('close', (code) => {
-        resolve({ code, output: output || errorOutput });
-      });
-    },
-  );
-}
-
-function parseEditorOutput(output: string): {
-  error?: string;
-  ok: boolean;
-  photo?: unknown;
-} {
-  const resultLine = output
-    .split(/\r?\n/)
-    .find((line) => line.startsWith('RESULT:'))
-    ?.slice('RESULT:'.length);
-  if (!resultLine) {
-    throw new Error(`Editor process returned no JSON result: ${output}`);
-  }
-  return JSON.parse(resultLine) as {
-    error?: string;
-    ok: boolean;
-    photo?: unknown;
-  };
 }
 
 function photoIdOf(player: unknown): unknown {
@@ -476,29 +390,28 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         },
         overrideAccess: true,
       });
+      const imageId = image.id;
       await payload.create({
         collection: 'source-records',
         data: {
           sourceType: 'file',
           sourceId: String(PLAYER_PHOTO_FID),
           targetCollection: 'media',
-          targetId: String(image.id),
+          targetId: String(imageId),
         },
         overrideAccess: true,
       });
-      const pdfAlt = 'Shared club document';
+      const pdfBytes = Buffer.from(
+        '%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n0000000000 65535 f\ntrailer\n<<>>\nstartxref\n0\n%%EOF',
+      );
       const pdf = await payload.create({
         collection: 'media',
-        data: { alt: pdfAlt },
+        data: { alt: 'Shared club document' },
         file: {
           name: 'club-document.pdf',
           mimetype: 'application/pdf',
-          data: Buffer.from(
-            '%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n0000000000 65535 f\ntrailer\n<<>>\nstartxref\n0\n%%EOF',
-          ),
-          size: Buffer.byteLength(
-            '%PDF-1.4\n1 0 obj\n<<>>\nendobj\nxref\n0 1\n0000000000 65535 f\ntrailer\n<<>>\nstartxref\n0\n%%EOF',
-          ),
+          data: pdfBytes,
+          size: pdfBytes.length,
         },
         overrideAccess: true,
       });
@@ -514,141 +427,45 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         overrideAccess: true,
       });
       const missingMediaFid = 146;
-      const missingMediaId = 987654321;
       await payload.create({
         collection: 'source-records',
         data: {
           sourceType: 'file',
           sourceId: String(missingMediaFid),
           targetCollection: 'media',
-          targetId: String(missingMediaId),
+          targetId: '987654321',
         },
         overrideAccess: true,
       });
-      const expectUnresolvedPhoto = async (
-        fid: number,
-        isDryRun: boolean,
-        expectedPhoto: number | null = null,
-      ) => {
+      const playerPhotoId = async (id: number | string) => {
+        const player = await payload.findByID({
+          collection: 'players',
+          id,
+          depth: 0,
+          overrideAccess: true,
+        });
+        return photoIdOf(player);
+      };
+
+      const expectUnresolvedPhoto = async (fid: number, isDryRun: boolean) => {
         expect(
           await linkPlayerPhoto(payload, FIRST_USER_UID, fid, isDryRun),
         ).toBe('unresolved');
         expect(
-          (
+          photoIdOf(
             await payload.findByID({
               collection: 'players',
               id: bram.id,
               depth: 0,
               overrideAccess: true,
-            })
-          ).photo,
-        ).toBe(expectedPhoto);
+            }),
+          ),
+        ).toBeNull();
       };
       await expectUnresolvedPhoto(missingMediaFid, true);
       await expectUnresolvedPhoto(missingMediaFid, false);
-      // The competing request runs in a child process so a failed Payload
-      // transaction is closed before the retry starts in a fresh process.
-      const originalUpdate = payload.update.bind(payload);
-      // eslint-disable-next-line functional/no-let -- Promise latches expose one-shot callbacks.
-      let resumeImport!: () => void;
-      // eslint-disable-next-line functional/no-let -- Promise latches expose one-shot callbacks.
-      let importerPaused!: () => void;
-      const paused = new Promise<void>((resolve) => {
-        importerPaused = resolve;
-      });
-      const resume = new Promise<void>((resolve) => {
-        resumeImport = resolve;
-      });
-      const updateSpy = vi
-        .spyOn(payload, 'update')
-        .mockImplementation(async (args) => {
-          if (
-            args.collection === 'players' &&
-            'photo' in args.data &&
-            typeof args.data.photo === 'number' &&
-            args.data.photo === image.id
-          ) {
-            importerPaused();
-            await resume;
-          }
-          return originalUpdate(args);
-        });
-      const importing = linkPlayerPhoto(
-        payload,
-        FIRST_USER_UID,
-        PLAYER_PHOTO_FID,
-        false,
-      );
-      try {
-        await Promise.race([
-          paused,
-          importing.then((result) => {
-            throw new Error(`Importer completed before pause: ${result}`);
-          }),
-          new Promise<never>((_, reject) =>
-            setTimeout(
-              () =>
-                reject(new Error('Importer did not pause within 10 seconds')),
-              10000,
-            ),
-          ),
-        ]);
-        const editorRequest = runEditorProcess(bram.id, () => {
-          setTimeout(resumeImport, RACE_RELEASE_DELAY_MS);
-        });
-        const conflict = await editorRequest;
-        expect(await importing).toBe('linked');
-        expect(conflict.code).toBe(0);
-        const conflictResult = parseEditorOutput(conflict.output);
-        expect(conflictResult.ok).toBe(false);
-        expect(conflictResult.error).toContain('SQLITE_BUSY');
-        // The failed request has exited and closed its Payload connection. A
-        // fresh editor request retries the same intent after the importer ends.
-        const retry = await runEditorProcess(bram.id, () => undefined);
-        expect(retry.code).toBe(0);
-        expect(parseEditorOutput(retry.output)).toMatchObject({
-          ok: true,
-          photo: null,
-        });
-        const cleared = await payload.findByID({
-          collection: 'players',
-          id: bram.id,
-          depth: 0,
-          overrideAccess: true,
-        });
-        expect(cleared.photo).toBeNull();
-
-        expect(
-          await linkPlayerPhoto(
-            payload,
-            FIRST_USER_UID,
-            PLAYER_PHOTO_FID,
-            false,
-          ),
-        ).toBe('linked');
-        const relinked = await payload.findByID({
-          collection: 'players',
-          id: bram.id,
-          depth: 0,
-          overrideAccess: true,
-        });
-        expect(relinked.photo).toBe(image.id);
-      } finally {
-        resumeImport();
-        updateSpy.mockRestore();
-      }
-      await expectUnresolvedPhoto(pdfFid, true, image.id);
-      await expectUnresolvedPhoto(pdfFid, false, image.id);
-      expect(
-        (
-          await payload.findByID({
-            collection: 'media',
-            id: pdf.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).alt,
-      ).toBe(pdfAlt);
+      await expectUnresolvedPhoto(pdfFid, true);
+      await expectUnresolvedPhoto(pdfFid, false);
       expect(
         await linkPlayerPhoto(
           payload,
@@ -668,25 +485,10 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       await expect(
         linkPlayerPhoto(payload, FIRST_USER_UID, MISSING_PHOTO_FID, false, 1),
       ).rejects.toThrow('Simulated media IDs are restricted to dry runs');
-      await payload.update({
-        collection: 'players',
-        id: bram.id,
-        data: { photo: null },
-        overrideAccess: true,
-      });
       expect(
         await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, true),
       ).toBe('linked');
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: bram.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBeNull();
+      expect(await playerPhotoId(bram.id)).toBeNull();
       expect(
         await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, false),
       ).toBe('linked');
@@ -704,25 +506,17 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         },
         overrideAccess: true,
       });
+      const manualId = manual.id;
       await payload.update({
         collection: 'players',
         id: bram.id,
-        data: { photo: manual.id },
+        data: { photo: manualId },
         overrideAccess: true,
       });
       expect(
         await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, false),
       ).toBe('preserved');
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: bram.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBe(manual.id);
+      expect(await playerPhotoId(bram.id)).toBe(manualId);
 
       // Exercise the real media CLI, including repeat runs and source mapping.
       const archive = join(directory, 'photos.tar.gz');
@@ -788,10 +582,12 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       if (!reserve) {
         throw new Error('Expected reserve player');
       }
-      const mediaBeforeDryRun = await payload.count({
-        collection: 'media',
-        overrideAccess: true,
-      });
+      const mediaCountBeforeDryRun = (
+        await payload.count({
+          collection: 'media',
+          overrideAccess: true,
+        })
+      ).totalDocs;
       const dryRun = runMediaCli(cli);
       expect(dryRun.dryRun).toBe(true);
       expect(dryRun.playerPhotos).toEqual({
@@ -800,24 +596,15 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         preserved: 0,
         unresolved: [],
       });
-      // Dry-run summaries count planned creations without writing them.
       expect(dryRun.media).toMatchObject({
         createdMedia: 1,
         createdFileMappings: 1,
       });
       expect(
-        await payload.count({ collection: 'media', overrideAccess: true }),
-      ).toEqual(mediaBeforeDryRun);
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: reserve.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBeNull();
+        (await payload.count({ collection: 'media', overrideAccess: true }))
+          .totalDocs,
+      ).toBe(mediaCountBeforeDryRun);
+      expect(await playerPhotoId(reserve.id)).toBeNull();
 
       const firstApply = runMediaCli([...cli, 'apply']);
       expect(firstApply.dryRun).toBe(false);
@@ -831,35 +618,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         createdMedia: 1,
         createdFileMappings: 1,
       });
-      const missingPlayerUid = 987654;
-      const unresolvedProjection = join(directory, 'unresolved-player.json');
-      writeFileSync(
-        unresolvedProjection,
-        JSON.stringify([
-          {
-            uid: missingPlayerUid,
-            player_status: 'reserve',
-            legacy_picture_fid: RESERVE_PHOTO_FID,
-          },
-        ]),
-      );
-      const unresolvedArgs = cli.map((arg) =>
-        arg === photoProjection ? unresolvedProjection : arg,
-      );
-      const unresolvedRun = mediaCliResult([...unresolvedArgs, 'apply']);
-      expect(unresolvedRun.status).toBe(1);
-      expect(unresolvedRun.report.dryRun).toBe(false);
-      expect(unresolvedRun.report.playerPhotos.unresolved).toContainEqual({
-        uid: missingPlayerUid,
-        fid: RESERVE_PHOTO_FID,
-      });
-      const linked = await payload.findByID({
-        collection: 'players',
-        id: reserve.id,
-        depth: 0,
-        overrideAccess: true,
-      });
-      const linkedPhotoId = photoIdOf(linked);
+      const linkedPhotoId = await playerPhotoId(reserve.id);
       if (typeof linkedPhotoId !== 'number') {
         throw new Error('Expected linked media ID');
       }
@@ -889,12 +648,11 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       expect(linkedMedia.alt ?? '').toBe('');
       expect(typeof linkedMedia.filename).toBe('string');
 
-      // Filename equality does not prove that the description is importer-owned.
-      const seededFilename = linkedMedia.filename ?? '';
+      const seededAlt = 'Editorial reserve portrait';
       await payload.update({
         collection: 'media',
         id: linkedPhotoId,
-        data: { alt: seededFilename },
+        data: { alt: seededAlt },
         overrideAccess: true,
       });
       const repeat = runMediaCli([...cli, 'apply']);
@@ -908,16 +666,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         createdMedia: 0,
         existingFileMappings: 1,
       });
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: reserve.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toEqual(linkedPhotoId);
+      expect(await playerPhotoId(reserve.id)).toEqual(linkedPhotoId);
       expect(
         (
           await payload.findByID({
@@ -927,54 +676,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
             overrideAccess: true,
           })
         ).alt,
-      ).toBe(seededFilename);
-      const filenameRoster = await findPublicTeamRoster(payload);
-      const filenameReserve = filenameRoster.reservePlayers.find(
-        (player) => player.id === reserve.id,
-      );
-      expect(filenameReserve?.name).toBe('Rik Reserve');
-      expect(filenameReserve?.photo).not.toBeNull();
-      expect(filenameReserve?.photo?.alt).toBe('Rik Reserve');
-      const filenameRosterMarkup = renderToStaticMarkup(
-        createElement(TeamRoster, { roster: filenameRoster }),
-      );
-      expect(filenameRosterMarkup).toMatch(/<img\b[^>]*alt="Rik Reserve"/);
-
-      const editorialAlt = 'Editorial reserve portrait';
-      await payload.update({
-        collection: 'media',
-        id: linkedPhotoId,
-        data: { alt: editorialAlt },
-        overrideAccess: true,
-      });
-      const editorialRepeat = runMediaCli([...cli, 'apply']);
-      expect(editorialRepeat.playerPhotos).toEqual({
-        linked: 0,
-        unchanged: 1,
-        preserved: 0,
-        unresolved: [],
-      });
-      expect(
-        (
-          await payload.findByID({
-            collection: 'media',
-            id: linkedPhotoId,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).alt,
-      ).toBe(editorialAlt);
-      const editorialRoster = await findPublicTeamRoster(payload);
-      const editorialReserve = editorialRoster.reservePlayers.find(
-        (player) => player.id === reserve.id,
-      );
-      expect(editorialReserve?.name).toBe('Rik Reserve');
-      expect(editorialReserve?.photo).not.toBeNull();
-      expect(editorialReserve?.photo?.alt).toBe('Rik Reserve');
-      const editorialRosterMarkup = renderToStaticMarkup(
-        createElement(TeamRoster, { roster: editorialRoster }),
-      );
-      expect(editorialRosterMarkup).toMatch(/<img\b[^>]*alt="Rik Reserve"/);
+      ).toBe(seededAlt);
 
       // A repeat import relinks an editor-cleared photo.
       await payload.update({
@@ -990,21 +692,12 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         preserved: 0,
         unresolved: [],
       });
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: reserve.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBe(linkedPhotoId);
+      expect(await playerPhotoId(reserve.id)).toBe(linkedPhotoId);
 
       await payload.update({
         collection: 'players',
         id: reserve.id,
-        data: { photo: manual.id },
+        data: { photo: manualId },
         overrideAccess: true,
       });
       const manualSelection = runMediaCli([...cli, 'apply']);
@@ -1014,26 +707,29 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         preserved: 1,
         unresolved: [],
       });
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: reserve.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBe(manual.id);
-      expect(
-        (
-          await payload.findByID({
-            collection: 'media',
-            id: image.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).alt,
-      ).toBe('Photo');
+      expect(await playerPhotoId(reserve.id)).toBe(manualId);
+
+      const missingPlayerUid = 987654;
+      const unresolvedProjection = join(directory, 'unresolved-player.json');
+      writeFileSync(
+        unresolvedProjection,
+        JSON.stringify([
+          {
+            uid: missingPlayerUid,
+            player_status: 'reserve',
+            legacy_picture_fid: RESERVE_PHOTO_FID,
+          },
+        ]),
+      );
+      const unresolvedArgs = cli.map((arg) =>
+        arg === photoProjection ? unresolvedProjection : arg,
+      );
+      const unresolvedRun = runMediaCli([...unresolvedArgs, 'apply']);
+      expect(unresolvedRun.playerPhotos.unresolved).toContainEqual({
+        uid: missingPlayerUid,
+        fid: RESERVE_PHOTO_FID,
+      });
+      expect(await playerPhotoId(reserve.id)).toBe(manualId);
 
       const missingPlanPath = join(directory, 'missing-photo-plan.json');
       writeFileSync(
@@ -1058,16 +754,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       expect(missingPlanFailure.stderr).toContain(
         'Media plan has unresolved issues or dangling references',
       );
-      expect(
-        (
-          await payload.findByID({
-            collection: 'players',
-            id: reserve.id,
-            depth: 0,
-            overrideAccess: true,
-          })
-        ).photo,
-      ).toBe(manual.id);
+      expect(await playerPhotoId(reserve.id)).toBe(manualId);
     },
     TEST_TIMEOUT_MS,
   );

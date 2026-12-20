@@ -102,24 +102,16 @@ provenance.
 To include the reviewed player projection, pass `--player-projection` with its
 private JSON path to the planner. Pass that same projection as `--players` to
 `import-drupal-media.ts`. Only active and reserve players are considered. The
-import resolves both player and media by Drupal source ID, fills only empty photo
-fields, and reports unresolved player and picture source IDs plus preserved
-manual selections. Run a dry run first and review missing references before any
-separately approved apply.
-A later import fills an empty photo, including one deliberately cleared by an
-editor. Existing selected photos are preserved. For local file-backed SQLite,
-the adapter waits up to five seconds for writer contention. Hosted Turso
-contention and timeout behavior has not been verified.
+import resolves both player and media by Drupal source ID, fills only empty
+photo fields, and reports linked, unchanged, preserved and unresolved entries.
+A repeat import fills an empty photo, including one deliberately cleared by an
+editor; existing selected photos are preserved.
+
+Add `--player-photos-only` to the planner to plan only those player photos;
+the projection remains required. Missing player references are still reported.
 Imported player-picture media are created with an empty alt so the team page
-uses the player-name fallback. Repeat imports preserve existing shared media
-descriptions, including both empty and editorially supplied alt text. The team
-page supplies the player's name as contextual image text without rewriting the
-shared media description.
-The public image delivery rules from the team page must be deployed before
-expecting the linked player variants to render.
-Add `--player-photos-only` to the planner to exclude unrelated media from this
-follow-up; the projection remains required. Missing player references are still
-reported, while unrelated dangling references are outside that scoped plan.
+uses the player-name fallback. The public image delivery rules from the team
+page must be deployed before the linked variants render.
 
 ```bash
 PAYLOAD_MIGRATING=true PAYLOAD_IMPORT_TRANSACTIONS=true node --import tsx \

@@ -12,6 +12,8 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
+  // Rollback recreates the column with default 0; the previous suppression
+  // choices are not recoverable.
   const columns = await db.run(sql`PRAGMA table_info(players)`);
   if (!columns.rows.some((row) => row.name === 'photo_import_suppressed')) {
     await db.run(

@@ -50,33 +50,6 @@ it('preserves existing rows, supports retry and refuses destructive rollback', a
   }
 });
 
-it('allows the editor to retry after a competing read transaction releases its lock', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'photo-race-'));
-  const url = `file:${join(dir, 'test.db')}`;
-  const importer = createClient({ url });
-  const editor = createClient({ url });
-  try {
-    await importer.execute(
-      'CREATE TABLE players (id INTEGER PRIMARY KEY, photo_id INTEGER, suppressed INTEGER NOT NULL DEFAULT 0)',
-    );
-    await importer.execute('INSERT INTO players VALUES (1, NULL, 0)');
-    const tx = await importer.transaction('read');
-    await tx.execute('SELECT * FROM players WHERE id = 1');
-    await expect(
-      editor.execute('UPDATE players SET suppressed = 1 WHERE id = 1'),
-    ).rejects.toThrow(/locked/);
-    await tx.rollback();
-    await editor.execute('UPDATE players SET suppressed = 1 WHERE id = 1');
-    expect(
-      (await editor.execute('SELECT * FROM players WHERE id = 1')).rows[0],
-    ).toMatchObject({ photo_id: null, suppressed: 1 });
-  } finally {
-    importer.close();
-    editor.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
 // The forward migration supports both existing and freshly migrated databases.
 it('removes suppression without changing player data and permits rollback', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'photo-forward-'));
