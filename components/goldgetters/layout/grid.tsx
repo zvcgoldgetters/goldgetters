@@ -1,4 +1,5 @@
 import React from 'react';
+import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
@@ -19,10 +20,12 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
       trailingAuto: 'grid-cols-[1fr_auto]',
       hero: 'lg:grid-cols-[minmax(0,0.95fr)_minmax(300px,0.68fr)]',
       twoSm: 'sm:grid-cols-2',
+      twoMd: 'md:grid-cols-2',
       two: 'lg:grid-cols-2',
+      featuredSplit: 'lg:grid-cols-[1.15fr_1fr]',
       split: 'lg:grid-cols-[0.9fr_1.1fr]',
       contentAside: 'lg:grid-cols-[minmax(0,1.12fr)_22rem]',
-      three: 'lg:grid-cols-3',
+      three: 'md:grid-cols-2 lg:grid-cols-3',
       trailingAutoSm: 'sm:grid-cols-[1fr_auto]',
     },
     align: {
@@ -51,6 +54,11 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
     minHeight: {
       none: '',
       screen: 'min-h-screen',
+      feature: 'md:min-h-[25rem]',
+    },
+    listStyle: {
+      default: '',
+      none: 'list-none p-0',
     },
     overflowX: {
       visible: '',
@@ -66,6 +74,7 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
     paddingY: 'none',
     rows: 'none',
     minHeight: 'none',
+    listStyle: 'default',
     overflowX: 'visible',
   },
 });
@@ -73,7 +82,9 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
 interface GoldgettersGridProps
   extends
     React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof goldgettersGridVariants> {}
+    VariantProps<typeof goldgettersGridVariants> {
+  asChild?: boolean;
+}
 
 export function GoldgettersGrid({
   className,
@@ -85,11 +96,14 @@ export function GoldgettersGrid({
   paddingY,
   rows,
   minHeight,
+  listStyle,
   overflowX,
+  asChild = false,
   ...props
 }: GoldgettersGridProps) {
+  const Comp = asChild ? Slot : 'div';
   return (
-    <div
+    <Comp
       className={cn(
         goldgettersGridVariants({
           gap,
@@ -100,6 +114,7 @@ export function GoldgettersGrid({
           paddingY,
           rows,
           minHeight,
+          listStyle,
           overflowX,
         }),
         className,

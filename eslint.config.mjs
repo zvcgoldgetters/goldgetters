@@ -75,6 +75,7 @@ const eslintConfig = [
   {
     ignores: [
       'node_modules/**',
+      'coverage/**',
       '.next/**',
       'out/**',
       'build/**',

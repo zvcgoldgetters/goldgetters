@@ -59,19 +59,42 @@ export const bodyTextVariants = cva('', {
       default: 'text-brand-copy',
       muted: 'text-brand-muted',
     },
+    measure: {
+      default: '',
+      prose: 'max-w-prose',
+    },
+    clamp: {
+      none: '',
+      two: 'line-clamp-2',
+    },
   },
   defaultVariants: {
     size: 'large',
     tone: 'default',
+    measure: 'default',
+    clamp: 'none',
   },
 });
 
 type BodyTextProps = React.HTMLAttributes<HTMLParagraphElement> &
   VariantProps<typeof bodyTextVariants>;
 
-export function BodyText({ className, size, tone, ...props }: BodyTextProps) {
+export function BodyText({
+  className,
+  size,
+  tone,
+  measure,
+  clamp,
+  ...props
+}: BodyTextProps) {
   return (
-    <p className={cn(bodyTextVariants({ size, tone }), className)} {...props} />
+    <p
+      className={cn(
+        bodyTextVariants({ size, tone, measure, clamp }),
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
@@ -131,6 +154,30 @@ type SectionLabelProps = React.HTMLAttributes<HTMLParagraphElement> &
 export function SectionLabel({ className, tone, ...props }: SectionLabelProps) {
   return (
     <p className={cn(sectionLabelVariants({ tone }), className)} {...props} />
+  );
+}
+
+export function GoldText({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement>) {
+  return <span className={cn('text-gold', className)} {...props} />;
+}
+
+export function InlineActionLink({
+  asChild = false,
+  className,
+  ...props
+}: React.ComponentProps<'a'> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : 'a';
+  return (
+    <Comp
+      className={cn(
+        'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 

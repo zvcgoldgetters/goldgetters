@@ -1,12 +1,20 @@
 import React from 'react';
+import { cn } from '@/lib/utils';
 
 export function GoldgettersToolbar({
   children,
+  className,
 }: {
   children: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-4',
+        className,
+      )}
+    >
       {children}
     </div>
   );

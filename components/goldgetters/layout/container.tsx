@@ -2,8 +2,9 @@ import React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-const goldgettersContainerVariants = cva('mx-auto w-full max-w-6xl', {
+const goldgettersContainerVariants = cva('mx-auto w-full', {
   variants: {
+    width: { default: 'max-w-6xl', editorial: 'max-w-5xl' },
     inset: {
       default: 'px-5 sm:px-8',
       header: 'px-4 sm:px-8',
@@ -29,13 +30,14 @@ interface GoldgettersContainerProps
 export function GoldgettersContainer({
   className,
   inset,
+  width,
   spacing,
   ...props
 }: GoldgettersContainerProps) {
   return (
     <div
       className={cn(
-        goldgettersContainerVariants({ inset, spacing }),
+        goldgettersContainerVariants({ inset, spacing, width }),
         className,
       )}
       {...props}

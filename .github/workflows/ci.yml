@@ -40,6 +40,11 @@ jobs:
         with:
           path: node_modules
           key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+      - name: Generate Payload types
+        env:
+          DATABASE_URI: file:${{ runner.temp }}/goldgetters-types.db
+          PAYLOAD_SECRET: ci-only-typegen-secret-not-for-production
+        run: npm run generate:types
       - run: npm run lint
       - run: npm run typecheck
 
