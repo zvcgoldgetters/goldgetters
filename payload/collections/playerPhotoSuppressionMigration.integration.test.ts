@@ -76,3 +76,41 @@ it('allows the editor to retry after a competing read transaction releases its l
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The forward migration supports both existing and freshly migrated databases.
+it('removes suppression without changing player data and permits rollback', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'photo-forward-'));
+  const client = createClient({ url: `file:${join(dir, 'test.db')}` });
+  const db = drizzle(client);
+  const args = {
+    db,
+    req: { transactionID: undefined },
+  } as unknown as MigrateUpArgs;
+  const forward =
+    await import('../../migrations/20261220_230000_remove_player_photo_suppression');
+  try {
+    await db.run(
+      sql`CREATE TABLE players (id integer primary key, photo_id integer, photo_import_suppressed integer NOT NULL DEFAULT 0)`,
+    );
+    await db.run(sql`INSERT INTO players VALUES (1, 42, 1)`);
+    await forward.up(args);
+    await forward.up(args);
+    expect((await db.run(sql`SELECT * FROM players`)).rows[0]).toMatchObject({
+      id: 1,
+      photo_id: 42,
+    });
+    expect(
+      (await db.run(sql`PRAGMA table_info(players)`)).rows.some(
+        (row) => row.name === 'photo_import_suppressed',
+      ),
+    ).toBe(false);
+    await forward.down(args);
+    expect(
+      (await db.run(sql`SELECT photo_import_suppressed FROM players`)).rows[0]
+        ?.photo_import_suppressed,
+    ).toBe(0);
+  } finally {
+    client.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

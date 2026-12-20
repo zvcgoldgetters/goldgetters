@@ -525,7 +525,11 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         },
         overrideAccess: true,
       });
-      const expectUnresolvedPhoto = async (fid: number, isDryRun: boolean) => {
+      const expectUnresolvedPhoto = async (
+        fid: number,
+        isDryRun: boolean,
+        expectedPhoto: number | null = null,
+      ) => {
         expect(
           await linkPlayerPhoto(payload, FIRST_USER_UID, fid, isDryRun),
         ).toBe('unresolved');
@@ -538,7 +542,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
               overrideAccess: true,
             })
           ).photo,
-        ).toBeNull();
+        ).toBe(expectedPhoto);
       };
       await expectUnresolvedPhoto(missingMediaFid, true);
       await expectUnresolvedPhoto(missingMediaFid, false);
@@ -560,7 +564,9 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         .mockImplementation(async (args) => {
           if (
             args.collection === 'players' &&
-            args.context?.skipPlayerPhotoSuppression
+            'photo' in args.data &&
+            typeof args.data.photo === 'number' &&
+            args.data.photo === image.id
           ) {
             importerPaused();
             await resume;
@@ -573,8 +579,20 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
         PLAYER_PHOTO_FID,
         false,
       );
-      await paused;
       try {
+        await Promise.race([
+          paused,
+          importing.then((result) => {
+            throw new Error(`Importer completed before pause: ${result}`);
+          }),
+          new Promise<never>((_, reject) =>
+            setTimeout(
+              () =>
+                reject(new Error('Importer did not pause within 10 seconds')),
+              10000,
+            ),
+          ),
+        ]);
         const editorRequest = runEditorProcess(bram.id, () => {
           setTimeout(resumeImport, RACE_RELEASE_DELAY_MS);
         });
@@ -599,7 +617,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
           overrideAccess: true,
         });
         expect(cleared.photo).toBeNull();
-        expect(cleared.photoImportSuppressed).toBe(true);
+
         expect(
           await linkPlayerPhoto(
             payload,
@@ -607,19 +625,20 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
             PLAYER_PHOTO_FID,
             false,
           ),
-        ).toBe('preserved');
-        await payload.update({
+        ).toBe('linked');
+        const relinked = await payload.findByID({
           collection: 'players',
           id: bram.id,
-          data: { photoImportSuppressed: false },
+          depth: 0,
           overrideAccess: true,
         });
+        expect(relinked.photo).toBe(image.id);
       } finally {
         resumeImport();
         updateSpy.mockRestore();
       }
-      await expectUnresolvedPhoto(pdfFid, true);
-      await expectUnresolvedPhoto(pdfFid, false);
+      await expectUnresolvedPhoto(pdfFid, true, image.id);
+      await expectUnresolvedPhoto(pdfFid, false, image.id);
       expect(
         (
           await payload.findByID({
@@ -649,6 +668,12 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       await expect(
         linkPlayerPhoto(payload, FIRST_USER_UID, MISSING_PHOTO_FID, false, 1),
       ).rejects.toThrow('Simulated media IDs are restricted to dry runs');
+      await payload.update({
+        collection: 'players',
+        id: bram.id,
+        data: { photo: null },
+        overrideAccess: true,
+      });
       expect(
         await linkPlayerPhoto(payload, FIRST_USER_UID, PLAYER_PHOTO_FID, true),
       ).toBe('linked');
@@ -951,7 +976,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       );
       expect(editorialRosterMarkup).toMatch(/<img\b[^>]*alt="Rik Reserve"/);
 
-      // An editor-cleared photo remains empty across repeated imports.
+      // A repeat import relinks an editor-cleared photo.
       await payload.update({
         collection: 'players',
         id: reserve.id,
@@ -960,9 +985,9 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
       });
       const afterEditorClear = runMediaCli([...cli, 'apply']);
       expect(afterEditorClear.playerPhotos).toEqual({
-        linked: 0,
+        linked: 1,
         unchanged: 0,
-        preserved: 1,
+        preserved: 0,
         unresolved: [],
       });
       expect(
@@ -974,7 +999,7 @@ describe('player profile extract -> validate -> dry-run import reconciliation', 
             overrideAccess: true,
           })
         ).photo,
-      ).toBeNull();
+      ).toBe(linkedPhotoId);
 
       await payload.update({
         collection: 'players',

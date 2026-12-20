@@ -608,10 +608,6 @@ export async function linkPlayerPhoto(
       await killTransaction(req);
       return 'unresolved';
     }
-    if (player.photoImportSuppressed === true) {
-      await killTransaction(req);
-      return 'preserved';
-    }
     const current = readRelationId(player, 'photo');
     if (current !== null && current !== undefined) {
       if (Number(current) !== mediaId) {
@@ -627,7 +623,7 @@ export async function linkPlayerPhoto(
         id: player.id,
         data: { photo: mediaId },
         req,
-        context: { ...req.context, skipPlayerPhotoSuppression: true },
+        context: req.context,
         overrideAccess: true,
       });
     }

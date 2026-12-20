@@ -106,23 +106,10 @@ import resolves both player and media by Drupal source ID, fills only empty phot
 fields, and reports unresolved player and picture source IDs plus preserved
 manual selections. Run a dry run first and review missing references before any
 separately approved apply.
-Players with photo import suppression enabled remain empty on repeat imports.
-Existing empty photos predate this setting and cannot be classified automatically;
-review and mark intentional clears before an authorized import. Directors can
-disable suppression to permit a later import to fill the photo again.
-For local file-backed SQLite only, the adapter waits up to five seconds for
-writer contention. Remote libSQL/Turso endpoints reject the adapter's
-`PRAGMA busy_timeout`, so this setting is disabled for remote database URIs.
-The file-backed regression holds an import transaction for longer than that
-wait, verifies the competing editor request reports failure, then retries the
-same clear after the import finishes and checks the suppression hook prevents a
-later import from restoring the photo. In a separate local Payload admin check,
-the failed save showed a generic error, left the photo field visibly empty, and
-disabled Save. To retry, select the same photo again, clear it again, and save;
-the successful retry persisted an empty photo and enabled suppression. This is
-local SQLite evidence only. Hosted Turso contention and timeout behavior have
-not been verified, and the admin UI may require that manual re-selection and
-clear after a failed save.
+A later import fills an empty photo, including one deliberately cleared by an
+editor. Existing selected photos are preserved. For local file-backed SQLite,
+the adapter waits up to five seconds for writer contention. Hosted Turso
+contention and timeout behavior has not been verified.
 Imported player-picture media are created with an empty alt so the team page
 uses the player-name fallback. Repeat imports preserve existing shared media
 descriptions, including both empty and editorially supplied alt text. The team

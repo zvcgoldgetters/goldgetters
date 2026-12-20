@@ -1,3 +1,4 @@
+import * as migration_20261220_230000_remove_player_photo_suppression from './20261220_230000_remove_player_photo_suppression';
 import * as migration_20251223_205825_initial from './20251223_205825_initial';
 import * as migration_20260918_160426_add_reset_password_requested_at from './20260918_160426_add_reset_password_requested_at';
 import * as migration_20260920_210000_core_payload_model from './20260920_210000_core_payload_model';
@@ -125,5 +126,10 @@ export const migrations = [
     up: migration_20261219_130000_player_photo_import_suppression.up,
     down: migration_20261219_130000_player_photo_import_suppression.down,
     name: '20261219_130000_player_photo_import_suppression',
+  },
+  {
+    up: migration_20261220_230000_remove_player_photo_suppression.up,
+    down: migration_20261220_230000_remove_player_photo_suppression.down,
+    name: '20261220_230000_remove_player_photo_suppression',
   },
 ];
