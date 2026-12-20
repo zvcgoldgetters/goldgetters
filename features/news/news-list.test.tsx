@@ -61,7 +61,7 @@ describe('NewsList', () => {
       document.querySelector('ul.md\\:grid-cols-2.lg\\:grid-cols-3'),
     ).not.toBeNull();
     expect(
-      screen.getByRole('heading', { level: 3, name: 'Voorbeschouwing' })
+      screen.getByRole('heading', { level: 2, name: 'Voorbeschouwing' })
         .className,
     ).toContain('text-[1.25rem]');
     expect(
