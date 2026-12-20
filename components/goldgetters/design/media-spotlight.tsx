@@ -13,7 +13,7 @@ type MediaSpotlightProps = {
 };
 
 const containerVariants: Record<MediaSpotlightVariant, string> = {
-  spotlight: 'min-h-64 md:min-h-full',
+  spotlight: 'min-h-64 md:min-h-[20rem] lg:min-h-full',
   card: 'aspect-video w-full',
   portrait: 'aspect-[4/5] w-full',
 };

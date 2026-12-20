@@ -126,7 +126,7 @@ function NewsArticleCard({
                 ) : null}
               </GoldgettersToolbarGroup>
               <DisplayTitle asChild size="panel">
-                <h3>{article.title}</h3>
+                <h2>{article.title}</h2>
               </DisplayTitle>
               {article.excerpt ? (
                 <BodyText clamp="two" size="detail" tone="muted">
@@ -167,9 +167,7 @@ export function NewsList({
                 Clubnieuws &amp; Verslagen
               </GoldgettersBadge>
               {totalArticles > 0 ? (
-                <MonoText aria-label={formatArticleCount(totalArticles)}>
-                  {formatArticleCount(totalArticles)}
-                </MonoText>
+                <MonoText>{formatArticleCount(totalArticles)}</MonoText>
               ) : null}
             </GoldgettersToolbarGroup>
             <DisplayTitle asChild size="intro">
