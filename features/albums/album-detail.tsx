@@ -103,8 +103,7 @@ export function AlbumDetail({ album }: AlbumDetailProps) {
                 >
                   <MediaFrame
                     variant="thumbnail"
-                    src={photo.src}
-                    alt={photo.alt}
+                    image={{ src: photo.src, alt: photo.alt }}
                     fallbackLabel="ZVC"
                   />
                 </GoldgettersButton>

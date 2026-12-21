@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { findPublishedNewsBySlug, listPublishedNewsSlugs } from './data';
+import {
+  findPublishedNewsBySlug,
+  findRelatedPublishedNews,
+  listPublishedNewsSlugs,
+} from './data';
 
 const EXPECTED_RETRY_CALLS = 2;
 
@@ -88,5 +92,56 @@ describe('listPublishedNewsSlugs', () => {
       2,
       expect.objectContaining({ page: 2, limit: 100, draft: false }),
     );
+  });
+});
+
+describe('findRelatedPublishedNews', () => {
+  it('returns no results for a blank excluded slug without querying Payload', async () => {
+    const find = vi.fn();
+
+    await expect(findRelatedPublishedNews('   ', { find })).resolves.toEqual(
+      [],
+    );
+    expect(find).not.toHaveBeenCalled();
+  });
+
+  it('returns only valid public summaries and normalizes their excerpts', async () => {
+    const find = vi.fn().mockResolvedValue({
+      docs: [
+        {
+          id: 17,
+          title: 'Wedstrijdverslag',
+          slug: 'wedstrijdverslag',
+          publishedAt: '2026-10-04T12:00:00.000Z',
+          body: {
+            root: {
+              children: [
+                {
+                  type: 'paragraph',
+                  children: [{ type: 'text', text: ' Eerste   verslag. ' }],
+                },
+              ],
+            },
+          },
+          author: { email: 'private@example.invalid' },
+        },
+        { id: 18, title: 99, slug: 'invalid-title' },
+        { id: 19, title: 'Geen slug', slug: null },
+      ],
+    });
+
+    const result = await findRelatedPublishedNews(' actuele ', { find });
+
+    expect(result).toEqual([
+      {
+        id: '17',
+        title: 'Wedstrijdverslag',
+        slug: 'wedstrijdverslag',
+        publishedAt: '2026-10-04T12:00:00.000Z',
+        excerpt: 'Eerste verslag.',
+      },
+    ]);
+    expect(find).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(result)).not.toContain('private@example.invalid');
   });
 });
