@@ -15,14 +15,19 @@ describe('NewsArticle', () => {
           readingTimeMinutes: 2,
           image: {
             src: '/api/media/file/hero-w1600.webp',
-            alt: 'Teamfoto voor de match',
+            alt: 'futsal.jpg',
           },
           body: {
             root: {
               type: 'root',
+              direction: null,
+              format: '',
+              indent: 0,
+              version: 1,
               children: [
                 {
                   type: 'paragraph',
+                  version: 1,
                   children: [
                     {
                       type: 'text',
@@ -55,10 +60,10 @@ describe('NewsArticle', () => {
     expect(screen.getByText('2 min leestijd')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Kopieer link/i })).toBeTruthy();
     expect(
-      screen
-        .getByRole('img', { name: 'Teamfoto voor de match' })
-        .getAttribute('src'),
+      screen.getByRole('img', { name: 'futsal.jpg' }).getAttribute('src'),
     ).toBe('/api/media/file/hero-w1600.webp');
+    expect(screen.queryByText('futsal.jpg')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'ZVC' })).toBeNull();
     expect(
       screen
         .getByRole('link', { name: /Terug naar nieuwsoverzicht/ })

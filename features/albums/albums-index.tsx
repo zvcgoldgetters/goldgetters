@@ -103,10 +103,9 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                 >
                   <MediaFrame
                     variant="featured"
-                    src={featuredAlbum.coverImage?.src}
-                    alt={featuredAlbum.coverImage?.alt ?? featuredAlbum.title}
+                    image={featuredAlbum.coverImage}
                     fallbackLabel="ZVC"
-                    loading="eager"
+                    preload
                   />
                 </Link>
                 <GoldgettersCardBody>
@@ -204,8 +203,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                         >
                           <MediaFrame
                             variant="video"
-                            src={album.coverImage?.src}
-                            alt={album.coverImage?.alt ?? album.title}
+                            image={album.coverImage}
                             fallbackLabel="ZVC"
                           />
                         </Link>

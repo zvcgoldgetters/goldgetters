@@ -1,9 +1,16 @@
+import type { News } from '@/payload-types';
 import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
+import {
+  adaptRichText,
+  createExcerpt,
+  estimateReadingTimeMinutes,
+  plainTextFromRichText,
+} from '@/lib/content-formatting';
+import { normalizePublicImage } from '@/lib/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import { NEWS_CACHE_TAG } from '@/payload/collections/revalidation';
 
-const PREFERRED_IMAGE_SIZES = ['w1600', 'w960', 'w480'] as const;
 const WORDS_PER_MINUTE = 200;
 const MAX_RELATED_EXCERPT = 130;
 
@@ -23,101 +30,17 @@ export type PublicNewsArticle = {
   authorName: string | null;
   readingTimeMinutes: number;
   image: { src: string; alt: string } | null;
-  body: unknown;
+  body: News['body'];
 };
 
 const NEWS_SLUG_PAGE_SIZE = 100;
 
-function readAuthorDisplayName(author: unknown): string | null {
-  if (!author || typeof author !== 'object') {
+function readAuthorDisplayName(author: News['author']): string | null {
+  if (author === null || author === undefined || typeof author === 'number') {
     return null;
   }
-  const displayName = (author as { displayName?: unknown }).displayName;
-  return typeof displayName === 'string' && displayName.trim() !== ''
-    ? displayName.trim()
-    : null;
-}
-
-function plainTextFromRichText(value: unknown): string {
-  if (typeof value === 'string') {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map(plainTextFromRichText).join(' ');
-  }
-  if (typeof value !== 'object' || value === null) {
-    return '';
-  }
-
-  const node = value as Record<string, unknown>;
-  if (typeof node.text === 'string') {
-    return node.text;
-  }
-
-  const children = Array.isArray(node.children)
-    ? node.children
-    : [node.root].filter((child) => child !== undefined);
-  return children.map(plainTextFromRichText).join(' ');
-}
-
-function estimateReadingTimeMinutes(body: unknown): number {
-  const words = plainTextFromRichText(body)
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
-}
-
-function createExcerpt(body: unknown): string {
-  const text = plainTextFromRichText(body).replace(/\s+/g, ' ').trim();
-  if (text.length <= MAX_RELATED_EXCERPT) {
-    return text;
-  }
-  const slice = text.slice(0, MAX_RELATED_EXCERPT - 1);
-  const boundary = slice.lastIndexOf(' ');
-  return `${(boundary > 80 ? slice.slice(0, boundary) : slice).trimEnd()}…`;
-}
-
-function normalizeImage(
-  value: unknown,
-  title: string,
-): { src: string; alt: string } | null {
-  if (typeof value !== 'object' || value === null) {
-    return null;
-  }
-  const media = value as Record<string, unknown>;
-  if (
-    typeof media.mimeType !== 'string' ||
-    !media.mimeType.toLowerCase().startsWith('image/') ||
-    typeof media.sizes !== 'object' ||
-    media.sizes === null
-  ) {
-    return null;
-  }
-  const sizes = media.sizes as Record<string, unknown>;
-  const matched = PREFERRED_IMAGE_SIZES.map((key) => sizes[key]).find(
-    (candidate): candidate is Record<string, unknown> => {
-      if (typeof candidate !== 'object' || candidate === null) {
-        return false;
-      }
-      const candidateFilename = (candidate as Record<string, unknown>).filename;
-      return (
-        typeof candidateFilename === 'string' && candidateFilename.length > 0
-      );
-    },
-  );
-  if (!matched) {
-    return null;
-  }
-  const filename = matched.filename as string;
-  const alt =
-    typeof media.alt === 'string' && media.alt.trim().length > 0
-      ? media.alt.trim()
-      : title;
-  return {
-    src: `/api/media/file/${encodeURIComponent(filename)}`,
-    alt,
-  };
+  const displayName = author.displayName?.trim();
+  return displayName || null;
 }
 
 async function findPublishedNewsBySlugDirect(
@@ -152,17 +75,7 @@ async function findPublishedNewsBySlugDirect(
     }),
   );
 
-  const doc = result.docs.at(0) as
-    | {
-        id?: unknown;
-        title?: unknown;
-        slug?: unknown;
-        publishedAt?: unknown;
-        author?: unknown;
-        image?: unknown;
-        body?: unknown;
-      }
-    | undefined;
+  const doc = result.docs.at(0);
 
   if (!doc || typeof doc.title !== 'string' || typeof doc.slug !== 'string') {
     return null;
@@ -177,8 +90,11 @@ async function findPublishedNewsBySlugDirect(
     slug: doc.slug,
     publishedAt: typeof doc.publishedAt === 'string' ? doc.publishedAt : null,
     authorName: readAuthorDisplayName(doc.author),
-    readingTimeMinutes: estimateReadingTimeMinutes(doc.body),
-    image: normalizeImage(doc.image, doc.title),
+    readingTimeMinutes: estimateReadingTimeMinutes(
+      plainTextFromRichText(adaptRichText(doc.body)),
+      WORDS_PER_MINUTE,
+    ),
+    image: normalizePublicImage(doc.image, doc.title),
     body: doc.body ?? null,
   };
 }
@@ -226,7 +142,12 @@ async function findRelatedPublishedNewsDirect(
         slug: doc.slug,
         publishedAt:
           typeof doc.publishedAt === 'string' ? doc.publishedAt : null,
-        excerpt: createExcerpt(doc.body),
+        excerpt: createExcerpt(
+          plainTextFromRichText(adaptRichText(doc.body))
+            .replace(/\s+/g, ' ')
+            .trim(),
+          MAX_RELATED_EXCERPT,
+        ),
       },
     ];
   });

@@ -69,11 +69,6 @@ export function NewsArticle({
                 <EditorialDivider>
                   <GoldgettersToolbar>
                     <GoldgettersToolbarGroup>
-                      <MediaFrame
-                        variant="crestSmall"
-                        image={null}
-                        fallbackLabel="ZVC"
-                      />
                       <BodyText size="detail" tone="muted">
                         {article.authorName ?? 'ZVC Goldgetters'}
                       </BodyText>
@@ -84,23 +79,12 @@ export function NewsArticle({
               </GoldgettersStack>
 
               {article.image ? (
-                <figure>
-                  <GoldgettersStack gap="sm">
-                    <MediaFrame
-                      variant="video"
-                      rounded="xl"
-                      image={article.image}
-                      preload
-                    />
-                    {article.image.alt !== article.title ? (
-                      <figcaption>
-                        <BodyText size="detail" tone="muted">
-                          {article.image.alt}
-                        </BodyText>
-                      </figcaption>
-                    ) : null}
-                  </GoldgettersStack>
-                </figure>
+                <MediaFrame
+                  variant="video"
+                  rounded="xl"
+                  image={article.image}
+                  preload
+                />
               ) : null}
 
               <LexicalRichText content={article.body} />
