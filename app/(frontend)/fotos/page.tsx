@@ -1,18 +1,16 @@
 import type { Metadata } from 'next';
+import { AlbumsIndex } from '@/features/albums/albums-index';
+import { findPublishedAlbums } from '@/features/albums/data';
 import { buildPageMetadata } from '@/lib/seo';
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = buildPageMetadata({
-  title: "Foto's",
+  title: 'Fotoalbums',
   path: '/fotos',
 });
 
-export default function FotosPage() {
-  return (
-    <section className="py-8">
-      <h1 className="text-2xl font-semibold">Foto&apos;s</h1>
-      <p className="text-muted-foreground mt-2">
-        Dummy content for foto&apos;s.
-      </p>
-    </section>
-  );
+export default async function FotosPage() {
+  const result = await findPublishedAlbums(1);
+  return <AlbumsIndex result={result} />;
 }

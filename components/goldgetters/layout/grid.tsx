@@ -22,11 +22,11 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
       twoSm: 'sm:grid-cols-2',
       twoMd: 'md:grid-cols-2',
       two: 'lg:grid-cols-2',
-      featuredSplit: 'lg:grid-cols-[1.15fr_1fr]',
       split: 'lg:grid-cols-[0.9fr_1.1fr]',
       contentAside: 'lg:grid-cols-[minmax(0,1.12fr)_22rem]',
       three: 'md:grid-cols-2 lg:grid-cols-3',
       trailingAutoSm: 'sm:grid-cols-[1fr_auto]',
+      featuredSplit: 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]',
     },
     align: {
       start: '',

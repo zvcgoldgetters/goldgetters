@@ -3,7 +3,6 @@ export function parseStrictPageNumber(raw: string): number | null {
   if (!/^[1-9]\d*$/.test(raw)) {
     return null;
   }
-
   const value = Number(raw);
   return Number.isSafeInteger(value) ? value : null;
 }

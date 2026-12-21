@@ -289,4 +289,19 @@ describe('GoldgettersButton accessibility', () => {
     expect(classes).toContain('motion-reduce:transition-none');
     expect(classes).toContain('disabled:opacity-50');
   });
+
+  it('provides a shared photo trigger treatment', () => {
+    render(
+      <GoldgettersButton tone="photo" aria-label="Open photo">
+        Photo
+      </GoldgettersButton>,
+    );
+
+    const button = screen.getByRole('button', { name: 'Open photo' });
+    expect(button.className).toContain('group');
+    expect(button.className).toContain('w-full');
+    expect(button.className).toContain('h-auto');
+    expect(button.className).toContain('p-0');
+    expect(button.className).toContain('focus-visible:outline-primary');
+  });
 });

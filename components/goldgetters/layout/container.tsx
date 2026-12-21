@@ -4,11 +4,12 @@ import { cn } from '@/lib/utils';
 
 const goldgettersContainerVariants = cva('mx-auto w-full', {
   variants: {
-    width: { default: 'max-w-6xl', editorial: 'max-w-5xl' },
-    inset: {
-      default: 'px-5 sm:px-8',
-      header: 'px-4 sm:px-8',
+    width: {
+      default: 'max-w-6xl',
+      editorial: 'max-w-5xl',
+      article: 'max-w-4xl',
     },
+    inset: { default: 'px-5 sm:px-8', header: 'px-4 sm:px-8' },
     spacing: {
       none: '',
       sm: 'py-10 lg:py-12',
@@ -16,10 +17,7 @@ const goldgettersContainerVariants = cva('mx-auto w-full', {
       lg: 'py-20 lg:py-24',
     },
   },
-  defaultVariants: {
-    inset: 'default',
-    spacing: 'none',
-  },
+  defaultVariants: { width: 'default', inset: 'default', spacing: 'none' },
 });
 
 interface GoldgettersContainerProps
@@ -29,15 +27,15 @@ interface GoldgettersContainerProps
 
 export function GoldgettersContainer({
   className,
-  inset,
   width,
+  inset,
   spacing,
   ...props
 }: GoldgettersContainerProps) {
   return (
     <div
       className={cn(
-        goldgettersContainerVariants({ inset, spacing, width }),
+        goldgettersContainerVariants({ width, inset, spacing }),
         className,
       )}
       {...props}

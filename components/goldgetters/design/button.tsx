@@ -2,32 +2,38 @@ import React from 'react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+type GoldgettersButtonTone =
+  'brand' | 'primary' | 'control' | 'secondary' | 'icon' | 'photo';
+
 type GoldgettersButtonProps = Omit<
   React.ComponentProps<typeof Button>,
   'variant'
 > & {
-  tone?: 'primary' | 'control' | 'secondary';
+  tone?: GoldgettersButtonTone;
 };
 
-const goldgettersButtonToneClasses = {
-  primary: [
-    'inline-flex min-h-10 items-center justify-center rounded-lg',
-    'bg-brand-ink px-4 py-2 text-sm font-medium text-brand-surface dark:bg-brand-accent dark:text-brand-accent-foreground',
-    'transition-colors duration-150 ease-out hover:bg-brand-ink/90 dark:hover:bg-brand-accent/90 motion-reduce:transition-none',
-    'disabled:opacity-50',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+const toneClasses: Record<GoldgettersButtonTone, string> = {
+  brand: [
+    'rounded-full',
+    'bg-brand-button text-brand-button-foreground [background-image:var(--brand-gradient)] [background-position:0%_50%] [background-size:180%] hover:bg-brand-button/90 hover:[background-position:100%_50%]',
+    'shadow-brand',
+    'transition-[transform,background-position,box-shadow] duration-200 ease-out',
+    'hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:[background-position:0%_50%]',
+    'hover:shadow-brand-hover',
+    'disabled:opacity-100',
+    'focus-visible:outline-none',
+    'focus-visible:ring-2 focus-visible:ring-brand-accent',
+    'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
   ].join(' '),
-  control: [
-    'inline-flex min-h-10 items-center justify-center rounded-lg',
-    'border border-brand-border bg-brand-surface px-4 py-2 text-sm font-medium text-brand-ink',
-    'transition-colors duration-150 ease-out hover:border-brand-outline hover:bg-brand-surface-subtle motion-reduce:transition-none',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-  ].join(' '),
-  secondary: [
-    'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-6 py-2 text-sm font-normal text-brand-ink',
-    'transition-colors duration-150 ease-out hover:bg-brand-surface-subtle motion-reduce:transition-none',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-  ].join(' '),
+  primary:
+    'inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 text-sm font-normal text-primary-foreground shadow-none transition-colors duration-150 ease-out hover:bg-brand-copy dark:hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
+  control:
+    'inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-border bg-brand-surface px-4 py-2 text-sm font-medium text-brand-ink transition-colors duration-150 ease-out hover:border-brand-outline hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  secondary:
+    'inline-flex items-center justify-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-6 py-2 text-sm font-normal text-brand-ink shadow-none transition-colors duration-150 ease-out hover:bg-brand-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
+  icon: 'inline-flex size-8 items-center justify-center rounded-lg border border-brand-border bg-brand-surface p-0 text-brand-ink shadow-none transition-colors duration-150 ease-out hover:bg-brand-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
+  photo:
+    'group block h-auto w-full cursor-pointer overflow-hidden rounded-lg border border-brand-border bg-brand-surface-subtle p-0 text-left transition-colors duration-150 ease-out hover:border-brand-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 };
 
 export function GoldgettersButton({
@@ -37,8 +43,15 @@ export function GoldgettersButton({
 }: GoldgettersButtonProps) {
   return (
     <Button
-      variant={tone === 'primary' ? 'default' : 'outline'}
-      className={cn(goldgettersButtonToneClasses[tone], className)}
+      variant={
+        tone === 'secondary' ||
+        tone === 'icon' ||
+        tone === 'control' ||
+        tone === 'photo'
+          ? 'outline'
+          : 'default'
+      }
+      className={cn(toneClasses[tone], className)}
       {...props}
     />
   );
