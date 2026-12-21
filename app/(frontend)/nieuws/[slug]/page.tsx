@@ -3,14 +3,21 @@ import { notFound } from 'next/navigation';
 import {
   findPublishedNewsBySlug,
   findRelatedPublishedNews,
+  listPublishedNewsSlugs,
 } from '@/features/news/data';
 import { NewsArticle } from '@/features/news/news-article';
 
 export const revalidate = 3600;
+export const dynamicParams = true;
 
 type NewsDetailPageProps = {
   params: Promise<{ slug: string }>;
 };
+
+export async function generateStaticParams(): Promise<{ slug: string }[]> {
+  const slugs = await listPublishedNewsSlugs();
+  return slugs.map((slug) => ({ slug }));
+}
 
 export async function generateMetadata({
   params,
