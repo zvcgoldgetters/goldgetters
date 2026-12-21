@@ -9,7 +9,7 @@ const goldgettersCardVariants = cva(
     variants: {
       variant: {
         default: 'bg-card',
-        warm: 'bg-brand-surface-warm',
+        warm: 'rounded-[20px] border-brand-border bg-brand-surface-warm shadow-sm',
         subtle: 'bg-brand-surface-subtle',
         elevated: 'bg-card shadow-showcase',
         contact: 'bg-brand-surface-warm',
@@ -17,6 +17,10 @@ const goldgettersCardVariants = cva(
           'gap-0 rounded-[20px] border-brand-border bg-brand-surface-warm py-0 shadow-sm transition-colors duration-150 ease-out hover:border-brand-outline motion-reduce:transition-none',
         outlined:
           'h-full gap-0 rounded-[20px] border-brand-border bg-brand-surface py-0 transition-colors duration-150 ease-out hover:border-brand-outline motion-reduce:transition-none',
+        flush:
+          'h-full gap-0 py-0 rounded-2xl border-brand-border bg-brand-surface',
+        flushWarm:
+          'h-full gap-0 py-0 rounded-[20px] border-brand-border bg-brand-surface-warm shadow-sm',
       },
     },
     defaultVariants: {
@@ -94,6 +98,33 @@ export function GoldgettersCardContent({
   return (
     <CardContent
       className={cn(goldgettersCardContentVariants({ spacing }), className)}
+      {...props}
+    />
+  );
+}
+
+export function GoldgettersCardFooter({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        'mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-brand-border pt-4',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function GoldgettersCardBody({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn('flex h-full flex-1 flex-col gap-4 p-6', className)}
       {...props}
     />
   );

@@ -164,23 +164,6 @@ export function GoldText({
   return <span className={cn('text-gold', className)} {...props} />;
 }
 
-export function InlineActionLink({
-  asChild = false,
-  className,
-  ...props
-}: React.ComponentProps<'a'> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : 'a';
-  return (
-    <Comp
-      className={cn(
-        'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export function MonoText({
   className,
   ...props
@@ -194,4 +177,34 @@ export function MonoText({
       {...props}
     />
   );
+}
+
+type ActionLinkProps = React.ComponentProps<'a'> & {
+  asChild?: boolean;
+};
+
+export const inlineActionLinkClassName =
+  'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+export function InlineActionLink({
+  className,
+  asChild = false,
+  ...props
+}: ActionLinkProps) {
+  const Comp = asChild ? Slot : 'a';
+  return (
+    <Comp className={cn(inlineActionLinkClassName, className)} {...props} />
+  );
+}
+
+export const backLinkClassName =
+  'inline-flex items-center gap-1.5 text-sm text-brand-copy transition-colors duration-150 ease-out hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+
+export function BackLink({
+  className,
+  asChild = false,
+  ...props
+}: ActionLinkProps) {
+  const Comp = asChild ? Slot : 'a';
+  return <Comp className={cn(backLinkClassName, className)} {...props} />;
 }

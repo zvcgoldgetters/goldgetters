@@ -3,13 +3,14 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 type GoldgettersBadgeProps = React.ComponentProps<typeof Badge> & {
-  tone?: 'gold' | 'primary' | 'subtle';
+  tone?: 'gold' | 'primary' | 'subtle' | 'neutral';
 };
 
 const toneClasses = {
   gold: 'bg-brand-gold-tint text-brand-gold-tint-foreground',
   primary: 'bg-primary text-primary-foreground',
   subtle: 'border border-border bg-brand-surface-subtle text-brand-copy',
+  neutral: 'bg-brand-surface-subtle text-brand-ink',
 };
 
 export function GoldgettersBadge({

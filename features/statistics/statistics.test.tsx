@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -626,42 +627,46 @@ describe('StatisticsPage', () => {
     });
 
     const scorersSection = screen.getByRole('region', { name: 'Topschutters' });
-    [
-      'Wedstr.',
-      'Doelpunten',
-      'Assists',
-      'Totaal',
-      'Doelp. gem.',
-      'Assist gem.',
-      'Totaal gem.',
-      'Geel',
-      'Rood',
-    ].forEach((column) => {
-      fireEvent.click(
-        within(scorersSection).getByRole('button', { name: column }),
-      );
+    act(() => {
+      [
+        'Wedstr.',
+        'Doelpunten',
+        'Assists',
+        'Totaal',
+        'Doelp. gem.',
+        'Assist gem.',
+        'Totaal gem.',
+        'Geel',
+        'Rood',
+      ].forEach((column) => {
+        fireEvent.click(
+          within(scorersSection).getByRole('button', { name: column }),
+        );
+      });
     });
     const afterRedRows = within(scorersSection).getAllByRole('row');
     expect(within(afterRedRows[1]).getByText('Piet Peeters')).toBeTruthy();
 
     const venuesSection = screen.getByRole('region', { name: 'Zalen' });
-    [
-      'Wedstr.',
-      'Winst',
-      'Gelijk',
-      'Verlies',
-      'D+',
-      'D-',
-      'Saldo',
-      'Winst %',
-      'D+ gem.',
-      'D- gem.',
-      'Saldo gem.',
-      'Laatst',
-    ].forEach((column) => {
-      fireEvent.click(
-        within(venuesSection).getByRole('button', { name: column }),
-      );
+    act(() => {
+      [
+        'Wedstr.',
+        'Winst',
+        'Gelijk',
+        'Verlies',
+        'D+',
+        'D-',
+        'Saldo',
+        'Winst %',
+        'D+ gem.',
+        'D- gem.',
+        'Saldo gem.',
+        'Laatst',
+      ].forEach((column) => {
+        fireEvent.click(
+          within(venuesSection).getByRole('button', { name: column }),
+        );
+      });
     });
     const afterLastRows = within(venuesSection).getAllByRole('row');
     expect(within(afterLastRows[1]).getByText('Sporthal Kouter')).toBeTruthy();
