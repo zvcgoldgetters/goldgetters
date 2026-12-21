@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { formatDate } from '@/lib/date-formatting';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -25,16 +26,6 @@ import {
 import type { PublicNewsArticle, PublicNewsRelatedSummary } from './data';
 import { LexicalRichText } from './lexical';
 
-function formatPublishedDate(value: string | null): string | null {
-  if (!value || !Number.isFinite(Date.parse(value))) {
-    return null;
-  }
-  return new Intl.DateTimeFormat('nl-BE', {
-    dateStyle: 'long',
-    timeZone: 'Europe/Brussels',
-  }).format(new Date(value));
-}
-
 export function NewsArticle({
   article,
   relatedArticles = [],
@@ -42,7 +33,7 @@ export function NewsArticle({
   article: PublicNewsArticle;
   relatedArticles?: PublicNewsRelatedSummary[];
 }) {
-  const formattedDate = formatPublishedDate(article.publishedAt);
+  const formattedDate = formatDate(article.publishedAt, { dateStyle: 'long' });
 
   return (
     <GoldgettersStage>
@@ -131,9 +122,9 @@ export function NewsArticle({
 
                 <GoldgettersGrid columns="twoSm" gap="lg">
                   {relatedArticles.map((related) => {
-                    const relatedDate = formatPublishedDate(
-                      related.publishedAt,
-                    );
+                    const relatedDate = formatDate(related.publishedAt, {
+                      dateStyle: 'long',
+                    });
                     return (
                       <article key={related.id}>
                         <GoldgettersCard variant="outlined">
