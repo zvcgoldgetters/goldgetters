@@ -80,7 +80,7 @@ export function NewsArticle({
                     <GoldgettersToolbarGroup>
                       <MediaFrame
                         variant="crestSmall"
-                        alt="ZVC Goldgetters"
+                        image={null}
                         fallbackLabel="ZVC"
                       />
                       <BodyText size="detail" tone="muted">
@@ -98,9 +98,8 @@ export function NewsArticle({
                     <MediaFrame
                       variant="video"
                       rounded="xl"
-                      src={article.image.src}
-                      alt={article.image.alt}
-                      loading="eager"
+                      image={article.image}
+                      preload
                     />
                     {article.image.alt !== article.title ? (
                       <figcaption>

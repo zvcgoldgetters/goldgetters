@@ -26,6 +26,8 @@ export type PublicNewsArticle = {
   body: unknown;
 };
 
+const NEWS_SLUG_PAGE_SIZE = 100;
+
 function readAuthorDisplayName(author: unknown): string | null {
   if (!author || typeof author !== 'object') {
     return null;
@@ -276,4 +278,38 @@ export async function findRelatedPublishedNews(
   return payload !== undefined
     ? findRelatedPublishedNewsDirect(normalizedSlug, payload)
     : getCachedRelatedPublishedNews(normalizedSlug);
+}
+
+/** Return published article slugs for static generation of their detail routes. */
+export async function listPublishedNewsSlugs(
+  payload?: Pick<Payload, 'find'>,
+): Promise<string[]> {
+  const client =
+    payload ??
+    (await getPayload({ config: (await import('@/payload.config')).default }));
+  const loadPage = async (page: number): Promise<string[]> => {
+    const result = await withTransientRetry(() =>
+      client.find({
+        collection: 'news',
+        draft: false,
+        limit: NEWS_SLUG_PAGE_SIZE,
+        page,
+        select: { slug: true },
+        depth: 0,
+        overrideAccess: true,
+        where: { _status: { equals: 'published' } },
+      }),
+    );
+
+    const slugs = result.docs.flatMap((doc) =>
+      typeof doc.slug === 'string' && doc.slug.trim() !== '' ? [doc.slug] : [],
+    );
+
+    if (page >= result.totalPages || result.docs.length === 0) {
+      return slugs;
+    }
+    return [...slugs, ...(await loadPage(page + 1))];
+  };
+
+  return loadPage(1);
 }

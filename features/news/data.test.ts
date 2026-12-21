@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { findPublishedNewsBySlug } from './data';
+import { findPublishedNewsBySlug, listPublishedNewsSlugs } from './data';
 
 const EXPECTED_RETRY_CALLS = 2;
 
@@ -59,5 +59,34 @@ describe('findPublishedNewsBySlug unit behavior', () => {
 
     expect(result).toBeNull();
     expect(find).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('listPublishedNewsSlugs', () => {
+  it('paginates and returns only valid published slugs', async () => {
+    const find = vi
+      .fn()
+      .mockResolvedValueOnce({
+        docs: [{ slug: 'first-story' }, { slug: '' }, { slug: null }],
+        totalPages: 2,
+      })
+      .mockResolvedValueOnce({
+        docs: [{ slug: 'second-story' }],
+        totalPages: 2,
+      });
+
+    await expect(listPublishedNewsSlugs({ find })).resolves.toEqual([
+      'first-story',
+      'second-story',
+    ]);
+    expect(find).toHaveBeenCalledTimes(2);
+    expect(find).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ page: 1, limit: 100, draft: false }),
+    );
+    expect(find).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ page: 2, limit: 100, draft: false }),
+    );
   });
 });
