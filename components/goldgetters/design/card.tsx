@@ -22,9 +22,14 @@ const goldgettersCardVariants = cva(
         flushWarm:
           'h-full gap-0 py-0 rounded-[20px] border-brand-border bg-brand-surface-warm shadow-sm',
       },
+      density: {
+        default: '',
+        compact: 'gap-3 py-0',
+      },
     },
     defaultVariants: {
       variant: 'default',
+      density: 'default',
     },
   },
 );
@@ -35,9 +40,14 @@ const goldgettersCardHeaderVariants = cva('gap-4 px-5 pt-5 sm:px-6 sm:pt-6', {
       false: '',
       true: 'h-full',
     },
+    density: {
+      default: '',
+      compact: 'gap-1.5 px-4 pt-4 sm:px-4 sm:pt-4',
+    },
   },
   defaultVariants: {
     fill: false,
+    density: 'default',
   },
 });
 
@@ -45,7 +55,7 @@ const goldgettersCardContentVariants = cva('px-5 pb-5 pt-6 sm:px-6 sm:pb-6', {
   variants: {
     spacing: {
       default: '',
-      compact: 'px-4 py-4 sm:px-5 sm:py-5',
+      compact: 'px-4 pb-4 pt-0 sm:px-4 sm:pb-4 sm:pt-0',
       featured:
         'flex h-full flex-col justify-center gap-5 px-5 py-5 sm:px-6 sm:py-8 lg:py-10',
     },
@@ -61,11 +71,12 @@ type GoldgettersCardProps = React.ComponentProps<typeof Card> &
 export function GoldgettersCard({
   className,
   variant,
+  density,
   ...props
 }: GoldgettersCardProps) {
   return (
     <Card
-      className={cn(goldgettersCardVariants({ variant }), className)}
+      className={cn(goldgettersCardVariants({ variant, density }), className)}
       {...props}
     />
   );
@@ -77,11 +88,15 @@ type GoldgettersCardHeaderProps = React.ComponentProps<typeof CardHeader> &
 export function GoldgettersCardHeader({
   className,
   fill,
+  density,
   ...props
 }: GoldgettersCardHeaderProps) {
   return (
     <CardHeader
-      className={cn(goldgettersCardHeaderVariants({ fill }), className)}
+      className={cn(
+        goldgettersCardHeaderVariants({ fill, density }),
+        className,
+      )}
       {...props}
     />
   );

@@ -7,6 +7,14 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
 export function MatchHeroStrip({
@@ -197,7 +205,7 @@ export function MatchVenueAside({
   className,
   ...props
 }: React.HTMLAttributes<HTMLElement>) {
-  return <section className={cn('self-start', className)} {...props} />;
+  return <section className={cn('w-full', className)} {...props} />;
 }
 
 export function MatchTimeline({
@@ -244,7 +252,7 @@ export function MatchPlayerChip({
   return (
     <div
       className={cn(
-        'flex items-center gap-3 rounded-lg border border-brand-border bg-brand-surface px-3 py-2.5',
+        'flex items-center gap-2.5 rounded-lg border border-brand-border bg-brand-surface p-1.5 font-medium [&_[aria-label^="Rugnummer"]]:ml-auto',
         className,
       )}
       {...props}
@@ -352,4 +360,252 @@ export function MatchOutcomeBar({
 
 export function VisuallyHidden({ children }: { children: React.ReactNode }) {
   return <span className="sr-only">{children}</span>;
+}
+
+export function MatchMetaBar({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-brand-border pt-4 text-center text-sm text-brand-muted',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatchCenteredTimeline({
+  leftLabel,
+  rightLabel,
+  leftIcon,
+  rightIcon,
+  className,
+  children,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
+  leftLabel: string;
+  rightLabel: string;
+  leftIcon?: React.ReactNode;
+  rightIcon?: React.ReactNode;
+}) {
+  return (
+    <div className={cn('space-y-3', className)} {...props}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-brand-border pb-2 text-xs font-medium text-brand-muted">
+        <div className="flex min-w-0 items-center justify-start gap-2">
+          {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
+          <span className="truncate text-left">{leftLabel}</span>
+        </div>
+        <span aria-hidden="true" className="w-9" />
+        <div className="flex min-w-0 items-center justify-end gap-2">
+          <span className="truncate text-right">{rightLabel}</span>
+          {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
+        </div>
+      </div>
+      <ol className="relative space-y-2.5 before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-brand-border">
+        {children}
+      </ol>
+    </div>
+  );
+}
+
+export function MatchCenteredTimelineRow({
+  side,
+  minute,
+  runningScore,
+  avatar,
+  label,
+  sublabel,
+  cardTone,
+  className,
+  ...props
+}: React.LiHTMLAttributes<HTMLLIElement> & {
+  side: 'left' | 'right';
+  minute: number | null;
+  runningScore?: string | null;
+  avatar?: React.ReactNode;
+  label: string;
+  sublabel?: string | null;
+  cardTone?: 'yellow' | 'red' | null;
+}) {
+  const pill = (
+    <div
+      className={cn(
+        'inline-flex max-w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
+        side === 'left'
+          ? 'flex-row-reverse border-brand-accent/35 bg-brand-surface-warm text-right'
+          : 'flex-row border-brand-border bg-brand-surface text-left',
+      )}
+    >
+      {cardTone ? <MatchCardDot tone={cardTone} /> : null}
+      {runningScore ? (
+        <span className="shrink-0 whitespace-nowrap rounded bg-brand-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-ink tabular-nums">
+          {runningScore}
+        </span>
+      ) : null}
+      {avatar ? <span className="shrink-0">{avatar}</span> : null}
+      <div
+        className={cn(
+          'flex min-w-0 flex-col',
+          side === 'left' ? 'items-end text-right' : 'items-start text-left',
+        )}
+      >
+        <span className="max-w-full truncate font-medium leading-tight text-brand-ink">
+          {label}
+        </span>
+        {sublabel ? (
+          <span className="max-w-full truncate text-[11px] leading-tight text-brand-muted">
+            {sublabel}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  return (
+    <li
+      className={cn(
+        'relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2',
+        className,
+      )}
+      {...props}
+    >
+      <div className="flex justify-end">{side === 'left' ? pill : null}</div>
+      <span className="relative z-10 inline-flex h-6 min-w-9 items-center justify-center rounded-full border border-brand-border bg-brand-surface px-1.5 font-mono text-[11px] text-brand-muted tabular-nums">
+        {minute !== null ? `${minute}'` : '–'}
+      </span>
+      <div className="flex justify-start">{side === 'right' ? pill : null}</div>
+    </li>
+  );
+}
+
+export function MatchCardDot({ tone }: { tone: 'yellow' | 'red' }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'inline-block h-3 w-2 shrink-0 rounded-[2px]',
+        tone === 'yellow' ? 'bg-ring' : 'bg-destructive',
+      )}
+    />
+  );
+}
+
+export function MatchStatCard({
+  label,
+  value,
+  highlight,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & {
+  label: string;
+  value: number | string;
+  highlight?: 'gold';
+}) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col justify-between gap-1 rounded-xl border px-3.5 py-2.5',
+        highlight === 'gold'
+          ? 'border-brand-accent/40 bg-brand-gold-tint'
+          : 'border-brand-border bg-brand-surface',
+        className,
+      )}
+      {...props}
+    >
+      <span className="text-xs leading-tight text-brand-muted">{label}</span>
+      <span
+        className={cn(
+          'text-2xl font-bold leading-none tabular-nums',
+          highlight === 'gold'
+            ? 'text-brand-gold-tint-foreground'
+            : 'text-brand-ink',
+        )}
+      >
+        {value}
+      </span>
+    </div>
+  );
+}
+
+export function MatchEmptyStateRow({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 text-sm text-brand-muted',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatchTopScorersTable({
+  rows,
+}: {
+  rows: {
+    name: string;
+    avatar: React.ReactNode;
+    goals: number;
+    assists: number;
+    total: number;
+  }[];
+}) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="py-2">Speler</TableHead>
+          <TableHead className="w-12 py-2 text-right tabular-nums">D</TableHead>
+          <TableHead className="w-12 py-2 text-right tabular-nums">A</TableHead>
+          <TableHead className="w-14 py-2 text-right tabular-nums">
+            Tot
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.name}>
+            <TableCell className="py-2">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex shrink-0 [&>*]:size-7">
+                  {row.avatar}
+                </span>
+                <span className="font-medium text-brand-ink">{row.name}</span>
+              </div>
+            </TableCell>
+            <TableCell
+              className={cn(
+                'py-2 text-right font-mono tabular-nums',
+                row.goals === 0 ? 'text-brand-muted' : 'text-brand-ink',
+              )}
+            >
+              {row.goals}
+            </TableCell>
+            <TableCell
+              className={cn(
+                'py-2 text-right font-mono tabular-nums',
+                row.assists === 0 ? 'text-brand-muted' : 'text-brand-ink',
+              )}
+            >
+              {row.assists}
+            </TableCell>
+            <TableCell
+              className={cn(
+                'py-2 text-right font-mono font-semibold tabular-nums',
+                row.total === 0 ? 'text-brand-muted' : 'text-brand-ink',
+              )}
+            >
+              {row.total}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
 }

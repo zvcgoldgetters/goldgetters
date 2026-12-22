@@ -153,7 +153,7 @@ describe('matches data queries', () => {
           image: null,
         });
         expect(detail?.appearances).toEqual([
-          { id: scorer.id, name: 'Jan Scorer', shirtNumber: 9 },
+          { id: scorer.id, name: 'Jan Scorer', shirtNumber: 9, image: null },
         ]);
         expect(detail?.events).toHaveLength(1);
         expect(detail?.events[0]?.playerName).toBe('Jan Scorer');
