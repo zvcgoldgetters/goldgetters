@@ -43,9 +43,7 @@ export function HeadToHeadTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Datum</TableHead>
-          <TableHead>Zaal</TableHead>
-          <TableHead>Affiche</TableHead>
+          <TableHead>Wedstrijd</TableHead>
           <TableHead>
             <GoldgettersResultCell>Uitslag</GoldgettersResultCell>
           </TableHead>
@@ -61,17 +59,13 @@ export function HeadToHeadTable({
           return (
             <TableRow key={item.id}>
               <TableCell>
-                <MonoText>{itemDate}</MonoText>
-              </TableCell>
-              <TableCell>
-                <BodyText size="detail" tone="muted">
-                  {item.venueName ?? '—'}
-                </BodyText>
-              </TableCell>
-              <TableCell>
                 <InlineActionLink href={`/wedstrijden/${item.id}`}>
                   {item.homeTeamName ?? 'Thuis'} – {item.awayTeamName ?? 'Uit'}
                 </InlineActionLink>
+                <BodyText size="detail" tone="muted">
+                  <MonoText>{itemDate}</MonoText>
+                  {item.venueName ? ` · ${item.venueName}` : ''}
+                </BodyText>
               </TableCell>
               <TableCell>
                 <GoldgettersResultCell>
