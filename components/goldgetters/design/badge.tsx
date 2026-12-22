@@ -3,7 +3,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 type GoldgettersBadgeProps = React.ComponentProps<typeof Badge> & {
-  tone?: 'gold' | 'primary' | 'subtle' | 'neutral' | 'success' | 'muted';
+  tone?:
+    'gold' | 'primary' | 'subtle' | 'neutral' | 'success' | 'danger' | 'muted';
 };
 
 const toneClasses = {
@@ -12,6 +13,7 @@ const toneClasses = {
   subtle: 'border border-border bg-brand-surface-subtle text-brand-copy',
   neutral: 'bg-brand-surface-subtle text-brand-ink',
   success: 'bg-brand-success text-brand-success-foreground',
+  danger: 'bg-destructive text-destructive-foreground',
   muted: 'bg-brand-surface-subtle text-brand-copy',
 };
 
@@ -41,7 +43,7 @@ function getOutcomeClass(outcome: MatchOutcome): string {
     case 'G':
       return 'bg-brand-gold-tint text-brand-gold-tint-foreground';
     case 'V':
-      return 'bg-brand-surface-subtle text-brand-copy';
+      return 'bg-destructive text-destructive-foreground';
   }
 }
 

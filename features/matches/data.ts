@@ -47,6 +47,7 @@ export type PublicMatchAppearance = {
   id: string | number;
   name: string;
   shirtNumber: number | null;
+  image?: { src: string; alt: string } | null;
 };
 
 export type PublicMatchEvent = {
@@ -55,6 +56,7 @@ export type PublicMatchEvent = {
   ownGoal: 'none' | 'goldgetters' | 'opponent';
   minute: number | null;
   playerName: string | null;
+  playerImage?: { src: string; alt: string } | null;
   assistPlayerName: string | null;
 };
 
@@ -62,6 +64,7 @@ export type PublicMatchDetail = PublicMatchSummary & {
   venue: PublicVenue | null;
   appearances: PublicMatchAppearance[];
   events: PublicMatchEvent[];
+  headToHead?: PublicMatchSummary[];
 };
 
 function normalizeMatchStatus(value: string | null | undefined): MatchStatus {
@@ -445,8 +448,8 @@ async function findPublicMatchByIdDirect(
           client.find({
             collection: 'players',
             where: { id: { in: allPlayerIds } },
-            select: { name: true, shirtNumber: true },
-            depth: 0,
+            select: { name: true, shirtNumber: true, photo: true },
+            depth: 1,
             pagination: false,
             overrideAccess: true,
           }),
@@ -465,6 +468,7 @@ async function findPublicMatchByIdDirect(
                 id: player.id,
                 name,
                 shirtNumber: toFiniteNumberOrNull(player.shirtNumber),
+                image: normalizePublicImage(player.photo, name),
               } satisfies PublicMatchAppearance,
             ] as const,
           ]
@@ -503,6 +507,10 @@ async function findPublicMatchByIdDirect(
         playerId !== null
           ? (playersById.get(String(playerId))?.name ?? null)
           : null,
+      playerImage:
+        playerId !== null
+          ? (playersById.get(String(playerId))?.image ?? null)
+          : null,
       assistPlayerName:
         assistPlayerId !== null
           ? (playersById.get(String(assistPlayerId))?.name ?? null)
@@ -510,13 +518,49 @@ async function findPublicMatchByIdDirect(
     };
   });
 
+  const homeTeamName = lookupName(teamsById, doc.homeTeam);
+  const awayTeamName = lookupName(teamsById, doc.awayTeam);
+  const isHomeGoldgetters = Boolean(
+    homeTeamName && /goldgetters/i.test(homeTeamName),
+  );
+  const isAwayGoldgetters = Boolean(
+    awayTeamName && /goldgetters/i.test(awayTeamName),
+  );
+  const opponentName = (() => {
+    if (isHomeGoldgetters) {
+      return awayTeamName;
+    }
+    if (isAwayGoldgetters) {
+      return homeTeamName;
+    }
+    return null;
+  })();
+
+  const headToHead: PublicMatchSummary[] = opponentName
+    ? (await findPublicMatchesDirect(client))
+        .filter((candidate) => {
+          if (
+            candidate.status !== 'played' ||
+            candidate.homeScore === null ||
+            candidate.awayScore === null
+          ) {
+            return false;
+          }
+          const normalizedOpponent = opponentName.trim().toLowerCase();
+          const home = candidate.homeTeamName?.trim().toLowerCase() ?? '';
+          const away = candidate.awayTeamName?.trim().toLowerCase() ?? '';
+          return home === normalizedOpponent || away === normalizedOpponent;
+        })
+        .sort((first, second) => second.date.localeCompare(first.date))
+    : [];
+
   return {
     id: doc.id,
     title,
     date,
     status: normalizeMatchStatus(doc.status),
-    homeTeamName: lookupName(teamsById, doc.homeTeam),
-    awayTeamName: lookupName(teamsById, doc.awayTeam),
+    homeTeamName,
+    awayTeamName,
     homeTeamImage: (() => {
       const id = extractRelationId(doc.homeTeam);
       return id === null ? null : (teamsImagesById[String(id)] ?? null);
@@ -534,6 +578,7 @@ async function findPublicMatchByIdDirect(
     venueImage: venue?.image ?? null,
     appearances,
     events,
+    headToHead,
   };
 }
 

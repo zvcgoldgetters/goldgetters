@@ -1,0 +1,758 @@
+import { formatDate } from '@/lib/date-formatting';
+import Link from 'next/link';
+import { CheckCircle2, MapPin } from 'lucide-react';
+import {
+  GoldgettersBadge,
+  MatchResultBadge,
+} from '@/components/goldgetters/design/badge';
+import {
+  GoldgettersCard,
+  GoldgettersCardContent,
+  GoldgettersCardHeader,
+} from '@/components/goldgetters/design/card';
+import {
+  MatchCardDot,
+  MatchCenteredTimeline,
+  MatchCenteredTimelineRow,
+  MatchEmptyStateRow,
+  MatchMetaBar,
+  MatchOutcomeBar,
+  MatchPlayerChip,
+  MatchScoreboard,
+  MatchScoreboardCenter,
+  MatchScoreboardSide,
+  MatchScoreboardValue,
+  MatchTimeline,
+  MatchTimelineItem,
+  MatchTopScorersTable,
+  MatchVenueAside,
+} from '@/components/goldgetters/design/match-strip';
+import { MediaFrame } from '@/components/goldgetters/design/media-frame';
+import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-badge';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@/components/ui/breadcrumb';
+import {
+  BodyText,
+  DisplayTitle,
+  InlineActionLink,
+  MonoText,
+} from '@/components/goldgetters/design/typography';
+import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
+import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
+import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
+import {
+  GoldgettersSpreadRow,
+  GoldgettersToolbar,
+  GoldgettersToolbarGroup,
+} from '@/components/goldgetters/layout/toolbar';
+import type { PublicMatchDetail, PublicMatchEvent } from './data';
+import { HeadToHeadTable } from './head-to-head-collapsible';
+import {
+  formatMatchTeams,
+  getTeamInitials,
+  getVenueMapUrl,
+  isGoldgettersTeam,
+} from './matches-list-utils';
+
+const EVENT_TYPE_LABELS: Record<PublicMatchEvent['eventType'], string> = {
+  goal: 'Doelpunt',
+  'yellow-card': 'Gele kaart',
+  'red-card': 'Rode kaart',
+};
+
+type ScorerStat = {
+  name: string;
+  goals: number;
+  assists: number;
+  total: number;
+};
+
+type TimelineEntry = {
+  event: PublicMatchEvent;
+  side: 'left' | 'right';
+  runningScore: string | null;
+  label: string;
+  sublabel: string | null;
+  cardTone: 'yellow' | 'red' | null;
+};
+
+function describeMatchEvent(event: PublicMatchEvent): string {
+  const baseLabel = EVENT_TYPE_LABELS[event.eventType];
+  if (event.ownGoal === 'goldgetters') {
+    return `${baseLabel} (eigen doelpunt Goldgetters)`;
+  }
+  if (event.ownGoal === 'opponent') {
+    return `${baseLabel} (eigen doelpunt tegenstander)`;
+  }
+  return baseLabel;
+}
+
+function computeOutcome(match: PublicMatchDetail): 'W' | 'G' | 'V' | null {
+  if (match.homeScore === null || match.awayScore === null) {
+    return null;
+  }
+  if (match.homeScore === match.awayScore) {
+    return 'G';
+  }
+  const goldHome = isGoldgettersTeam(match.homeTeamName);
+  const goldAway = isGoldgettersTeam(match.awayTeamName);
+  if (!goldHome && !goldAway) {
+    return null;
+  }
+  const goldScored = goldHome ? match.homeScore : match.awayScore;
+  const oppScored = goldHome ? match.awayScore : match.homeScore;
+  return goldScored > oppScored ? 'W' : 'V';
+}
+
+function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
+  const countsByName = events.reduce<
+    Record<string, { goals: number; assists: number }>
+  >((acc, event) => {
+    if (event.eventType !== 'goal' || event.ownGoal === 'goldgetters') {
+      return acc;
+    }
+    const withGoal = event.playerName
+      ? {
+          ...acc,
+          [event.playerName]: {
+            goals: (acc[event.playerName]?.goals ?? 0) + 1,
+            assists: acc[event.playerName]?.assists ?? 0,
+          },
+        }
+      : acc;
+    if (!event.assistPlayerName) {
+      return withGoal;
+    }
+    return {
+      ...withGoal,
+      [event.assistPlayerName]: {
+        goals: withGoal[event.assistPlayerName]?.goals ?? 0,
+        assists: (withGoal[event.assistPlayerName]?.assists ?? 0) + 1,
+      },
+    };
+  }, {});
+
+  return Object.entries(countsByName)
+    .map(([name, counts]) => ({
+      name,
+      goals: counts.goals,
+      assists: counts.assists,
+      total: counts.goals + counts.assists,
+    }))
+    .sort(
+      (first, second) =>
+        second.total - first.total ||
+        second.goals - first.goals ||
+        first.name.localeCompare(second.name),
+    );
+}
+
+function isEventOnGoldgettersSide(event: PublicMatchEvent): boolean {
+  if (event.ownGoal === 'goldgetters') {
+    return false;
+  }
+  if (event.ownGoal === 'opponent') {
+    return true;
+  }
+  return Boolean(event.playerName);
+}
+
+function getCardToneForEvent(
+  eventType: PublicMatchEvent['eventType'],
+): 'yellow' | 'red' | null {
+  if (eventType === 'yellow-card') {
+    return 'yellow';
+  }
+  if (eventType === 'red-card') {
+    return 'red';
+  }
+  return null;
+}
+
+function buildTimelineEntries(
+  events: PublicMatchEvent[],
+  opponentName: string,
+): TimelineEntry[] {
+  const sorted = [...events].sort((first, second) => {
+    const firstMin = first.minute ?? Number.MAX_SAFE_INTEGER;
+    const secondMin = second.minute ?? Number.MAX_SAFE_INTEGER;
+    return firstMin - secondMin;
+  });
+
+  return sorted.reduce<{
+    goldGoals: number;
+    oppGoals: number;
+    entries: TimelineEntry[];
+  }>(
+    (acc, event) => {
+      const isGoldgettersSide = isEventOnGoldgettersSide(event);
+      const isGoal = event.eventType === 'goal';
+      const goldGoals =
+        isGoal && isGoldgettersSide ? acc.goldGoals + 1 : acc.goldGoals;
+      const oppGoals =
+        isGoal && !isGoldgettersSide ? acc.oppGoals + 1 : acc.oppGoals;
+      const runningScore = isGoal ? `${goldGoals}–${oppGoals}` : null;
+      const cardTone = getCardToneForEvent(event.eventType);
+
+      const label = isGoal
+        ? (event.playerName ??
+          (isGoldgettersSide ? 'Goldgetters' : opponentName))
+        : (event.playerName ?? describeMatchEvent(event));
+
+      const sublabel = isGoal
+        ? event.assistPlayerName
+        : EVENT_TYPE_LABELS[event.eventType];
+
+      return {
+        goldGoals,
+        oppGoals,
+        entries: [
+          ...acc.entries,
+          {
+            event,
+            side: isGoldgettersSide ? 'left' : 'right',
+            runningScore,
+            label,
+            sublabel,
+            cardTone,
+          },
+        ],
+      };
+    },
+    { goldGoals: 0, oppGoals: 0, entries: [] },
+  ).entries;
+}
+
+function renderVenueAddress(address: string | null, mapHref: string | null) {
+  if (address && mapHref) {
+    return (
+      <InlineActionLink
+        href={mapHref}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <MapPin size={14} aria-hidden="true" />
+        {address}
+      </InlineActionLink>
+    );
+  }
+  if (address) {
+    return (
+      <BodyText size="detail" tone="muted">
+        {address}
+      </BodyText>
+    );
+  }
+  if (mapHref) {
+    return (
+      <InlineActionLink
+        href={mapHref}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <MapPin size={14} aria-hidden="true" />
+        Bekijk op kaart
+      </InlineActionLink>
+    );
+  }
+  return null;
+}
+
+function computeHeadToHeadStats(
+  headToHead: NonNullable<PublicMatchDetail['headToHead']>,
+) {
+  return headToHead.reduce(
+    (acc, item) => {
+      const result = computeOutcome({
+        ...item,
+        venue: null,
+        appearances: [],
+        events: [],
+      });
+      return {
+        played: acc.played + 1,
+        wins: acc.wins + (result === 'W' ? 1 : 0),
+        draws: acc.draws + (result === 'G' ? 1 : 0),
+        losses: acc.losses + (result === 'V' ? 1 : 0),
+      };
+    },
+    { played: 0, wins: 0, draws: 0, losses: 0 },
+  );
+}
+
+function sortAppearances(appearances: PublicMatchDetail['appearances']) {
+  return [...appearances].sort((first, second) => {
+    if (first.shirtNumber !== null && second.shirtNumber !== null) {
+      if (first.shirtNumber !== second.shirtNumber) {
+        return first.shirtNumber - second.shirtNumber;
+      }
+    } else if (first.shirtNumber !== null) {
+      return -1;
+    } else if (second.shirtNumber !== null) {
+      return 1;
+    }
+    return first.name.localeCompare(second.name, 'nl');
+  });
+}
+
+function getTimelineAvatar(
+  entry: TimelineEntry,
+  playerImageByName: Map<
+    string,
+    PublicMatchDetail['appearances'][number]['image']
+  >,
+) {
+  if (entry.event.eventType !== 'goal' || !entry.event.playerName) {
+    return null;
+  }
+  return (
+    <MediaFrame
+      variant="avatar"
+      image={playerImageByName.get(entry.event.playerName) ?? null}
+      fallbackLabel={getTeamInitials(entry.event.playerName)}
+    />
+  );
+}
+
+function getBackHref(seasonName: string | null | undefined) {
+  return seasonName
+    ? `/wedstrijden?seizoen=${encodeURIComponent(seasonName)}`
+    : '/wedstrijden';
+}
+
+function getOutcomePct(count: number, total: number) {
+  return (count / total) * 100;
+}
+
+function MatchHeadToHeadSection({
+  headToHead,
+  headToHeadStats,
+  opponentName,
+}: {
+  headToHead: NonNullable<PublicMatchDetail['headToHead']>;
+  headToHeadStats: ReturnType<typeof computeHeadToHeadStats>;
+  opponentName: string;
+}) {
+  if (headToHead.length === 0 && headToHeadStats.played === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="match-h2h-heading">
+      <GoldgettersCard variant="default" density="compact">
+        <GoldgettersCardHeader density="compact">
+          <GoldgettersToolbar>
+            <DisplayTitle asChild size="panel">
+              <h2 id="match-h2h-heading">Onderlinge uitslagen</h2>
+            </DisplayTitle>
+            <GoldgettersBadge tone="gold">
+              {headToHeadStats.played}{' '}
+              {headToHeadStats.played === 1 ? 'confrontatie' : 'confrontaties'}
+            </GoldgettersBadge>
+          </GoldgettersToolbar>
+          <BodyText size="detail" tone="muted">
+            Onderlinge confrontaties tussen ZVC Goldgetters en {opponentName}.
+          </BodyText>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          <GoldgettersStack gap="md">
+            {headToHeadStats.played > 0 ? (
+              <GoldgettersStack gap="sm">
+                <MatchOutcomeBar
+                  ariaLabel={`${headToHeadStats.wins} keer winst Goldgetters, ${headToHeadStats.draws} gelijk, ${headToHeadStats.losses} keer winst ${opponentName} van de ${headToHeadStats.played} confrontaties`}
+                  winPct={getOutcomePct(
+                    headToHeadStats.wins,
+                    headToHeadStats.played,
+                  )}
+                  drawPct={getOutcomePct(
+                    headToHeadStats.draws,
+                    headToHeadStats.played,
+                  )}
+                  lossPct={getOutcomePct(
+                    headToHeadStats.losses,
+                    headToHeadStats.played,
+                  )}
+                />
+                <GoldgettersSpreadRow>
+                  <GoldgettersBadge tone="success">
+                    {headToHeadStats.wins} W
+                  </GoldgettersBadge>
+                  <GoldgettersBadge tone="gold">
+                    {headToHeadStats.draws} G
+                  </GoldgettersBadge>
+                  <GoldgettersBadge tone="danger">
+                    {headToHeadStats.losses} V
+                  </GoldgettersBadge>
+                </GoldgettersSpreadRow>
+              </GoldgettersStack>
+            ) : null}
+            {headToHead.length > 0 ? (
+              <HeadToHeadTable matches={headToHead} />
+            ) : null}
+          </GoldgettersStack>
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+    </section>
+  );
+}
+
+function MatchVenueSection({
+  venue,
+  mapHref,
+}: {
+  venue: PublicMatchDetail['venue'];
+  mapHref: string | null;
+}) {
+  if (!venue) {
+    return null;
+  }
+  return (
+    <MatchVenueAside aria-labelledby="match-venue-heading">
+      <GoldgettersStack gap="sm">
+        <GoldgettersCard variant="flushWarm">
+          <MediaFrame
+            variant="venueHero"
+            image={venue.image}
+            fallbackLabel={getTeamInitials(venue.name)}
+          />
+        </GoldgettersCard>
+        <GoldgettersToolbarGroup>
+          <BodyText id="match-venue-heading" size="detail" tone="muted">
+            {venue.name}
+          </BodyText>
+          {renderVenueAddress(venue.address, mapHref)}
+        </GoldgettersToolbarGroup>
+      </GoldgettersStack>
+    </MatchVenueAside>
+  );
+}
+
+function MatchCardsSection({ cardEvents }: { cardEvents: PublicMatchEvent[] }) {
+  return (
+    <section aria-labelledby="match-cards-heading">
+      <GoldgettersCard variant="default" density="compact">
+        <GoldgettersCardHeader density="compact">
+          <GoldgettersToolbar>
+            <DisplayTitle asChild size="panel">
+              <h2 id="match-cards-heading">Kaarten</h2>
+            </DisplayTitle>
+            {cardEvents.length > 0 ? (
+              <GoldgettersBadge tone="subtle">
+                {cardEvents.length}
+              </GoldgettersBadge>
+            ) : null}
+          </GoldgettersToolbar>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          {cardEvents.length === 0 ? (
+            <MatchEmptyStateRow>
+              <CheckCircle2 size={16} aria-hidden="true" />
+              <span>Geen gele of rode kaarten geregistreerd.</span>
+            </MatchEmptyStateRow>
+          ) : (
+            <MatchTimeline>
+              {cardEvents.map((event) => (
+                <MatchTimelineItem key={event.id} tone="neutral">
+                  <MatchCardDot
+                    tone={event.eventType === 'yellow-card' ? 'yellow' : 'red'}
+                  />
+                  <BodyText size="detail">
+                    {event.playerName ?? describeMatchEvent(event)} —{' '}
+                    {EVENT_TYPE_LABELS[event.eventType]}
+                  </BodyText>
+                  {event.minute !== null ? (
+                    <MonoText>{event.minute}&apos;</MonoText>
+                  ) : null}
+                </MatchTimelineItem>
+              ))}
+            </MatchTimeline>
+          )}
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+    </section>
+  );
+}
+
+function MatchAppearancesSection({
+  appearances,
+}: {
+  appearances: PublicMatchDetail['appearances'];
+}) {
+  return (
+    <section aria-labelledby="match-appearances-heading">
+      <GoldgettersCard variant="default" density="compact">
+        <GoldgettersCardHeader density="compact">
+          <GoldgettersToolbar>
+            <DisplayTitle asChild size="panel">
+              <h2 id="match-appearances-heading">Ploeg</h2>
+            </DisplayTitle>
+            <GoldgettersBadge tone="subtle">
+              {appearances.length}{' '}
+              {appearances.length === 1 ? 'speler' : 'spelers'}
+            </GoldgettersBadge>
+          </GoldgettersToolbar>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          {appearances.length === 0 ? (
+            <BodyText size="base" tone="muted">
+              Geen opstelling beschikbaar.
+            </BodyText>
+          ) : (
+            <GoldgettersGrid columns="twoSm" gap="sm">
+              {sortAppearances(appearances).map((player) => (
+                <MatchPlayerChip key={String(player.id)}>
+                  <MediaFrame
+                    variant="avatar"
+                    image={player.image ?? null}
+                    fallbackLabel={getTeamInitials(player.name)}
+                  />
+                  <BodyText size="detail">{player.name}</BodyText>
+                  {player.shirtNumber !== null ? (
+                    <ShirtNumberBadge number={player.shirtNumber} />
+                  ) : null}
+                </MatchPlayerChip>
+              ))}
+            </GoldgettersGrid>
+          )}
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+    </section>
+  );
+}
+
+export function MatchDetail({ match }: { match: PublicMatchDetail }) {
+  const hasScore = match.homeScore !== null && match.awayScore !== null;
+  const homeName = match.homeTeamName ?? 'Thuisploeg';
+  const awayName = match.awayTeamName ?? 'Bezoekers';
+  const isHomeGoldgetters = isGoldgettersTeam(homeName);
+  const opponentName = isHomeGoldgetters ? awayName : homeName;
+  const goldgettersImage = isHomeGoldgetters
+    ? match.homeTeamImage
+    : match.awayTeamImage;
+  const opponentImage = isHomeGoldgetters
+    ? match.awayTeamImage
+    : match.homeTeamImage;
+  const heading = formatMatchTeams(match);
+  const outcome = computeOutcome(match);
+  const formattedDate =
+    formatDate(match.date, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }) ?? match.date;
+  const mapHref = match.venue ? getVenueMapUrl(match.venue) : null;
+  const playerImageByName = new Map(
+    match.appearances.map((player) => [player.name, player.image ?? null]),
+  );
+  const timelineEntries = buildTimelineEntries(match.events, opponentName);
+  const cardEvents = match.events.filter(
+    (event) =>
+      event.eventType === 'yellow-card' || event.eventType === 'red-card',
+  );
+  const topScorers = buildTopScorers(match.events);
+  const headToHead = match.headToHead ?? [];
+  const headToHeadStats = computeHeadToHeadStats(headToHead);
+  const backHref = getBackHref(match.seasonName);
+
+  return (
+    <GoldgettersStage>
+      <GoldgettersContainer spacing="sm" width="editorial">
+        <GoldgettersStack gap="xl">
+          <GoldgettersStack gap="lg">
+            <GoldgettersToolbar>
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem>
+                    <BreadcrumbLink asChild>
+                      <Link href={backHref}>Wedstrijden</Link>
+                    </BreadcrumbLink>
+                  </BreadcrumbItem>
+                  <BreadcrumbSeparator />
+                  <BreadcrumbItem>
+                    <BreadcrumbPage>{heading}</BreadcrumbPage>
+                  </BreadcrumbItem>
+                </BreadcrumbList>
+              </Breadcrumb>
+            </GoldgettersToolbar>
+
+            <GoldgettersCard variant="warm">
+              <GoldgettersCardContent>
+                <GoldgettersStack gap="lg">
+                  <MatchScoreboard>
+                    <MatchScoreboardSide align="right">
+                      <MediaFrame
+                        variant="crest"
+                        image={match.homeTeamImage}
+                        fallbackLabel={getTeamInitials(homeName)}
+                      />
+                      <GoldgettersStack gap="sm">
+                        <DisplayTitle size="panel">{homeName}</DisplayTitle>
+                        <BodyText size="detail" tone="muted">
+                          Thuisploeg
+                        </BodyText>
+                      </GoldgettersStack>
+                    </MatchScoreboardSide>
+
+                    <MatchScoreboardCenter>
+                      <MatchScoreboardValue aria-label={heading}>
+                        {hasScore
+                          ? `${match.homeScore} – ${match.awayScore}`
+                          : 'vs'}
+                      </MatchScoreboardValue>
+                      <GoldgettersToolbarGroup>
+                        {outcome ? (
+                          <MatchResultBadge outcome={outcome} />
+                        ) : null}
+                        <GoldgettersBadge tone={hasScore ? 'gold' : 'subtle'}>
+                          {hasScore ? 'Eindstand' : 'Gepland'}
+                        </GoldgettersBadge>
+                      </GoldgettersToolbarGroup>
+                    </MatchScoreboardCenter>
+
+                    <MatchScoreboardSide align="left">
+                      <MediaFrame
+                        variant="crest"
+                        image={match.awayTeamImage}
+                        fallbackLabel={getTeamInitials(awayName)}
+                      />
+                      <GoldgettersStack gap="sm">
+                        <DisplayTitle size="panel">{awayName}</DisplayTitle>
+                        <BodyText size="detail" tone="muted">
+                          Bezoekers
+                        </BodyText>
+                      </GoldgettersStack>
+                    </MatchScoreboardSide>
+                  </MatchScoreboard>
+
+                  <MatchMetaBar>
+                    {match.leagueName ? (
+                      <GoldgettersBadge tone="gold">
+                        Competitie · {match.leagueName}
+                      </GoldgettersBadge>
+                    ) : null}
+                    {match.seasonName ? (
+                      <GoldgettersBadge tone="subtle">
+                        {match.seasonName}
+                      </GoldgettersBadge>
+                    ) : null}
+                    <MonoText>
+                      <time dateTime={match.date}>{formattedDate}</time>
+                    </MonoText>
+                    {match.venue?.name ? (
+                      <BodyText size="detail" tone="muted">
+                        {match.venue.name}
+                      </BodyText>
+                    ) : null}
+                  </MatchMetaBar>
+                </GoldgettersStack>
+              </GoldgettersCardContent>
+            </GoldgettersCard>
+          </GoldgettersStack>
+
+          <GoldgettersGrid columns="contentAside" gap="xl">
+            <GoldgettersStack gap="lg">
+              <MatchVenueSection venue={match.venue} mapHref={mapHref} />
+
+              <MatchHeadToHeadSection
+                headToHead={headToHead}
+                headToHeadStats={headToHeadStats}
+                opponentName={opponentName}
+              />
+            </GoldgettersStack>
+
+            <GoldgettersStack gap="lg">
+              <section aria-labelledby="match-events-heading">
+                <GoldgettersCard variant="default" density="compact">
+                  <GoldgettersCardHeader density="compact">
+                    <DisplayTitle asChild size="panel">
+                      <h2 id="match-events-heading">Tijdlijn</h2>
+                    </DisplayTitle>
+                  </GoldgettersCardHeader>
+                  <GoldgettersCardContent spacing="compact">
+                    {timelineEntries.length === 0 ? (
+                      <BodyText size="base" tone="muted">
+                        Geen wedstrijdgebeurtenissen geregistreerd.
+                      </BodyText>
+                    ) : (
+                      <MatchCenteredTimeline
+                        leftLabel="Goldgetters"
+                        leftIcon={
+                          <MediaFrame
+                            variant="crestSmall"
+                            image={goldgettersImage}
+                            fallbackLabel="ZG"
+                          />
+                        }
+                        rightLabel={opponentName}
+                        rightIcon={
+                          <MediaFrame
+                            variant="crestSmall"
+                            image={opponentImage}
+                            fallbackLabel={getTeamInitials(opponentName)}
+                          />
+                        }
+                      >
+                        {timelineEntries.map((entry) => (
+                          <MatchCenteredTimelineRow
+                            key={entry.event.id}
+                            side={entry.side}
+                            minute={entry.event.minute}
+                            runningScore={entry.runningScore}
+                            avatar={getTimelineAvatar(entry, playerImageByName)}
+                            label={entry.label}
+                            sublabel={entry.sublabel}
+                            cardTone={entry.cardTone}
+                          />
+                        ))}
+                      </MatchCenteredTimeline>
+                    )}
+                  </GoldgettersCardContent>
+                </GoldgettersCard>
+              </section>
+
+              {topScorers.length > 0 ? (
+                <section aria-labelledby="match-topscorers-heading">
+                  <GoldgettersCard variant="default" density="compact">
+                    <GoldgettersCardHeader density="compact">
+                      <DisplayTitle asChild size="panel">
+                        <h2 id="match-topscorers-heading">
+                          Topschutters in deze match
+                        </h2>
+                      </DisplayTitle>
+                    </GoldgettersCardHeader>
+                    <GoldgettersCardContent spacing="compact">
+                      <MatchTopScorersTable
+                        rows={topScorers.map((scorer) => ({
+                          name: scorer.name,
+                          avatar: (
+                            <MediaFrame
+                              variant="avatar"
+                              image={playerImageByName.get(scorer.name) ?? null}
+                              fallbackLabel={getTeamInitials(scorer.name)}
+                            />
+                          ),
+                          goals: scorer.goals,
+                          assists: scorer.assists,
+                          total: scorer.total,
+                        }))}
+                      />
+                    </GoldgettersCardContent>
+                  </GoldgettersCard>
+                </section>
+              ) : null}
+
+              <MatchCardsSection cardEvents={cardEvents} />
+
+              <MatchAppearancesSection appearances={match.appearances} />
+            </GoldgettersStack>
+          </GoldgettersGrid>
+        </GoldgettersStack>
+      </GoldgettersContainer>
+    </GoldgettersStage>
+  );
+}

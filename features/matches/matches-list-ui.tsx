@@ -16,6 +16,8 @@ import {
   MobileCardList,
   RightAlignedCell,
   RightAlignedHead,
+  TableFixtureLink,
+  TablePrimaryLink,
   WideDataTable,
 } from '@/components/goldgetters/design/data-table';
 import {
@@ -182,6 +184,12 @@ export function NextMatchBanner({ match }: { match: PublicMatchSummary }) {
           <GoldgettersBadge tone="gold">
             {isHome ? 'Thuiswedstrijd' : 'Uitwedstrijd'}
           </GoldgettersBadge>
+          <InlineActionLink asChild>
+            <Link href={`/wedstrijden/${match.id}`}>
+              Details
+              <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </InlineActionLink>
         </GoldgettersToolbarGroup>
       </MatchHeroStrip>
     </section>
@@ -255,7 +263,9 @@ export function ArchivedSeasonBanner({
           <GoldgettersToolbarGroup>
             <GoldgettersBadge tone="success">{summary.wins} W</GoldgettersBadge>
             <GoldgettersBadge tone="gold">{summary.draws} G</GoldgettersBadge>
-            <GoldgettersBadge tone="muted">{summary.losses} V</GoldgettersBadge>
+            <GoldgettersBadge tone="danger">
+              {summary.losses} V
+            </GoldgettersBadge>
           </GoldgettersToolbarGroup>
         </GoldgettersStack>
 
@@ -350,8 +360,12 @@ function MatchRowCard({
               </time>
             </BodyText>
           </GoldgettersToolbarGroup>
-          <DisplayTitle asChild size="detail">
-            <h3>{formatMatchTeams(match)}</h3>
+          <DisplayTitle asChild size="detail" tone="link">
+            <h3>
+              <Link href={`/wedstrijden/${match.id}`}>
+                {formatMatchTeams(match)}
+              </Link>
+            </h3>
           </DisplayTitle>
           <GoldgettersToolbar>
             <BodyText size="detail" tone="muted">
@@ -449,35 +463,37 @@ export function MatchGroup({
                         </TableCell>
                         <TableCell>
                           {awayName ? (
-                            <MatchFixtureCell>
-                              <MatchTeamSide align="right">
-                                <GoldgettersTeamText
-                                  isGoldgetters={isGoldgettersTeam(homeName)}
-                                >
-                                  {homeName}
-                                </GoldgettersTeamText>
-                                <TeamCrest
-                                  name={homeName}
-                                  image={match.homeTeamImage}
-                                />
-                              </MatchTeamSide>
-                              <MonoText>-</MonoText>
-                              <MatchTeamSide align="left">
-                                <TeamCrest
-                                  name={awayName}
-                                  image={match.awayTeamImage}
-                                />
-                                <GoldgettersTeamText
-                                  isGoldgetters={isGoldgettersTeam(awayName)}
-                                >
-                                  {awayName}
-                                </GoldgettersTeamText>
-                              </MatchTeamSide>
-                            </MatchFixtureCell>
+                            <TableFixtureLink href={`/wedstrijden/${match.id}`}>
+                              <MatchFixtureCell>
+                                <MatchTeamSide align="right">
+                                  <GoldgettersTeamText
+                                    isGoldgetters={isGoldgettersTeam(homeName)}
+                                  >
+                                    {homeName}
+                                  </GoldgettersTeamText>
+                                  <TeamCrest
+                                    name={homeName}
+                                    image={match.homeTeamImage}
+                                  />
+                                </MatchTeamSide>
+                                <MonoText>-</MonoText>
+                                <MatchTeamSide align="left">
+                                  <TeamCrest
+                                    name={awayName}
+                                    image={match.awayTeamImage}
+                                  />
+                                  <GoldgettersTeamText
+                                    isGoldgetters={isGoldgettersTeam(awayName)}
+                                  >
+                                    {awayName}
+                                  </GoldgettersTeamText>
+                                </MatchTeamSide>
+                              </MatchFixtureCell>
+                            </TableFixtureLink>
                           ) : (
-                            <BodyText size="detail">
+                            <TablePrimaryLink href={`/wedstrijden/${match.id}`}>
                               {formatMatchTeams(match)}
-                            </BodyText>
+                            </TablePrimaryLink>
                           )}
                         </TableCell>
                         <TableCell>

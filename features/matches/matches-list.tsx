@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import {
@@ -134,6 +134,26 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
   );
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
+
+  useEffect(() => {
+    const requestedSeason = new URLSearchParams(window.location.search).get(
+      'seizoen',
+    );
+    if (!requestedSeason) {
+      return;
+    }
+    if (requestedSeason === 'all') {
+      setSelectedSeason('all');
+      return;
+    }
+    if (requestedSeason === 'unknown' && hasUnassignedSeason) {
+      setSelectedSeason('unknown');
+      return;
+    }
+    if (seasons.includes(requestedSeason)) {
+      setSelectedSeason(requestedSeason);
+    }
+  }, [hasUnassignedSeason, seasons]);
 
   const seasonMatches = useMemo(() => {
     if (selectedSeason === 'all' || seasons.length === 0) {
