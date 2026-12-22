@@ -294,7 +294,15 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
               }
               includeUnassigned={hasUnassignedSeason}
               onSeasonChange={(seasonId) => {
-                setSelectedSeason(seasonId ?? 'all');
+                const nextSeason = seasonId ?? 'all';
+                setSelectedSeason(nextSeason);
+                const url = new URL(window.location.href);
+                if (nextSeason === seasons[0]) {
+                  url.searchParams.delete('seizoen');
+                } else {
+                  url.searchParams.set('seizoen', nextSeason);
+                }
+                window.history.replaceState(null, '', url.toString());
                 if (!hasStatusFilter) {
                   setStatusTab('all');
                 }
