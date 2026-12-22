@@ -139,16 +139,7 @@
     #d4af37 90%,
     #b68d1b 100%
   );
-  --brand-text-gradient: repeating-linear-gradient(
-    to right,
-    #493700 0%,
-    #574500 18%,
-    #604900 36%,
-    #574500 54%,
-    #493700 74%,
-    #604900 90%,
-    #493700 100%
-  );
+  --brand-text-gradient: var(--brand-gradient);
   --brand-ink: #1c1b1b;
   --brand-copy: #484646;
   --brand-muted: #605e5e;
@@ -326,7 +317,7 @@
 /* Gold animated text effect utility (preserved per user preference) */
 @layer utilities {
   .text-gold {
-    background-image: var(--brand-text-gradient);
+    background-image: var(--brand-gradient);
     background-size: 150%;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -343,13 +334,13 @@
     border-radius: 9999px;
   }
   .progress-gold::-webkit-progress-value {
-    background-image: var(--brand-text-gradient);
+    background-image: var(--brand-gradient);
     background-size: 150%;
     border-radius: 9999px;
     animation: gold-move 5s ease-in-out infinite;
   }
   .progress-gold::-moz-progress-bar {
-    background-image: var(--brand-text-gradient);
+    background-image: var(--brand-gradient);
     background-size: 150%;
     border-radius: 9999px;
     animation: gold-move 5s ease-in-out infinite;
