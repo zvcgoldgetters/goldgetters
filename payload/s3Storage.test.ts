@@ -110,6 +110,7 @@ describe('media storage configuration', () => {
         name: 'w480',
         width: 480,
         height: undefined,
+        fit: 'inside',
         withoutEnlargement: true,
         formatOptions: { format: 'webp', options: { quality: 80 } },
       },
@@ -117,6 +118,7 @@ describe('media storage configuration', () => {
         name: 'w960',
         width: 960,
         height: undefined,
+        fit: 'inside',
         withoutEnlargement: true,
         formatOptions: { format: 'webp', options: { quality: 80 } },
       },
@@ -124,6 +126,7 @@ describe('media storage configuration', () => {
         name: 'w1600',
         width: 1600,
         height: undefined,
+        fit: 'inside',
         withoutEnlargement: true,
         formatOptions: { format: 'webp', options: { quality: 80 } },
       },
@@ -139,7 +142,7 @@ describe('media storage configuration', () => {
       disableLocalStorage: true,
       imageSizes,
     });
-    expect(mediaUpload).toMatchObject({ crop: false, focalPoint: false });
+    expect(mediaUpload).toMatchObject({ crop: false, focalPoint: true });
   });
 
   it.each([

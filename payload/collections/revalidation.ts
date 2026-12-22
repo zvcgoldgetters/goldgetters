@@ -7,6 +7,7 @@ import type {
 export const STATISTICS_CACHE_TAG = 'statistics';
 export const NEWS_CACHE_TAG = 'news';
 export const ALBUMS_CACHE_TAG = 'albums';
+export const TEAM_CACHE_TAG = 'team';
 
 function revalidateCache(tag: string, path: string): void {
   try {
@@ -17,19 +18,37 @@ function revalidateCache(tag: string, path: string): void {
   }
 }
 
-function revalidateNewsCache(): void {
-  revalidateCache(NEWS_CACHE_TAG, '/nieuws');
-}
-
 export const revalidateStatisticsAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(STATISTICS_CACHE_TAG, '/statistieken');
 export const revalidateStatisticsAfterDelete: CollectionAfterDeleteHook = () =>
   revalidateCache(STATISTICS_CACHE_TAG, '/statistieken');
 export const revalidateNewsAfterChange: CollectionAfterChangeHook = () =>
-  revalidateNewsCache();
+  revalidateCache(NEWS_CACHE_TAG, '/nieuws');
 export const revalidateNewsAfterDelete: CollectionAfterDeleteHook = () =>
-  revalidateNewsCache();
+  revalidateCache(NEWS_CACHE_TAG, '/nieuws');
 export const revalidateAlbumsAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
 export const revalidateAlbumsAfterDelete: CollectionAfterDeleteHook = () =>
   revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
+export const revalidateTeamAfterChange: CollectionAfterChangeHook = () =>
+  revalidateCache(TEAM_CACHE_TAG, '/ploeg');
+export const revalidateTeamAfterDelete: CollectionAfterDeleteHook = () =>
+  revalidateCache(TEAM_CACHE_TAG, '/ploeg');
+
+function revalidateMediaCaches(): void {
+  try {
+    revalidateTag(TEAM_CACHE_TAG, { expire: 0 });
+    revalidateTag(NEWS_CACHE_TAG, { expire: 0 });
+    revalidateTag(ALBUMS_CACHE_TAG, { expire: 0 });
+    revalidatePath('/ploeg', 'layout');
+    revalidatePath('/nieuws', 'layout');
+    revalidatePath('/fotos', 'layout');
+  } catch {
+    // Next.js cache stores are unavailable in standalone scripts and Vitest.
+  }
+}
+
+export const revalidateMediaAfterChange: CollectionAfterChangeHook = () =>
+  revalidateMediaCaches();
+export const revalidateMediaAfterDelete: CollectionAfterDeleteHook = () =>
+  revalidateMediaCaches();

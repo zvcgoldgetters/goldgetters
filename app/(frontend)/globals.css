@@ -333,6 +333,27 @@
     background-clip: text;
     animation: gold-move 5s ease-in-out infinite;
   }
+
+  .progress-gold {
+    appearance: none;
+    background-color: var(--brand-surface-subtle);
+  }
+  .progress-gold::-webkit-progress-bar {
+    background-color: var(--brand-surface-subtle);
+    border-radius: 9999px;
+  }
+  .progress-gold::-webkit-progress-value {
+    background-image: var(--brand-text-gradient);
+    background-size: 150%;
+    border-radius: 9999px;
+    animation: gold-move 5s ease-in-out infinite;
+  }
+  .progress-gold::-moz-progress-bar {
+    background-image: var(--brand-text-gradient);
+    background-size: 150%;
+    border-radius: 9999px;
+    animation: gold-move 5s ease-in-out infinite;
+  }
 }
 
 @keyframes gold-move {
@@ -348,7 +369,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .text-gold {
+  .text-gold,
+  .progress-gold::-webkit-progress-value,
+  .progress-gold::-moz-progress-bar {
     animation: none;
   }
 }

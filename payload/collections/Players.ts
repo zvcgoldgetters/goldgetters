@@ -10,6 +10,8 @@ import { relationship } from './shared';
 import {
   revalidateStatisticsAfterChange,
   revalidateStatisticsAfterDelete,
+  revalidateTeamAfterChange,
+  revalidateTeamAfterDelete,
 } from './revalidation';
 
 export const Players: CollectionConfig = {
@@ -50,9 +52,33 @@ export const Players: CollectionConfig = {
       options: ['active', 'reserve', 'inactive', 'historical'],
     },
     { name: 'shirtNumber', type: 'number' },
+    relationship('photo', 'media'),
+    {
+      name: 'position',
+      type: 'select',
+      options: ['goalkeeper', 'outfield'],
+    },
+    {
+      name: 'clubRole',
+      type: 'select',
+      options: ['captain', 'chairman', 'secretary', 'webmaster', 'player'],
+    },
+    {
+      name: 'licenseStatus',
+      type: 'select',
+      options: ['player', 'none'],
+    },
+    { name: 'joinedAt', type: 'date' },
+    {
+      name: 'birthDate',
+      type: 'date',
+      access: {
+        read: isDirectorField,
+      },
+    },
   ],
   hooks: {
-    afterChange: [revalidateStatisticsAfterChange],
-    afterDelete: [revalidateStatisticsAfterDelete],
+    afterChange: [revalidateStatisticsAfterChange, revalidateTeamAfterChange],
+    afterDelete: [revalidateStatisticsAfterDelete, revalidateTeamAfterDelete],
   },
 };

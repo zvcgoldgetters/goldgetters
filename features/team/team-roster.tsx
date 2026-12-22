@@ -1,0 +1,304 @@
+import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
+import {
+  GoldgettersCard,
+  GoldgettersCardContent,
+  GoldgettersCardHeader,
+} from '@/components/goldgetters/design/card';
+import { MediaFrame } from '@/components/goldgetters/design/media-frame';
+import {
+  RosterCardHeaderRow,
+  RosterCardIdentity,
+  RosterCardMetaRow,
+  RosterCardPlayerName,
+  RosterCardTenure,
+  RosterCardTitleRow,
+  RosterPortraitFrame,
+  TenureProgressBar,
+} from '@/components/goldgetters/design/roster-card';
+import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-badge';
+import {
+  BodyText,
+  DisplayTitle,
+  MonoText,
+} from '@/components/goldgetters/design/typography';
+import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
+import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
+import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
+import {
+  GoldgettersToolbar,
+  GoldgettersToolbarGroup,
+} from '@/components/goldgetters/layout/toolbar';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { formatElapsedDuration } from '@/lib/date-formatting';
+import type {
+  PublicClubRole,
+  PublicPlayerPosition,
+  PublicTeamPlayer,
+  TeamHeroData,
+  TeamRosterData,
+} from './data';
+import { ReserveTable } from './reserve-table';
+
+const POSITION_LABELS: Record<PublicPlayerPosition, string> = {
+  goalkeeper: 'Doelman',
+  outfield: 'Veldspeler',
+};
+
+const ROLE_LABELS: Record<PublicClubRole, string> = {
+  captain: 'Kapitein',
+  chairman: 'Voorzitter',
+  secretary: 'Secretaris',
+  webmaster: 'Webmaster',
+  player: 'Speler',
+};
+
+function getCoreBadgeLabel(player: PublicTeamPlayer): string | null {
+  if (player.clubRole && player.clubRole !== 'player') {
+    return ROLE_LABELS[player.clubRole];
+  }
+  return null;
+}
+
+function getTenureYears(
+  player: PublicTeamPlayer,
+  currentYear: number,
+): number | null {
+  return player.joinedYear === null
+    ? null
+    : Math.max(0, currentYear - player.joinedYear);
+}
+
+function HeroBand({ hero }: { hero: TeamHeroData }) {
+  return (
+    <GoldgettersGrid columns="contentAside" gap="md">
+      <GoldgettersCard variant="flush">
+        <MediaFrame
+          fallbackLabel="ZVC"
+          image={hero.image}
+          preload
+          sizes="(max-width: 1024px) 100vw, 65vw"
+          variant="teamHero"
+        />
+        <GoldgettersCardContent spacing="compact">
+          <GoldgettersToolbar>
+            <BodyText size="detail" tone="muted">
+              {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende
+              kern
+            </BodyText>
+            {hero.leagueName ? (
+              <Badge variant="outline">{hero.leagueName}</Badge>
+            ) : null}
+          </GoldgettersToolbar>
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
+          <DisplayTitle asChild size="detail">
+            <h2>Uitrusting &amp; Schild</h2>
+          </DisplayTitle>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          <GoldgettersGrid columns="twoSm" gap="sm">
+            <GoldgettersStack gap="sm">
+              <MediaFrame
+                fallbackLabel="ZVC"
+                image={hero.logo}
+                sizes="140px"
+                variant="square"
+              />
+              <BodyText size="detail" tone="muted">
+                Schild
+              </BodyText>
+            </GoldgettersStack>
+            <GoldgettersStack gap="sm">
+              <MediaFrame
+                fallbackLabel="KIT"
+                image={hero.kitImage}
+                sizes="140px"
+                variant="square"
+              />
+              <BodyText size="detail" tone="muted">
+                Uitrusting
+              </BodyText>
+            </GoldgettersStack>
+          </GoldgettersGrid>
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+    </GoldgettersGrid>
+  );
+}
+
+function CorePlayerCard({
+  player,
+  longestTenure,
+  currentYear,
+}: {
+  player: PublicTeamPlayer;
+  longestTenure: number;
+  currentYear: number;
+}) {
+  const badgeLabel = getCoreBadgeLabel(player);
+  const tenure = getTenureYears(player, currentYear);
+  const tenureLabel = formatElapsedDuration(player, currentYear);
+
+  return (
+    <GoldgettersCard variant="flush">
+      <RosterPortraitFrame
+        fallbackLabel={player.initials}
+        image={player.photo}
+        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+        variant="portrait"
+      />
+      <GoldgettersCardContent spacing="compact">
+        <GoldgettersStack gap="sm">
+          <RosterCardHeaderRow>
+            <RosterCardIdentity>
+              <RosterCardTitleRow>
+                <DisplayTitle asChild size="detail">
+                  <RosterCardPlayerName>{player.name}</RosterCardPlayerName>
+                </DisplayTitle>
+                {badgeLabel ? (
+                  <GoldgettersBadge tone="gold">{badgeLabel}</GoldgettersBadge>
+                ) : null}
+              </RosterCardTitleRow>
+            </RosterCardIdentity>
+            {player.shirtNumber !== null ? (
+              <ShirtNumberBadge number={player.shirtNumber} />
+            ) : null}
+          </RosterCardHeaderRow>
+          <GoldgettersStack gap="sm">
+            {player.position ||
+            (player.joinedYear !== null &&
+              tenure !== null &&
+              tenureLabel !== null) ? (
+              <RosterCardMetaRow>
+                {player.position ? (
+                  <BodyText size="detail" tone="muted">
+                    {POSITION_LABELS[player.position]}
+                  </BodyText>
+                ) : (
+                  <span aria-hidden="true" />
+                )}
+                {player.joinedYear !== null &&
+                tenure !== null &&
+                tenureLabel !== null ? (
+                  <BodyText size="detail" tone="muted">
+                    <RosterCardTenure>{tenureLabel} lid</RosterCardTenure>
+                  </BodyText>
+                ) : null}
+              </RosterCardMetaRow>
+            ) : null}
+            {player.joinedYear !== null &&
+            tenure !== null &&
+            tenureLabel !== null ? (
+              <TenureProgressBar
+                label={`${player.name}: ${tenureLabel} lid sinds ${player.joinedYear}`}
+                max={Math.max(longestTenure, 1)}
+                value={tenure}
+              />
+            ) : null}
+          </GoldgettersStack>
+        </GoldgettersStack>
+      </GoldgettersCardContent>
+    </GoldgettersCard>
+  );
+}
+
+export function TeamIntro({ leagueName }: { leagueName?: string | null }) {
+  return (
+    <GoldgettersStack gap="md">
+      <GoldgettersToolbarGroup>
+        <GoldgettersBadge tone="gold">ZVC Goldgetters</GoldgettersBadge>
+        {leagueName ? (
+          <BodyText size="detail" tone="muted">
+            {leagueName}
+          </BodyText>
+        ) : null}
+      </GoldgettersToolbarGroup>
+      <DisplayTitle asChild size="intro">
+        <h1>Selectie &amp; Ploeg.</h1>
+      </DisplayTitle>
+      <BodyText tone="muted">
+        Maak kennis met de spelerskern en aanvullende selectie van ZVC
+        Goldgetters.
+      </BodyText>
+    </GoldgettersStack>
+  );
+}
+
+export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
+  const isEmpty =
+    roster.corePlayers.length === 0 && roster.reservePlayers.length === 0;
+  const currentYear = new Date().getUTCFullYear();
+  const everyone = [...roster.corePlayers, ...roster.reservePlayers];
+  const longestTenure = everyone.reduce((longest, player) => {
+    const tenure = getTenureYears(player, currentYear);
+    return tenure === null ? longest : Math.max(longest, tenure);
+  }, 0);
+
+  return (
+    <>
+      {isEmpty ? (
+        <BodyText size="base" tone="muted">
+          Er zijn momenteel geen spelers beschikbaar.
+        </BodyText>
+      ) : (
+        <GoldgettersStack gap="lg">
+          {roster.hero ? <HeroBand hero={roster.hero} /> : null}
+
+          <section aria-labelledby="team-core-heading">
+            <GoldgettersStack gap="md">
+              <GoldgettersToolbarGroup>
+                <DisplayTitle asChild size="panel">
+                  <h2 id="team-core-heading">Spelerskern</h2>
+                </DisplayTitle>
+                <Badge variant="outline">{roster.corePlayers.length}</Badge>
+              </GoldgettersToolbarGroup>
+
+              {roster.corePlayers.length === 0 ? (
+                <BodyText size="base" tone="muted">
+                  Geen kernspelers gevonden.
+                </BodyText>
+              ) : (
+                <GoldgettersGrid columns="four" gap="md">
+                  {roster.corePlayers.map((player) => (
+                    <CorePlayerCard
+                      key={String(player.id)}
+                      currentYear={currentYear}
+                      longestTenure={longestTenure}
+                      player={player}
+                    />
+                  ))}
+                </GoldgettersGrid>
+              )}
+            </GoldgettersStack>
+          </section>
+
+          <Separator />
+
+          <ReserveTable
+            currentYear={currentYear}
+            longestTenure={longestTenure}
+            players={roster.reservePlayers}
+          />
+        </GoldgettersStack>
+      )}
+    </>
+  );
+}
+
+export function TeamRoster({ roster }: { roster: TeamRosterData }) {
+  return (
+    <GoldgettersStage variant="spotlight">
+      <GoldgettersContainer spacing="sm">
+        <GoldgettersStack gap="lg">
+          <TeamIntro leagueName={roster.hero?.leagueName} />
+          <TeamRosterContent roster={roster} />
+        </GoldgettersStack>
+      </GoldgettersContainer>
+    </GoldgettersStage>
+  );
+}

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from plan_drupal_media import digest_file, plan_media, reconcile_payload_media
+from plan_drupal_media import digest_file, include_player_photos, plan_media, reconcile_payload_media
 from inventory import build_report
 from test_inventory import SQL_10_COLUMN_FILE_MANAGED, create_exports
 
@@ -39,6 +39,39 @@ class MediaPlanTests(unittest.TestCase):
             'media_records': media_records if media_records is not None else [],
             'source_records': source_records if source_records is not None else [],
         }
+
+    def test_player_photos_are_included_without_mutating_inventory(self):
+        self.inventory['files_export']['managed_files'] = [self.row(1, 'files/a.jpg', references=[])]
+        players = [{'uid': 7, 'player_status': 'active', 'legacy_picture_fid': 1}]
+        enriched = include_player_photos(self.inventory, players)
+        self.assertEqual(self.inventory['files_export']['managed_files'][0]['references'], [])
+        self.assertEqual(plan_media(enriched, self.archive)['summary']['planned_sources'], 1)
+        self.assertEqual(include_player_photos(enriched, players), enriched)
+
+    def test_non_image_player_picture_is_rejected(self):
+        self.inventory['files_export']['managed_files'] = [self.row(1, 'files/a.jpg', references=[])]
+        players = [{'uid': 7, 'player_status': 'active', 'legacy_picture_fid': 1}]
+        for row in self.inventory['files_export']['managed_files']:
+            row['filemime'] = 'application/pdf'
+        with self.assertRaises(ValueError):
+            include_player_photos(self.inventory, players)
+
+    def test_missing_player_photo_is_reported(self):
+        players = [{'uid': 7, 'player_status': 'reserve', 'legacy_picture_fid': 55}]
+        enriched = include_player_photos(self.inventory, players)
+        self.assertEqual(
+            enriched['files_export']['dangling_file_references'][0],
+            {'fid': 55, 'table': 'users', 'column': 'picture', 'entity_id': 7},
+        )
+        self.assertEqual(include_player_photos(enriched, players), enriched)
+
+    def test_player_only_plan_excludes_other_references(self):
+        self.inventory['files_export']['managed_files'] = [self.row(1, 'files/a.jpg'), self.row(2, 'files/b.jpg', 'public://b.jpg')]
+        players = [{'uid': 7, 'player_status': 'active', 'legacy_picture_fid': 1}]
+        scoped = include_player_photos(self.inventory, players, only_players=True)
+        result = plan_media(scoped, self.archive)
+        self.assertEqual(result['summary']['planned_sources'], 1)
+        self.assertEqual(result['objects'][0]['sources'][0]['fid'], 1)
 
     def test_deduplicates_content_without_combining_privacy_and_preserves_sources(self):
         self.inventory['files_export']['managed_files'] = [self.row(2, 'files/b.jpg', 'public://b.jpg'), self.row(1, 'files/a.jpg'), self.row(3, 'private/c.jpg', 'private://c.jpg'), self.row(4, 'files/a.jpg', references=[])]

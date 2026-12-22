@@ -584,4 +584,115 @@ describe('published image file access', () => {
     },
     integrationTestTimeout,
   );
+
+  it(
+    'serves responsive variants for active/reserve players and public teams, while denying inactive/historical players and originals',
+    async () => {
+      const testPayload = getTestPayload();
+      const [
+        activePhoto,
+        reservePhoto,
+        inactivePhoto,
+        historicalPhoto,
+        teamImage,
+        teamLogo,
+        teamKitImage,
+      ] = await Promise.all([
+        uploadImage(`${testPrefix}-player-active.png`),
+        uploadImage(`${testPrefix}-player-reserve.png`),
+        uploadImage(`${testPrefix}-player-inactive.png`),
+        uploadImage(`${testPrefix}-player-historical.png`),
+        uploadImage(`${testPrefix}-team-image.png`),
+        uploadImage(`${testPrefix}-team-logo.png`),
+        uploadImage(`${testPrefix}-team-kit.png`),
+      ]);
+
+      await Promise.all([
+        testPayload.create({
+          collection: 'players',
+          data: {
+            name: 'Active Media Player',
+            status: 'active',
+            photo: activePhoto.id,
+          },
+          overrideAccess: true,
+        }),
+        testPayload.create({
+          collection: 'players',
+          data: {
+            name: 'Reserve Media Player',
+            status: 'reserve',
+            photo: reservePhoto.id,
+          },
+          overrideAccess: true,
+        }),
+        testPayload.create({
+          collection: 'players',
+          data: {
+            name: 'Inactive Media Player',
+            status: 'inactive',
+            photo: inactivePhoto.id,
+          },
+          overrideAccess: true,
+        }),
+        testPayload.create({
+          collection: 'players',
+          data: {
+            name: 'Historical Media Player',
+            status: 'historical',
+            photo: historicalPhoto.id,
+          },
+          overrideAccess: true,
+        }),
+        testPayload.create({
+          collection: 'teams',
+          data: {
+            name: 'Public Media Team',
+            slug: `public-media-team-${testPrefix}`,
+            image: teamImage.id,
+            logo: teamLogo.id,
+            kitImage: teamKitImage.id,
+          },
+          overrideAccess: true,
+        }),
+      ]);
+
+      const responseFor = async (filename: string) =>
+        requestPayloadRoute(['media', 'file', filename]);
+
+      // Active & reserve player variants allowed; originals denied
+      expect(
+        (await responseFor(imageSizeFilename(activePhoto, 'w480'))).status,
+      ).toBe(successfulResponseStatus);
+      expect(
+        (await responseFor(requiredFilename(activePhoto.filename))).status,
+      ).toBe(deniedResponseStatus);
+      expect(
+        (await responseFor(imageSizeFilename(reservePhoto, 'w480'))).status,
+      ).toBe(successfulResponseStatus);
+
+      // Inactive & historical player variants denied
+      expect(
+        (await responseFor(imageSizeFilename(inactivePhoto, 'w480'))).status,
+      ).toBe(deniedResponseStatus);
+      expect(
+        (await responseFor(imageSizeFilename(historicalPhoto, 'w480'))).status,
+      ).toBe(deniedResponseStatus);
+
+      // Team image, logo, and kitImage variants allowed; originals denied
+      expect(
+        (await responseFor(imageSizeFilename(teamImage, 'w960'))).status,
+      ).toBe(successfulResponseStatus);
+      expect(
+        (await responseFor(imageSizeFilename(teamLogo, 'w480'))).status,
+      ).toBe(successfulResponseStatus);
+      expect(
+        (await responseFor(imageSizeFilename(teamKitImage, 'w480'))).status,
+      ).toBe(successfulResponseStatus);
+      expect(
+        (await responseFor(requiredFilename(teamLogo.filename))).status,
+      ).toBe(deniedResponseStatus);
+    },
+    integrationTestTimeout,
+  );
 });

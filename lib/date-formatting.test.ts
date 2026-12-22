@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, normalizeDateValue } from './date-formatting';
+import { formatDate, getUtcYear, normalizeDateValue } from './date-formatting';
 
 describe('normalizeDateValue', () => {
   it('preserves strings and converts Date values to ISO strings', () => {
@@ -8,6 +8,14 @@ describe('normalizeDateValue', () => {
       '2026-03-14T12:00:00.000Z',
     );
     expect(normalizeDateValue(undefined)).toBeNull();
+  });
+});
+
+describe('getUtcYear', () => {
+  it('returns a year for valid dates and null for invalid or empty values', () => {
+    expect(getUtcYear('2021-09-01T00:00:00.000Z')).toBe(2021);
+    expect(getUtcYear('not-a-date')).toBeNull();
+    expect(getUtcYear(null)).toBeNull();
   });
 });
 

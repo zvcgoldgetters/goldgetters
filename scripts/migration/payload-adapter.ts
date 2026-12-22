@@ -537,6 +537,106 @@ async function transactionRequest(
   return req;
 }
 
+/** Link an imported picture only when no editor has selected a photo. */
+// eslint-disable-next-line complexity -- Validate both mappings before a transactionally guarded link.
+export async function linkPlayerPhoto(
+  payload: Payload,
+  uid: number,
+  fid: number,
+  dryRun: boolean,
+  simulatedMediaId?: number,
+): Promise<'linked' | 'unchanged' | 'preserved' | 'unresolved'> {
+  if (![uid, fid].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    throw new Error('Invalid player or picture source ID');
+  }
+  if (!dryRun && simulatedMediaId !== undefined) {
+    throw new Error('Simulated media IDs are restricted to dry runs');
+  }
+  const req = await transactionRequest(payload);
+  try {
+    const playerMapping = await findMapping(
+      payload,
+      req,
+      'drupal-user-player',
+      String(uid),
+    );
+    const mediaMapping = await findMapping(payload, req, 'file', String(fid));
+    if (
+      !playerMapping ||
+      playerMapping.targetCollection !== 'players' ||
+      (!mediaMapping && simulatedMediaId === undefined) ||
+      (mediaMapping && mediaMapping.targetCollection !== 'media')
+    ) {
+      await killTransaction(req);
+      return 'unresolved';
+    }
+    const mediaId = Number(mediaMapping?.targetId ?? simulatedMediaId);
+    if (!Number.isSafeInteger(mediaId) || mediaId <= 0) {
+      throw new Error('Invalid mapped media ID');
+    }
+    if (mediaMapping) {
+      const media = (
+        await payload.find({
+          collection: 'media',
+          where: { id: { equals: mediaId } },
+          limit: 1,
+          depth: 0,
+          req,
+          overrideAccess: true,
+        })
+      ).docs[0];
+      if (
+        !media ||
+        !readStringField(media, 'mimeType').toLowerCase().startsWith('image/')
+      ) {
+        await killTransaction(req);
+        return 'unresolved';
+      }
+    }
+    const player = (
+      await payload.find({
+        collection: 'players',
+        where: { id: { equals: playerMapping.targetId } },
+        limit: 1,
+        depth: 0,
+        req,
+        overrideAccess: true,
+      })
+    ).docs[0];
+    const status = readStringField(player, 'status');
+    if (!['active', 'reserve'].includes(status)) {
+      await killTransaction(req);
+      return 'unresolved';
+    }
+    const current = readRelationId(player, 'photo');
+    if (current !== null && current !== undefined) {
+      if (Number(current) !== mediaId) {
+        await killTransaction(req);
+        return 'preserved';
+      }
+      await killTransaction(req);
+      return 'unchanged';
+    }
+    if (!dryRun) {
+      await payload.update({
+        collection: 'players',
+        id: player.id,
+        data: { photo: mediaId },
+        req,
+        context: req.context,
+        overrideAccess: true,
+      });
+    }
+    await finishOwnedTransaction(req, undefined, dryRun);
+    return 'linked';
+  } catch (error) {
+    if (req.transactionID) {
+      await killTransaction(req);
+    }
+    throw error;
+  }
+}
+
 async function verifyCommittedMapping(
   payload: Payload,
   record: ImportRecord,

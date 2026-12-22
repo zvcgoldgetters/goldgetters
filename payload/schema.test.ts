@@ -1,9 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { migrations } from '../migrations';
 import { Users } from './collections/Users';
+import { Media } from './collections/Media';
 import { clubSettings } from './globals/ClubSettings';
 
 describe('Payload schema setup', () => {
+  it('allows editors to set focal points on media uploads', () => {
+    expect(Media.upload).toMatchObject({ focalPoint: true });
+  });
+
   it('registers schema migrations with reversible handlers', () => {
     expect(migrations.map((migration) => migration.name)).toEqual([
       '20251223_205825_initial',
@@ -25,6 +30,8 @@ describe('Payload schema setup', () => {
       '20261208_214907_media_s3_object_key',
       '20261213_083215_20261213_nullable_booking_date',
       '20261213_184630_native_media_image_sizes',
+      '20261219_115000_player_team_profile_fields',
+      '20261220_230000_remove_player_photo_suppression',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));

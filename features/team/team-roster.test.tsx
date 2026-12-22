@@ -1,0 +1,309 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { TeamRoster } from './team-roster';
+
+vi.mock('next/image', () => ({
+  default: (props: {
+    alt?: string;
+    src?: string;
+    className?: string;
+    style?: Record<string, string>;
+  }) => (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      alt={props.alt ?? ''}
+      className={props.className}
+      src={props.src ?? ''}
+      style={props.style}
+    />
+  ),
+}));
+
+const makePlayer = (
+  overrides: Partial<{
+    id: number;
+    name: string;
+    initials: string;
+    status: 'active' | 'reserve';
+    shirtNumber: number | null;
+    position: 'goalkeeper' | 'outfield' | null;
+    clubRole:
+      'captain' | 'chairman' | 'secretary' | 'webmaster' | 'player' | null;
+    licenseStatus: 'player' | 'none' | null;
+    joinedYear: number | null;
+    age: number | null;
+    photo: {
+      src: string;
+      alt: string;
+      focalX?: number | null;
+      focalY?: number | null;
+    } | null;
+  }>,
+) => ({
+  id: 1,
+  name: 'Jan Janssens',
+  initials: 'JJ',
+  status: 'active' as const,
+  shirtNumber: 1,
+  teamName: 'ZVC Goldgetters',
+  photo: null,
+  position: 'outfield' as const,
+  clubRole: 'player' as const,
+  licenseStatus: 'player' as const,
+  joinedAt: null,
+  joinedYear: 2020,
+
+  ...overrides,
+});
+
+describe('TeamRoster', () => {
+  it('renders the hero, compact core cards with comparable tenure, and filterable reserves', () => {
+    const corePlayers = Array.from({ length: 7 }, (_, index) =>
+      makePlayer({
+        id: index + 1,
+        name: `Kern Speler ${index + 1}`,
+        initials: `K${index + 1}`,
+        shirtNumber: index + 1,
+        position: index === 0 ? 'goalkeeper' : 'outfield',
+        clubRole: index === 1 ? 'captain' : 'player',
+        joinedYear: index === 0 ? 2011 : 2020,
+        ...(index === 0
+          ? {
+              photo: {
+                src: '/api/media/file/player.jpg',
+                alt: 'Kern Speler 1',
+                focalX: 48,
+                focalY: 72,
+              },
+            }
+          : {}),
+      }),
+    );
+    const reservePlayers = [
+      makePlayer({
+        id: 20,
+        name: 'Reserve Keeper',
+        initials: 'RK',
+        status: 'reserve',
+        shirtNumber: null,
+        position: 'goalkeeper',
+        licenseStatus: 'player',
+      }),
+      makePlayer({
+        id: 21,
+        name: 'Reserve Veld',
+        initials: 'RV',
+        status: 'reserve',
+        shirtNumber: null,
+        position: 'outfield',
+        licenseStatus: 'none',
+      }),
+    ];
+
+    render(
+      <TeamRoster
+        roster={{
+          hero: {
+            teamName: 'ZVC Goldgetters',
+            leagueName: 'JM Silver Liga',
+            image: null,
+            logo: null,
+            kitImage: null,
+            coreCount: 7,
+            reserveCount: 2,
+          },
+          corePlayers,
+          reservePlayers,
+        }}
+      />,
+    );
+
+    const playerImage = screen.getByAltText('Kern Speler 1');
+    expect(playerImage.className).toContain(
+      'object-[position:var(--media-focal)]',
+    );
+    expect(
+      (playerImage as HTMLImageElement).style.getPropertyValue('--media-focal'),
+    ).toBe('48% 72%');
+
+    expect(
+      screen.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+    ).toBeTruthy();
+    expect(screen.getByText('Uitrusting & Schild')).toBeTruthy();
+    expect(screen.queryByText('Kernoverzicht')).toBeNull();
+    expect(
+      screen.getByText('7 kernspelers · 2 aansluitende kern'),
+    ).toBeTruthy();
+    const longTenure = screen.getByRole('progressbar', {
+      name: 'Kern Speler 1: 15 jaar lid sinds 2011',
+    });
+    const recentTenure = screen.getByRole('progressbar', {
+      name: 'Kern Speler 2: 6 jaar lid sinds 2020',
+    });
+    expect(Number(longTenure.getAttribute('value'))).toBeGreaterThan(
+      Number(recentTenure.getAttribute('value')),
+    );
+    expect(longTenure.getAttribute('max')).toBe('15');
+    expect(recentTenure.getAttribute('max')).toBe('15');
+    expect(screen.getByLabelText('Rugnummer 1')).toBeTruthy();
+    expect(screen.getByText('Kapitein')).toBeTruthy();
+    expect(screen.queryByText('Verjaardagskalender')).toBeNull();
+    expect(screen.queryByText('Leeftijd')).toBeNull();
+    expect(screen.queryByText('14/05')).toBeNull();
+    expect(screen.queryByText('29 j')).toBeNull();
+
+    const reserveRegion = screen.getByRole('region', {
+      name: 'Aanvullende selectie',
+    });
+    expect(within(reserveRegion).queryByText('Licentie')).toBeNull();
+    expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
+    expect(within(reserveRegion).getByText('Reserve Veld')).toBeTruthy();
+    expect(
+      within(reserveRegion).getByRole('progressbar', {
+        name: 'Reserve Keeper: 6 jaar lid sinds 2020',
+      }),
+    ).toBeTruthy();
+
+    const goalkeeperTab = within(reserveRegion).getByRole('tab', {
+      name: 'Doelman',
+    });
+    fireEvent.mouseDown(goalkeeperTab);
+    fireEvent.click(goalkeeperTab);
+    expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
+    expect(within(reserveRegion).queryByText('Reserve Veld')).toBeNull();
+  });
+
+  it('covers optional roles, missing metadata, outfield/all reserve filters, and hero media', () => {
+    const corePlayers = [
+      makePlayer({
+        id: 10,
+        name: 'Voorzitter Speler',
+        initials: 'VS',
+        shirtNumber: null,
+        position: null,
+        clubRole: 'chairman',
+        joinedYear: null,
+      }),
+      makePlayer({
+        id: 11,
+        name: 'Secretaris Speler',
+        initials: 'SS',
+        shirtNumber: 11,
+        position: 'outfield',
+        clubRole: 'secretary',
+        joinedYear: 2024,
+      }),
+      makePlayer({
+        id: 12,
+        name: 'Webmaster Speler',
+        initials: 'WS',
+        shirtNumber: 12,
+        position: 'outfield',
+        clubRole: 'webmaster',
+        joinedYear: 2025,
+      }),
+      makePlayer({
+        id: 13,
+        name: 'Zonder Rol',
+        initials: 'ZR',
+        shirtNumber: null,
+        position: 'goalkeeper',
+        clubRole: null,
+        joinedYear: null,
+      }),
+    ];
+    const reservePlayers = [
+      makePlayer({
+        id: 30,
+        name: 'Reserve Onbekend',
+        initials: 'RO',
+        status: 'reserve',
+        shirtNumber: 30,
+        position: null,
+        clubRole: 'captain',
+        joinedYear: null,
+      }),
+      makePlayer({
+        id: 31,
+        name: 'Reserve Doelman',
+        initials: 'RD',
+        status: 'reserve',
+        shirtNumber: 31,
+        position: 'goalkeeper',
+        clubRole: null,
+        joinedYear: 2022,
+      }),
+      makePlayer({
+        id: 32,
+        name: 'Reserve Veldspeler',
+        initials: 'RV',
+        status: 'reserve',
+        shirtNumber: 32,
+        position: 'outfield',
+        clubRole: 'player',
+        joinedYear: 2023,
+      }),
+    ];
+
+    render(
+      <TeamRoster
+        roster={{
+          hero: {
+            teamName: 'ZVC Goldgetters',
+            leagueName: null,
+            image: { src: '/api/media/file/team.jpg', alt: 'Ploegfoto' },
+            logo: { src: '/api/media/file/logo.png', alt: 'Clublogo' },
+            kitImage: { src: '/api/media/file/kit.jpg', alt: 'Uitrusting' },
+            coreCount: 4,
+            reserveCount: 3,
+          },
+          corePlayers,
+          reservePlayers,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Voorzitter')).toBeTruthy();
+    expect(screen.getByText('Secretaris')).toBeTruthy();
+    expect(screen.getByText('Webmaster')).toBeTruthy();
+    expect(screen.getByAltText('Ploegfoto')).toBeTruthy();
+    expect(screen.getByAltText('Clublogo')).toBeTruthy();
+    expect(screen.getByAltText('Uitrusting')).toBeTruthy();
+
+    const reserveRegion = screen.getByRole('region', {
+      name: 'Aanvullende selectie',
+    });
+    const outfieldTab = within(reserveRegion).getByRole('tab', {
+      name: 'Veldspeler',
+    });
+    fireEvent.mouseDown(outfieldTab);
+    fireEvent.click(outfieldTab);
+    expect(within(reserveRegion).getByText('Reserve Veldspeler')).toBeTruthy();
+    expect(within(reserveRegion).queryByText('Reserve Doelman')).toBeNull();
+
+    const allTab = within(reserveRegion).getByRole('tab', { name: 'Alle' });
+    fireEvent.mouseDown(allTab);
+    fireEvent.click(allTab);
+    expect(within(reserveRegion).getByText('Reserve Onbekend')).toBeTruthy();
+    expect(within(reserveRegion).getByText('Reserve Doelman')).toBeTruthy();
+  });
+
+  it('renders an empty state when no core or reserve players exist', () => {
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers: [],
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Er zijn momenteel geen spelers beschikbaar.'),
+    ).toBeTruthy();
+  });
+});

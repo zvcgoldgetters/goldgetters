@@ -433,6 +433,132 @@ describe('Payload importer input', () => {
       ]),
     ).rejects.toThrow('Unsupported relationship');
   });
+  it('accepts and maps enriched drupal-user-players profile fields and rejects invalid values', async () => {
+    mkdirSync(directory, { recursive: true });
+    const source = join(directory, 'drupal-user-players.json');
+    const manifestPath = join(directory, 'manifest.json');
+    const config = join(directory, 'config.json');
+    const loadProjection = async (entries: object[]) => {
+      const content = JSON.stringify(entries);
+      const manifest = JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: source,
+            size: Buffer.byteLength(content),
+            sha256: createHash('sha256').update(content).digest('hex'),
+          },
+        ],
+      });
+      writeFileSync(source, content);
+      writeFileSync(manifestPath, manifest);
+      writeFileSync(
+        config,
+        JSON.stringify({
+          ['schema_version']: 1,
+          environment: 'local',
+          ['manifest_id']: `sha256:${createHash('sha256').update(manifest).digest('hex')}`,
+          ['manifest_path']: manifestPath,
+          collections: [{ name: 'drupal-user-players', path: source }],
+        }),
+      );
+      return loadPayloadInput(config);
+    };
+
+    const loaded = await loadProjection([
+      {
+        uid: 14,
+        ['player_name']: 'Bram Example',
+        ['player_status']: 'active',
+        ['shirt_number']: 10,
+        position: 'outfield',
+        ['club_role']: 'captain',
+        ['license_status']: 'player',
+        ['joined_at']: '2018-09-01',
+        ['birth_date']: '1994-05-12',
+        ['legacy_picture_fid']: 42,
+      },
+    ]);
+    expect(loaded.records).toEqual([
+      expect.objectContaining({
+        collection: 'players',
+        sourceType: 'drupal-user-player',
+        sourceId: '14',
+        data: {
+          name: 'Bram Example',
+          status: 'active',
+          shirtNumber: 10,
+          position: 'outfield',
+          clubRole: 'captain',
+          licenseStatus: 'player',
+          joinedAt: '2018-09-01T00:00:00.000Z',
+          birthDate: '1994-05-12T00:00:00.000Z',
+        },
+      }),
+    ]);
+
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          email: 'secret@example.test',
+        },
+      ]),
+    ).rejects.toThrow('Invalid Drupal user projection');
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          position: 'striker',
+        },
+      ]),
+    ).rejects.toThrow('Invalid player position');
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          ['club_role']: 'boss',
+        },
+      ]),
+    ).rejects.toThrow('Invalid player club role');
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          ['license_status']: 'pro',
+        },
+      ]),
+    ).rejects.toThrow('Invalid player license status');
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          ['birth_date']: '1994-02-30',
+        },
+      ]),
+    ).rejects.toThrow('Invalid player birth date');
+    await expect(
+      loadProjection([
+        {
+          uid: 14,
+          ['player_name']: 'Bram Example',
+          ['player_status']: 'active',
+          ['legacy_picture_fid']: 0,
+        },
+      ]),
+    ).rejects.toThrow('Invalid legacy picture file ID');
+  });
   it('accepts ordered season team references and reconcile_teams only on seasons', async () => {
     mkdirSync(directory, { recursive: true });
     const source = join(directory, 'seasons.json');
