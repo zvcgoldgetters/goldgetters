@@ -473,10 +473,40 @@ export function MatchCenteredTimelineRow({
       {...props}
     >
       <div className="flex justify-end">{side === 'left' ? pill : null}</div>
-      <span className="relative z-10 inline-flex h-6 min-w-9 items-center justify-center rounded-full border border-brand-border bg-brand-surface px-1.5 font-mono text-[11px] text-brand-muted tabular-nums">
-        {minute !== null ? `${minute}'` : '–'}
+      <span className="relative z-10 inline-flex h-6 min-w-9 items-center justify-center rounded-full border border-brand-border bg-brand-surface px-1.5 text-[11px] font-medium leading-none text-brand-muted tabular-nums">
+        {minute !== null ? (
+          <span className="relative inline-flex items-center justify-center">
+            <span>{minute}</span>
+            <span aria-hidden="true" className="absolute left-full">
+              &apos;
+            </span>
+          </span>
+        ) : (
+          '–'
+        )}
       </span>
       <div className="flex justify-start">{side === 'right' ? pill : null}</div>
+    </li>
+  );
+}
+
+export function MatchCenteredTimelineDivider({
+  label,
+  className,
+  ...props
+}: React.LiHTMLAttributes<HTMLLIElement> & {
+  label: string;
+}) {
+  return (
+    <li
+      className={cn('relative z-10 flex items-center gap-3 py-1', className)}
+      {...props}
+    >
+      <span aria-hidden="true" className="h-px flex-1 bg-brand-border" />
+      <span className="shrink-0 whitespace-nowrap rounded-full border border-brand-border bg-brand-surface px-2.5 py-0.5 text-[11px] font-semibold text-brand-ink tabular-nums">
+        {label}
+      </span>
+      <span aria-hidden="true" className="h-px flex-1 bg-brand-border" />
     </li>
   );
 }
