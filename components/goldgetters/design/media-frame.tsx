@@ -1,5 +1,8 @@
+import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
+
+const DEFAULT_FOCAL_COORDINATE = 50;
 
 export type MediaFrameVariant =
   | 'featured'
@@ -14,7 +17,12 @@ export type MediaFrameVariant =
   | 'square';
 
 type MediaFrameProps = {
-  image: { src: string; alt: string } | null;
+  image: {
+    src: string;
+    alt: string;
+    focalX?: number | null;
+    focalY?: number | null;
+  } | null;
   fallbackLabel?: string;
   variant?: MediaFrameVariant;
   rounded?: 'none' | 'xl';
@@ -22,7 +30,6 @@ type MediaFrameProps = {
   preload?: boolean;
   className?: string;
 };
-
 const containerVariants: Record<MediaFrameVariant, string> = {
   featured: 'min-h-64 h-full w-full',
   video: 'aspect-video w-full',
@@ -103,11 +110,21 @@ export function MediaFrame({
           className={cn(
             'absolute inset-0 z-0 size-full',
             imageVariants[variant],
+            (typeof image.focalX === 'number' ||
+              typeof image.focalY === 'number') &&
+              'object-[position:var(--media-focal)]',
           )}
           fill
           preload={preload}
           sizes={sizes ?? defaultSizes[variant]}
           src={image.src}
+          style={
+            typeof image.focalX === 'number' || typeof image.focalY === 'number'
+              ? ({
+                  '--media-focal': `${image.focalX ?? DEFAULT_FOCAL_COORDINATE}% ${image.focalY ?? DEFAULT_FOCAL_COORDINATE}%`,
+                } as CSSProperties)
+              : undefined
+          }
           unoptimized
         />
       )}

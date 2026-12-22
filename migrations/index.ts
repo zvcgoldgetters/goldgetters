@@ -1,3 +1,4 @@
+import * as migration_20261220_230000_remove_player_photo_suppression from './20261220_230000_remove_player_photo_suppression';
 import * as migration_20251223_205825_initial from './20251223_205825_initial';
 import * as migration_20260918_160426_add_reset_password_requested_at from './20260918_160426_add_reset_password_requested_at';
 import * as migration_20260920_210000_core_payload_model from './20260920_210000_core_payload_model';
@@ -17,6 +18,7 @@ import * as migration_20261205_220038_import_runs_generated from './20261205_220
 import * as migration_20261208_214907_media_s3_object_key from './20261208_214907_media_s3_object_key';
 import * as migration_20261213_083215_20261213_nullable_booking_date from './20261213_083215_20261213_nullable_booking_date';
 import * as migration_20261213_184630_native_media_image_sizes from './20261213_184630_native_media_image_sizes';
+import * as migration_20261219_115000_player_team_profile_fields from './20261219_115000_player_team_profile_fields';
 
 export const migrations = [
   {
@@ -113,5 +115,15 @@ export const migrations = [
     up: migration_20261213_184630_native_media_image_sizes.up,
     down: migration_20261213_184630_native_media_image_sizes.down,
     name: '20261213_184630_native_media_image_sizes',
+  },
+  {
+    up: migration_20261219_115000_player_team_profile_fields.up,
+    down: migration_20261219_115000_player_team_profile_fields.down,
+    name: '20261219_115000_player_team_profile_fields',
+  },
+  {
+    up: migration_20261220_230000_remove_player_photo_suppression.up,
+    down: migration_20261220_230000_remove_player_photo_suppression.down,
+    name: '20261220_230000_remove_player_photo_suppression',
   },
 ];

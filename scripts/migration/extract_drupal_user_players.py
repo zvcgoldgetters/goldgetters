@@ -23,6 +23,12 @@ NEEDED_TABLES = {
     "role",
     "users_roles",
     "field_data_field_gebruiker_reserve",
+    "field_data_field_gebruiker_rugnummer",
+    "field_data_field_gebruiker_positie",
+    "field_data_field_gebruiker_functie",
+    "field_data_field_gebruiker_licentie",
+    "field_data_field_gebruiker_aansluiting",
+    "field_data_field_gebruiker_geboortedatum",
     "field_data_field_boeking_speler",
     "field_data_field_wedstrijd_reserve",
 }
@@ -266,6 +272,57 @@ def extract_projection(
     u_uid_idx = _require_col_index(columns, "users", "uid")
     u_name_idx = _require_col_index(columns, "users", "name")
     u_status_idx = _require_col_index(columns, "users", "status")
+    u_picture_idx = columns["users"].index("picture") if "picture" in columns["users"] else None
+
+    def _collect_field(table: str, value_col: str) -> dict[int, str | None]:
+        result: dict[int, str | None] = {}
+        if table in columns:
+            eid_idx = _require_col_index(columns, table, "entity_id")
+            del_idx = _require_col_index(columns, table, "deleted")
+            val_idx = _require_col_index(columns, table, value_col)
+            for row in rows[table]:
+                if row[del_idx] == "0" and row[eid_idx] is not None:
+                    result[_parse_int(row[eid_idx], f"{table}.entity_id")] = row[val_idx]
+        return result
+
+    shirt_by_uid = _collect_field(
+        "field_data_field_gebruiker_rugnummer", "field_gebruiker_rugnummer_value"
+    )
+    position_by_uid = _collect_field(
+        "field_data_field_gebruiker_positie", "field_gebruiker_positie_value"
+    )
+    functie_by_uid = _collect_field(
+        "field_data_field_gebruiker_functie", "field_gebruiker_functie_value"
+    )
+    license_by_uid = _collect_field(
+        "field_data_field_gebruiker_licentie", "field_gebruiker_licentie_value"
+    )
+    joined_by_uid = _collect_field(
+        "field_data_field_gebruiker_aansluiting", "field_gebruiker_aansluiting_value"
+    )
+    birth_by_uid = _collect_field(
+        "field_data_field_gebruiker_geboortedatum", "field_gebruiker_geboortedatum_value"
+    )
+
+    position_map = {
+        "doelman": "goalkeeper",
+        "veldspeler": "outfield",
+    }
+    role_map = {
+        "kapitein": "captain",
+        "voorzitter": "chairman",
+        "secretaris": "secretary",
+        "webmaster": "webmaster",
+        "speler": "player",
+    }
+
+    def _normalize_date(raw: str | None) -> str | None:
+        if not raw:
+            return None
+        candidate = raw.strip()[:10]
+        if len(candidate) == 10 and candidate[4] == "-" and candidate[7] == "-":
+            return candidate
+        return None
 
     parsed_users: list[tuple[int, list[str | None]]] = []
     seen_uids: set[int] = set()
@@ -286,6 +343,15 @@ def extract_projection(
     excluded_uids: list[int] = []
     needs_review: list[dict[str, object]] = []
     counts_by_status: dict[str, int] = {status: 0 for status in sorted(VALID_STATUSES)}
+    field_counts: dict[str, int] = {
+        "shirt_number": 0,
+        "position": 0,
+        "club_role": 0,
+        "license_status": 0,
+        "joined_at": 0,
+        "birth_date": 0,
+        "legacy_picture_fid": 0,
+    }
 
     for uid, row in parsed_users:
         if uid <= 0:
@@ -302,13 +368,52 @@ def extract_projection(
                 player_status = "reserve"
             else:
                 player_status = "active"
-            projection.append(
-                {
-                    "uid": uid,
-                    "player_name": player_name,
-                    "player_status": player_status,
-                }
-            )
+
+            entry: dict[str, object] = {
+                "uid": uid,
+                "player_name": player_name,
+                "player_status": player_status,
+            }
+
+            raw_shirt = (shirt_by_uid.get(uid) or "").strip()
+            if raw_shirt.isdigit():
+                entry["shirt_number"] = int(raw_shirt)
+                field_counts["shirt_number"] += 1
+
+            raw_pos = (position_by_uid.get(uid) or "").strip().lower()
+            if raw_pos in position_map:
+                entry["position"] = position_map[raw_pos]
+                field_counts["position"] += 1
+
+            raw_role = (functie_by_uid.get(uid) or "").strip().lower()
+            if raw_role in role_map:
+                entry["club_role"] = role_map[raw_role]
+                field_counts["club_role"] += 1
+
+            raw_license = (license_by_uid.get(uid) or "").strip().lower()
+            if raw_license == "speler":
+                entry["license_status"] = "player"
+                field_counts["license_status"] += 1
+            elif license_by_uid:
+                entry["license_status"] = "none"
+
+            joined_at = _normalize_date(joined_by_uid.get(uid))
+            if joined_at is not None:
+                entry["joined_at"] = joined_at
+                field_counts["joined_at"] += 1
+
+            birth_date = _normalize_date(birth_by_uid.get(uid))
+            if birth_date is not None:
+                entry["birth_date"] = birth_date
+                field_counts["birth_date"] += 1
+
+            if u_picture_idx is not None:
+                raw_pic = (row[u_picture_idx] or "").strip()
+                if raw_pic.isdigit() and int(raw_pic) > 0:
+                    entry["legacy_picture_fid"] = int(raw_pic)
+                    field_counts["legacy_picture_fid"] += 1
+
+            projection.append(entry)
             selected_uids.append(uid)
             counts_by_status[player_status] += 1
         else:
@@ -334,6 +439,7 @@ def extract_projection(
         "excluded_count": len(excluded_uids),
         "excluded_uids": excluded_uids,
         "counts_by_status": counts_by_status,
+        "field_counts": field_counts,
         "needs_review": needs_review,
     }
     return projection, report

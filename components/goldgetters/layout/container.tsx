@@ -8,6 +8,7 @@ const goldgettersContainerVariants = cva('mx-auto w-full', {
       default: 'max-w-6xl',
       editorial: 'max-w-5xl',
       article: 'max-w-4xl',
+      full: 'max-w-none',
     },
     inset: { default: 'px-5 sm:px-8', header: 'px-4 sm:px-8' },
     spacing: {

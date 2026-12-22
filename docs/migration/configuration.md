@@ -89,12 +89,16 @@ support).
 The importer also accepts `drupal-user-players` as an input collection. Each
 record is a **reviewed projection** of a Drupal user selected as a player,
 for example `{"uid": 901, "player_name": "Example", "player_status": "reserve"}`
-(the example is synthetic). `uid` must be a positive safe integer. The reviewed
-name must be non-empty and status must be one of `active`, `reserve`, `inactive`,
-or `historical`. No other properties are accepted; never include email,
-passwords, hashes or other user data. The importer maps each UID to a Payload
-player with source type `drupal-user-player`, so a repeat import updates the
-same player. Use a distinct source type for any future Payload account mapping.
+(the example is synthetic). Allowed properties are `uid`, `player_name`,
+`player_status`, and the optional `legacy_picture_fid` (a positive safe integer
+file source ID). `uid` must be a positive safe integer. The reviewed name must
+be non-empty and status must be one of `active`, `reserve`, `inactive`,
+or `historical`. Never include email, passwords, hashes or other user data.
+`legacy_picture_fid` is only linked for active/reserve players, only into an
+empty `Players.photo`, and is reported in dry runs and apply counts. The
+importer maps each UID to a Payload player with source type
+`drupal-user-player`, so a repeat import updates the same player. Use a
+distinct source type for any future Payload account mapping.
 
 This is not a raw Drupal SQL exporter and does not determine who is a player,
 choose display names, translate source reserve/active values, infer team links,

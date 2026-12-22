@@ -1,38 +1,47 @@
+import type { Media } from '@/payload-types';
+
 const PREFERRED_IMAGE_SIZES = ['w960', 'w480', 'w1600'] as const;
 
 /** Normalize a populated Payload image relation into a public media URL. */
-export function normalizePublicImage(value: unknown, title: string) {
-  if (!isRecord(value)) {
+export function normalizePublicImage(
+  value: number | string | Media | null | undefined,
+  title: string,
+) {
+  if (typeof value !== 'object' || value === null) {
     return null;
   }
 
-  const sizes = value.sizes;
   if (
     typeof value.mimeType !== 'string' ||
     !value.mimeType.toLowerCase().startsWith('image/') ||
-    !isRecord(sizes)
+    value.sizes === undefined
   ) {
     return null;
   }
 
-  const variant = PREFERRED_IMAGE_SIZES.map((size) => sizes[size]).find(
-    (candidate): candidate is Record<string, unknown> =>
-      isRecord(candidate) &&
-      typeof candidate.filename === 'string' &&
-      candidate.filename.length > 0,
+  const filename = PREFERRED_IMAGE_SIZES.map(
+    (size) => value.sizes?.[size]?.filename,
+  ).find(
+    (candidate): candidate is string =>
+      typeof candidate === 'string' && candidate.length > 0,
   );
-  const filename = variant?.filename;
-  if (typeof filename !== 'string') {
+  if (filename === undefined) {
     return null;
   }
 
   const alt = typeof value.alt === 'string' ? value.alt.trim() : '';
+  const focalX = normalizeFocalCoordinate(value.focalX);
+  const focalY = normalizeFocalCoordinate(value.focalY);
   return {
     src: `/api/media/file/${encodeURIComponent(filename)}`,
     alt: alt || title,
+    ...(focalX === null ? {} : { focalX }),
+    ...(focalY === null ? {} : { focalY }),
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function normalizeFocalCoordinate(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(100, Math.max(0, value))
+    : null;
 }

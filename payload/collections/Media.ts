@@ -7,8 +7,13 @@ import {
 } from '../access/roles';
 import { immutableOwnerField } from './shared';
 import { validateMediaImageUpload } from '../media/validateMediaImageUpload';
+import { hydrateMediaFileForEdit } from '../media/hydrateMediaFileForEdit';
 import { readPublishedMedia } from '../access/publishedMedia';
 import { applyPrivateMediaResponseHeaders } from '../media/privateMediaResponseHeaders';
+import {
+  revalidateMediaAfterChange,
+  revalidateMediaAfterDelete,
+} from './revalidation';
 
 export const Media: CollectionConfig = {
   slug: 'media',
@@ -23,16 +28,19 @@ export const Media: CollectionConfig = {
     delete: allowEditorialOwnerOrAdmin('uploadedBy'),
   }),
   hooks: {
-    beforeOperation: [validateMediaImageUpload],
+    beforeOperation: [hydrateMediaFileForEdit, validateMediaImageUpload],
+    afterChange: [revalidateMediaAfterChange],
+    afterDelete: [revalidateMediaAfterDelete],
   },
   upload: {
     crop: false,
-    focalPoint: false,
+    focalPoint: true,
     modifyResponseHeaders: applyPrivateMediaResponseHeaders,
     imageSizes: [480, 960, 1600].map((width) => ({
       name: `w${width}`,
       width,
       height: undefined,
+      fit: 'inside',
       withoutEnlargement: true,
       formatOptions: { format: 'webp' as const, options: { quality: 80 } },
     })),

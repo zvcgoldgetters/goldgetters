@@ -6,6 +6,7 @@ This is a read-only dry run: it never extracts files or writes to Payload/S3.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import json
 import os
@@ -21,6 +22,43 @@ from media_worker import CLEANUP_WAIT_SECONDS, MediaWorkerError, inspect_image_b
 MAX_MEDIA_BYTES = 100 * 1024 * 1024
 NATIVE_IMAGE_WIDTHS = (480, 960, 1600)
 ALLOWED_TARGET_ENVIRONMENTS = {'synthetic', 'local', 'development', 'staging'}
+
+
+def include_player_photos(inventory: dict, players: list, *, only_players: bool = False) -> dict:
+    """Include selected Drupal player picture references in a private media plan."""
+    result = copy.deepcopy(inventory)
+    rows = result['files_export']['managed_files']
+    if only_players:
+        for row in rows:
+            row['references'] = []
+        result['files_export']['dangling_file_references'] = []
+    by_id = {row['fid']: row for row in rows}
+    if len(by_id) != len(rows):
+        raise ValueError('Duplicate managed file IDs')
+    seen = set()
+    for player in players:
+        if not isinstance(player, dict):
+            raise ValueError('Invalid player projection')
+        uid, fid = player.get('uid'), player.get('legacy_picture_fid')
+        if not isinstance(uid, int) or isinstance(uid, bool) or uid <= 0 or uid in seen:
+            raise ValueError('Invalid or duplicate player ID')
+        seen.add(uid)
+        if player.get('player_status') not in ('active', 'reserve') or fid is None:
+            continue
+        if not isinstance(fid, int) or isinstance(fid, bool) or fid <= 0:
+            raise ValueError('Invalid player picture ID')
+        if fid in by_id:
+            filemime = by_id[fid].get('filemime')
+            if not isinstance(filemime, str) or not filemime.startswith('image/'):
+                raise ValueError(f'Player picture {fid} is not an image')
+        reference = {'table': 'users', 'column': 'picture', 'entity_id': uid}
+        if fid not in by_id:
+            missing = {'fid': fid, **reference}
+            if missing not in result['files_export']['dangling_file_references']:
+                result['files_export']['dangling_file_references'].append(missing)
+        elif reference not in by_id[fid]['references']:
+            by_id[fid]['references'].append(reference)
+    return result
 
 
 def digest_file(path: Path) -> str:
@@ -468,6 +506,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--inventory', required=True, type=Path)
     parser.add_argument('--archive', required=True, type=Path)
+    parser.add_argument('--player-projection', type=Path, help='private reviewed Drupal player projection')
+    parser.add_argument('--player-photos-only', action='store_true', help='plan only selected player photos')
     parser.add_argument(
         '--payload-state',
         type=Path,
@@ -481,7 +521,12 @@ def main() -> int:
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     try:
-        report = plan_media(json.loads(args.inventory.read_text()), args.archive)
+        inventory = json.loads(args.inventory.read_text())
+        if args.player_photos_only and not args.player_projection:
+            raise ValueError('Player projection required for player-only planning')
+        if args.player_projection:
+            inventory = include_player_photos(inventory, json.loads(args.player_projection.read_text()), only_players=args.player_photos_only)
+        report = plan_media(inventory, args.archive)
         if args.validate_synthetic_images:
             report['image_validation'] = validate_planned_images(report, args.archive)
         if args.payload_state:
