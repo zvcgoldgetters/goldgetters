@@ -51,17 +51,6 @@ export function NewsArticle({
                   </BackLink>
                 </div>
 
-                <GoldgettersToolbarGroup>
-                  {formattedDate ? (
-                    <MonoText>
-                      <time dateTime={article.publishedAt ?? undefined}>
-                        {formattedDate}
-                      </time>
-                    </MonoText>
-                  ) : null}
-                  <MonoText>{article.readingTimeMinutes} min leestijd</MonoText>
-                </GoldgettersToolbarGroup>
-
                 <DisplayTitle asChild size="intro">
                   <h1>{article.title}</h1>
                 </DisplayTitle>
@@ -69,9 +58,27 @@ export function NewsArticle({
                 <EditorialDivider>
                   <GoldgettersToolbar>
                     <GoldgettersToolbarGroup>
-                      <BodyText size="detail" tone="muted">
-                        {article.authorName ?? 'ZVC Goldgetters'}
-                      </BodyText>
+                      {formattedDate ? (
+                        <MonoText>
+                          <time dateTime={article.publishedAt ?? undefined}>
+                            {formattedDate}
+                          </time>
+                        </MonoText>
+                      ) : null}
+                      {formattedDate ? (
+                        <MonoText aria-hidden="true">·</MonoText>
+                      ) : null}
+                      <MonoText>
+                        {article.readingTimeMinutes} min leestijd
+                      </MonoText>
+                      {article.authorName ? (
+                        <>
+                          <MonoText aria-hidden="true">·</MonoText>
+                          <BodyText size="detail" tone="muted">
+                            Door {article.authorName}
+                          </BodyText>
+                        </>
+                      ) : null}
                     </GoldgettersToolbarGroup>
                     <CopyLinkButton />
                   </GoldgettersToolbar>
