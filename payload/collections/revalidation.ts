@@ -8,6 +8,7 @@ export const STATISTICS_CACHE_TAG = 'statistics';
 export const NEWS_CACHE_TAG = 'news';
 export const ALBUMS_CACHE_TAG = 'albums';
 export const TEAM_CACHE_TAG = 'team';
+export const MATCHES_CACHE_TAG = 'matches';
 
 function revalidateCache(tag: string, path: string): void {
   try {
@@ -34,15 +35,21 @@ export const revalidateTeamAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(TEAM_CACHE_TAG, '/ploeg');
 export const revalidateTeamAfterDelete: CollectionAfterDeleteHook = () =>
   revalidateCache(TEAM_CACHE_TAG, '/ploeg');
+export const revalidateMatchesAfterChange: CollectionAfterChangeHook = () =>
+  revalidateCache(MATCHES_CACHE_TAG, '/wedstrijden');
+export const revalidateMatchesAfterDelete: CollectionAfterDeleteHook = () =>
+  revalidateCache(MATCHES_CACHE_TAG, '/wedstrijden');
 
 function revalidateMediaCaches(): void {
   try {
     revalidateTag(TEAM_CACHE_TAG, { expire: 0 });
     revalidateTag(NEWS_CACHE_TAG, { expire: 0 });
     revalidateTag(ALBUMS_CACHE_TAG, { expire: 0 });
+    revalidateTag(MATCHES_CACHE_TAG, { expire: 0 });
     revalidatePath('/ploeg', 'layout');
     revalidatePath('/nieuws', 'layout');
     revalidatePath('/fotos', 'layout');
+    revalidatePath('/wedstrijden', 'layout');
   } catch {
     // Next.js cache stores are unavailable in standalone scripts and Vitest.
   }

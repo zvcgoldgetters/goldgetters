@@ -37,6 +37,8 @@ NEEDED_TABLES = {
     "field_data_field_seizoen_ploegen",
     "field_data_field_seizoen_klassement_url",
     "field_data_field_ploeg_website",
+    "field_data_field_ploeg_logo",
+    "field_data_field_zaal_image",
 }
 NEEDED_MARKERS = tuple(f"`{name}`".encode("ascii") for name in NEEDED_TABLES)
 TARGET_BUNDLES = {
@@ -192,6 +194,8 @@ def extract_reference_entities(
         columns, rows, "field_data_field_seizoen_klassement_url", "field_seizoen_klassement_url_value"
     )
     ploeg_url = _single_field_map(columns, rows, "field_data_field_ploeg_website", "field_ploeg_website_url")
+    ploeg_logo = _single_field_map(columns, rows, "field_data_field_ploeg_logo", "field_ploeg_logo_fid")
+    zaal_image = _single_field_map(columns, rows, "field_data_field_zaal_image", "field_zaal_image_fid")
 
     collections: dict[str, list[dict[str, object]]] = {
         "leagues": [],
@@ -283,6 +287,16 @@ def extract_reference_entities(
             "source_id": str(nid),
             "data": data,
         }
+        image_fid = zaal_image.get(nid) if bundle == "zaal" else ploeg_logo.get(nid) if bundle == "ploeg" else None
+        if image_fid is not None:
+            record["references"] = [
+                {
+                    "field": "image" if bundle == "zaal" else "logo",
+                    "source_type": "file",
+                    "source_id": str(_parse_int(image_fid, "image field fid")),
+                    "target_collection": "media",
+                }
+            ]
         if bundle == "seizoen":
             record["reconcile_teams"] = True
             record["references"] = [

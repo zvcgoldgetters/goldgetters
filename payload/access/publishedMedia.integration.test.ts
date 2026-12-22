@@ -221,7 +221,7 @@ describe('published image file access', () => {
   });
 
   it(
-    'allows only generated variants attached to published News or Albums',
+    'allows generated variants attached to published or match-visible content',
     async () => {
       const testPayload = getTestPayload();
       const newsImage = await uploadImage(`${testPrefix}-news.png`);
@@ -415,6 +415,78 @@ describe('published image file access', () => {
       expect(conditionalResponse.headers.get('cache-control')).toBe(
         'private, no-store, max-age=0',
       );
+    },
+    integrationTestTimeout,
+  );
+
+  it(
+    'serves match-linked team logos and venue images while denying unrelated media',
+    async () => {
+      const testPayload = getTestPayload();
+      const logo = await uploadImage(`${testPrefix}-team-logo.png`);
+      const venueImage = await uploadImage(`${testPrefix}-venue.png`);
+      const unused = await uploadImage(`${testPrefix}-unreferenced.png`);
+      const team = await testPayload.create({
+        collection: 'teams',
+        data: {
+          name: `${testPrefix} home`,
+          slug: `${testPrefix}-home`,
+          logo: logo.id,
+        },
+        draft: false,
+        overrideAccess: true,
+      });
+      const opponent = await testPayload.create({
+        collection: 'teams',
+        data: {
+          name: `${testPrefix} opponent`,
+          slug: `${testPrefix}-opponent`,
+        },
+        draft: false,
+        overrideAccess: true,
+      });
+      const venue = await testPayload.create({
+        collection: 'venues',
+        data: {
+          name: `${testPrefix} hall`,
+          slug: `${testPrefix}-hall`,
+          image: venueImage.id,
+        },
+        draft: false,
+        overrideAccess: true,
+      });
+      await testPayload.create({
+        collection: 'matches',
+        data: {
+          title: `${testPrefix} match`,
+          date: '2026-12-20T12:00:00.000Z',
+          homeTeam: team.id,
+          awayTeam: opponent.id,
+          venue: venue.id,
+        },
+        draft: false,
+        overrideAccess: true,
+      });
+
+      const logoResponse = await requestPayloadRoute([
+        'media',
+        'file',
+        imageSizeFilename(logo, 'w480'),
+      ]);
+      const venueResponse = await requestPayloadRoute([
+        'media',
+        'file',
+        imageSizeFilename(venueImage, 'w960'),
+      ]);
+      const unusedResponse = await requestPayloadRoute([
+        'media',
+        'file',
+        imageSizeFilename(unused, 'w480'),
+      ]);
+      expect(logoResponse.status).toBe(successfulResponseStatus);
+      expect(venueResponse.status).toBe(successfulResponseStatus);
+      expect(unusedResponse.status).toBe(deniedResponseStatus);
+      expect(logoResponse.headers.get('cache-control')).toContain('private');
     },
     integrationTestTimeout,
   );

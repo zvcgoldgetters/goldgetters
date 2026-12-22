@@ -7,6 +7,8 @@ import {
   isTeamManager,
 } from '../access/roles';
 import {
+  revalidateMatchesAfterChange,
+  revalidateMatchesAfterDelete,
   revalidateTeamAfterChange,
   revalidateTeamAfterDelete,
 } from './revalidation';
@@ -25,8 +27,8 @@ export const Teams: CollectionConfig = {
     delete: isTeamManager,
   }),
   hooks: {
-    afterChange: [revalidateTeamAfterChange],
-    afterDelete: [revalidateTeamAfterDelete],
+    afterChange: [revalidateTeamAfterChange, revalidateMatchesAfterChange],
+    afterDelete: [revalidateTeamAfterDelete, revalidateMatchesAfterDelete],
   },
   fields: [
     { name: 'name', type: 'text', required: true },

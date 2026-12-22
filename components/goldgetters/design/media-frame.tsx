@@ -12,6 +12,7 @@ export type MediaFrameVariant =
   | 'portrait'
   | 'crest'
   | 'crestSmall'
+  | 'crestAvatar'
   | 'avatar'
   | 'thumbnail'
   | 'square';
@@ -39,6 +40,8 @@ const containerVariants: Record<MediaFrameVariant, string> = {
   crest: 'size-16 rounded-lg border border-brand-border bg-brand-surface p-3',
   crestSmall:
     'size-6 shrink-0 rounded-sm border border-brand-border bg-brand-surface-subtle',
+  crestAvatar:
+    'size-8 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle',
   avatar:
     'size-8 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle',
   thumbnail:
@@ -55,6 +58,7 @@ const imageVariants: Record<MediaFrameVariant, string> = {
   portrait: 'object-cover object-top',
   crest: 'object-contain',
   crestSmall: 'object-contain p-0.5',
+  crestAvatar: 'object-contain p-1',
   avatar: 'object-cover object-top',
   thumbnail: 'object-cover',
   square: 'object-contain p-3',
@@ -68,6 +72,7 @@ const fallbackVariants: Record<MediaFrameVariant, string> = {
   portrait: 'size-16 text-xl',
   crest: 'size-14 text-lg',
   crestSmall: 'size-full rounded-sm text-xs',
+  crestAvatar: 'size-full text-xs',
   avatar: 'size-full text-xs',
   thumbnail: 'size-14 text-lg',
   square: 'size-14 text-lg',
@@ -81,6 +86,7 @@ const defaultSizes: Record<MediaFrameVariant, string> = {
   portrait: '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw',
   crest: '64px',
   crestSmall: '24px',
+  crestAvatar: '32px',
   avatar: '32px',
   thumbnail: '(max-width: 640px) 50vw, 25vw',
   square: '140px',

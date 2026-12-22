@@ -8,7 +8,7 @@ This directory is the durable record of the Drupal 7 to Payload migration. GitHu
 - Payload imports must be repeatable because the Drupal site is still active.
 - Payload is the eventual source of truth after cutover.
 - The new public frontend uses the current Goldgetters design, not the Drupal theme.
-- Media will be stored in private S3-compatible storage. The application may deliver image assets referenced by explicitly published content or albums; other file types remain access-controlled unless separately approved.
+- Media will be stored in private S3-compatible storage. The application may deliver generated image variants referenced by published news/albums or by teams and venues used by public matches; original files and other file types remain access-controlled unless separately approved.
 - The full RSVP workflow for matches, training sessions, and tournaments is post-launch (M8). During launch, use the manual `Matches.appearances` field and import only the approved historical `yes`-response projection into appearances; see [historical appearances](decisions.md#historical-appearances).
 - Klassement, forum, comments, league-wide imported matches, and advanced prediction features are deferred.
 

@@ -28,7 +28,13 @@
 1. Validate source dump/archive against the export manifest and record the
    export timestamp.
 2. Import reference data: users, players, teams, venues, leagues, and seasons.
-3. Import media referenced by migrated content.
+3. Extract reference entities, including team-logo and venue-image `fid`s,
+   from the validated private SQL export with
+   `scripts/migration/extract_drupal_reference_entities.py --sql <private-sql> --output-dir <private-output>`.
+   Import media first, then pass the extracted `teams.json` and `venues.json`
+   to `scripts/migration/import-drupal-media.ts` with `--teams` and `--venues`.
+   Review unresolved references and counts in the dry-run report before any
+   approved apply. Existing editor-selected images are preserved.
 4. Import matches and generic team events.
 5. Import news, reports, previews, photos, sponsors, and finance.
 6. Import RSVP events and responses after match/event mappings exist.
@@ -43,7 +49,7 @@
 - Media is deduplicated by source path and checksum.
 - News and album images use Payload's native `Media.upload.imageSizes` at 480, 960, and 1600 pixels wide, with automatic height, `withoutEnlargement: true`, and WebP quality 80. Cropping and focal-point edits are disabled. Payload's native `withoutEnlargement` behavior may write a same-dimension WebP file for each configured size larger than a source; this can duplicate the same pixels and use extra storage, but it does not enlarge them. Keep the original upload and stable Drupal file ID. A Media upload hook fully decodes image bytes before Payload processes sizes, including small images for which every configured size is larger. Bound file bytes, pixel count, dimensions, and processing time when wiring importer inputs.
 - The image-size schema migration runs atomically whether Payload-managed SQLite transactions are enabled or disabled. Its rollback refuses to remove derivative columns while any derivative metadata is populated, preserving both database references and stored files; resolve the derivative references before retrying rollback.
-- Derivative generation does not make an object public. Keep S3 private and serve only images referenced by published news or albums through the application; PDFs, videos, and other files remain access-controlled unless separately approved.
+- Derivative generation does not make an object public. Keep S3 private and serve generated image variants referenced by published news/albums or by teams/venues used by public matches through the application. Original files, PDFs, videos, and other files remain access-controlled unless separately approved.
 - Unresolved references are reported and retained for later repair.
 - Each run records source timestamp, target environment, counts, warnings, and errors.
 - Each run references the immutable manifest ID and records the importer version,

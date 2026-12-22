@@ -18,6 +18,7 @@ export const displayTitleVariants = cva(
       },
       tone: {
         default: '',
+        link: 'text-inherit no-underline transition-colors duration-150 ease-out hover:text-brand-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
       },
     },
     defaultVariants: {
@@ -176,6 +177,25 @@ export function MonoText({
       )}
       {...props}
     />
+  );
+}
+
+export function GoldgettersTeamText({
+  isGoldgetters,
+  children,
+}: {
+  isGoldgetters: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        'font-display text-sm font-semibold sm:text-base',
+        isGoldgetters ? 'text-brand-gold-ink' : 'text-brand-ink',
+      )}
+    >
+      {children}
+    </span>
   );
 }
 

@@ -19,6 +19,9 @@ import * as migration_20261208_214907_media_s3_object_key from './20261208_21490
 import * as migration_20261213_083215_20261213_nullable_booking_date from './20261213_083215_20261213_nullable_booking_date';
 import * as migration_20261213_184630_native_media_image_sizes from './20261213_184630_native_media_image_sizes';
 import * as migration_20261219_115000_player_team_profile_fields from './20261219_115000_player_team_profile_fields';
+import * as migration_20261221_120941_team_venue_media from './20261221_120941_team_venue_media';
+import * as migration_20261222_130100_league_logo_media from './20261222_130100_league_logo_media';
+import * as migration_20261222_150000_repair_teams_relations from './20261222_150000_repair_teams_relations';
 
 export const migrations = [
   {
@@ -125,5 +128,20 @@ export const migrations = [
     up: migration_20261220_230000_remove_player_photo_suppression.up,
     down: migration_20261220_230000_remove_player_photo_suppression.down,
     name: '20261220_230000_remove_player_photo_suppression',
+  },
+  {
+    up: migration_20261221_120941_team_venue_media.up,
+    down: migration_20261221_120941_team_venue_media.down,
+    name: '20261221_120941_team_venue_media',
+  },
+  {
+    up: migration_20261222_130100_league_logo_media.up,
+    down: migration_20261222_130100_league_logo_media.down,
+    name: '20261222_130100_league_logo_media',
+  },
+  {
+    up: migration_20261222_150000_repair_teams_relations.up,
+    down: migration_20261222_150000_repair_teams_relations.down,
+    name: '20261222_150000_repair_teams_relations',
   },
 ];

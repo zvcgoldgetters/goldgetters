@@ -56,6 +56,8 @@ interface CliOptions {
   newsPath?: string;
   albumsPath?: string;
   playersPath?: string;
+  teamsPath?: string;
+  venuesPath?: string;
   environment: string;
   apply: boolean;
 }
@@ -66,6 +68,8 @@ function parseArgs(argv: string[]): CliOptions {
   let newsPath: string | undefined;
   let albumsPath: string | undefined;
   let playersPath: string | undefined;
+  let teamsPath: string | undefined;
+  let venuesPath: string | undefined;
   let environment = 'staging';
   let apply = false;
 
@@ -81,6 +85,10 @@ function parseArgs(argv: string[]): CliOptions {
       albumsPath = argv[++i] ?? '';
     } else if (arg === '--players') {
       playersPath = argv[++i] ?? '';
+    } else if (arg === '--teams') {
+      teamsPath = argv[++i] ?? '';
+    } else if (arg === '--venues') {
+      venuesPath = argv[++i] ?? '';
     } else if (arg === '--env') {
       environment = argv[++i] ?? '';
     } else if (arg === 'apply') {
@@ -99,6 +107,8 @@ function parseArgs(argv: string[]): CliOptions {
     newsPath,
     albumsPath,
     playersPath,
+    teamsPath,
+    venuesPath,
     environment,
     apply,
   };
@@ -106,6 +116,23 @@ function parseArgs(argv: string[]): CliOptions {
 
 function sha256Hex(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+
+function hasRelationshipValue(value: unknown): boolean {
+  if (typeof value === 'number') {
+    return Number.isSafeInteger(value) && value > 0;
+  }
+  if (typeof value === 'string') {
+    return value.length > 0;
+  }
+  if (typeof value !== 'object' || value === null || !('id' in value)) {
+    return false;
+  }
+  const id = (value as { id?: unknown }).id;
+  return (
+    (typeof id === 'number' && Number.isSafeInteger(id) && id > 0) ||
+    (typeof id === 'string' && id.length > 0)
+  );
 }
 
 function uniqueFilenameForObject(
@@ -409,7 +436,7 @@ async function run(): Promise<void> {
       }
     }
 
-    // Phase 2: Import News and Albums
+    // Phase 2: Attach imported media to mapped content records.
     const contentSummaries: Record<
       string,
       {
@@ -423,7 +450,7 @@ async function run(): Promise<void> {
     > = {};
 
     const importCollection = async (
-      collection: 'news' | 'albums',
+      collection: 'news' | 'albums' | 'teams' | 'venues',
       records: ExtractedRecord[],
     ) => {
       const summary = {
@@ -440,7 +467,7 @@ async function run(): Promise<void> {
       };
 
       for (const rec of records) {
-        const data: Record<string, unknown> = { ...rec.data };
+        let data: Record<string, unknown> = { ...rec.data };
         const manyRefs: Record<string, number[]> = {};
         let hasUnresolved = false;
 
@@ -505,8 +532,59 @@ async function run(): Promise<void> {
               `${rec.source_type}:${rec.source_id} mapped to ${existing.targetCollection}`,
             );
           }
+          const mediaFields = (rec.references ?? [])
+            .filter(
+              (ref) =>
+                ref.source_type === 'file' &&
+                ref.target_collection === 'media' &&
+                (collection === 'teams' || collection === 'venues'),
+            )
+            .map((ref) => ref.field);
+          if (mediaFields.length > 0) {
+            const selectedMediaFields = Object.fromEntries(
+              mediaFields.map((field) => [field, true]),
+            );
+            const target = await payload.findByID({
+              collection,
+              id: existing.targetId,
+              depth: 0,
+              overrideAccess: true,
+              select: selectedMediaFields,
+            });
+            const targetFields = target as unknown as Record<string, unknown>;
+            const editorSelectedFields = new Set(
+              mediaFields.filter((field) =>
+                hasRelationshipValue(targetFields[field]),
+              ),
+            );
+            // Preserve editor-selected images over Drupal references.
+            data = Object.fromEntries(
+              Object.entries(data).filter(
+                ([field]) => !editorSelectedFields.has(field),
+              ),
+            );
+          }
           if ((existing.sourceUpdatedAt ?? undefined) === rec.updated_at) {
-            summary.unchanged += 1;
+            const pendingMediaFields = Object.keys(data).filter((field) =>
+              (rec.references ?? []).some(
+                (ref) => ref.field === field && ref.source_type === 'file',
+              ),
+            );
+            if (pendingMediaFields.length > 0) {
+              if (opts.apply) {
+                await payload.update({
+                  collection,
+                  id: existing.targetId,
+                  data: Object.fromEntries(
+                    pendingMediaFields.map((field) => [field, data[field]]),
+                  ),
+                  overrideAccess: true,
+                });
+              }
+              summary.updated += 1;
+            } else {
+              summary.unchanged += 1;
+            }
           } else {
             if (opts.apply) {
               await payload.update({
@@ -591,6 +669,20 @@ async function run(): Promise<void> {
       } else {
         playerPhotos[result] += 1;
       }
+    }
+
+    if (opts.teamsPath) {
+      const teamRecords = JSON.parse(
+        readFileSync(opts.teamsPath, 'utf8'),
+      ) as ExtractedRecord[];
+      await importCollection('teams', teamRecords);
+    }
+
+    if (opts.venuesPath) {
+      const venueRecords = JSON.parse(
+        readFileSync(opts.venuesPath, 'utf8'),
+      ) as ExtractedRecord[];
+      await importCollection('venues', venueRecords);
     }
 
     const finishedAt = new Date().toISOString();
