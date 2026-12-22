@@ -396,11 +396,15 @@ export function MatchCenteredTimeline({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-brand-border pb-2 text-xs font-medium text-brand-muted">
         <div className="flex min-w-0 items-center justify-start gap-2">
           {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
-          <span className="truncate text-left">{leftLabel}</span>
+          <span className="truncate text-left" title={leftLabel}>
+            {leftLabel}
+          </span>
         </div>
         <span aria-hidden="true" className="w-9" />
         <div className="flex min-w-0 items-center justify-end gap-2">
-          <span className="truncate text-right">{rightLabel}</span>
+          <span className="truncate text-right" title={rightLabel}>
+            {rightLabel}
+          </span>
           {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
         </div>
       </div>
@@ -452,11 +456,17 @@ export function MatchCenteredTimelineRow({
           side === 'left' ? 'items-end text-right' : 'items-start text-left',
         )}
       >
-        <span className="max-w-full truncate font-medium leading-tight text-brand-ink">
+        <span
+          className="max-w-full truncate font-medium leading-tight text-brand-ink"
+          title={label}
+        >
           {label}
         </span>
         {sublabel ? (
-          <span className="max-w-full truncate text-[11px] leading-tight text-brand-muted">
+          <span
+            className="max-w-full truncate text-[11px] leading-tight text-brand-muted"
+            title={sublabel}
+          >
             {sublabel}
           </span>
         ) : null}
