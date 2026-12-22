@@ -25,15 +25,15 @@ export function SeasonSelect({
   selectedSeasonId,
   onSeasonChange,
   disabled = false,
+  includeUnassigned = false,
 }: {
   seasons: readonly PublicSeasonOption[];
   selectedSeasonId: string | null;
   onSeasonChange?: (nextSeasonId: string | null) => void;
   disabled?: boolean;
+  includeUnassigned?: boolean;
 }) {
   const router = useRouter();
-  const value = selectedSeasonId ?? ALL_SEASONS_VALUE;
-
   const prefetchAllSeasons = useCallback(() => {
     if (selectedSeasonId !== null) {
       router.prefetch(buildStatisticsSeasonHref(null));
@@ -50,39 +50,69 @@ export function SeasonSelect({
     prefetchAllSeasons();
   }, [prefetchAllSeasons]);
 
-  const handleValueChange = (nextValue: string) => {
-    const nextSeasonId = nextValue === ALL_SEASONS_VALUE ? null : nextValue;
+  const handleSeasonChange = (nextSeasonId: string | null) => {
     if (onSeasonChange) {
       onSeasonChange(nextSeasonId);
       return;
     }
-
     router.push(buildStatisticsSeasonHref(nextSeasonId));
   };
 
-  const handleOpenChange = (open: boolean) => {
-    if (open) {
-      prefetchAllSeasons();
-    }
+  return (
+    <SeasonSelectControl
+      seasons={seasons}
+      selectedSeasonId={selectedSeasonId}
+      onSeasonChange={handleSeasonChange}
+      disabled={disabled}
+      includeUnassigned={includeUnassigned}
+      onPrefetch={prefetchAllSeasons}
+    />
+  );
+}
+
+export function SeasonSelectControl({
+  seasons,
+  selectedSeasonId,
+  onSeasonChange,
+  disabled = false,
+  includeUnassigned = false,
+  onPrefetch,
+}: {
+  seasons: readonly PublicSeasonOption[];
+  selectedSeasonId: string | null;
+  onSeasonChange: (nextSeasonId: string | null) => void;
+  disabled?: boolean;
+  includeUnassigned?: boolean;
+  onPrefetch?: () => void;
+}) {
+  const handleValueChange = (nextValue: string) => {
+    onSeasonChange(nextValue === ALL_SEASONS_VALUE ? null : nextValue);
   };
 
   return (
     <Select
-      value={value}
+      value={selectedSeasonId ?? ALL_SEASONS_VALUE}
       onValueChange={handleValueChange}
-      onOpenChange={handleOpenChange}
+      onOpenChange={(open) => {
+        if (open) {
+          onPrefetch?.();
+        }
+      }}
       disabled={disabled}
     >
       <SelectTrigger
         aria-label="Kies seizoen"
         className="w-full sm:w-auto"
-        onPointerEnter={prefetchAllSeasons}
-        onFocus={prefetchAllSeasons}
+        onPointerEnter={onPrefetch}
+        onFocus={onPrefetch}
       >
         <SelectValue placeholder="Kies seizoen" />
       </SelectTrigger>
       <SelectContent position="popper">
         <SelectItem value={ALL_SEASONS_VALUE}>Alle seizoenen</SelectItem>
+        {includeUnassigned ? (
+          <SelectItem value="unknown">Zonder seizoen</SelectItem>
+        ) : null}
         {seasons.map((season) => (
           <SelectItem key={String(season.id)} value={String(season.id)}>
             Seizoen {season.name}

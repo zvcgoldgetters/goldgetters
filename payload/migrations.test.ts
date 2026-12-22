@@ -21,6 +21,187 @@ function migrationBatch(start: number, end?: number): Migration[] {
 
 describe('Payload migrations', () => {
   it(
+    'adds team and venue media fields safely when the database already has the team logo column',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-team-venue-media-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const teamVenueMediaMigration = migrations.find(
+        ({ name }) => name === '20261221_120941_team_venue_media',
+      );
+      const migrationIndex = migrations.findIndex(
+        ({ name }) => name === '20261221_120941_team_venue_media',
+      );
+
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const payload = await getPayload({ config, key: directory });
+        await payload.db.migrate({
+          migrations: migrationBatch(0, migrationIndex),
+        });
+
+        const drizzleDb = (
+          payload.db as unknown as {
+            drizzle: {
+              run: (query: unknown) => Promise<unknown>;
+              all: (query: unknown) => Promise<{ name: string }[]>;
+            };
+          }
+        ).drizzle;
+        const existingTeamColumns = await drizzleDb.all(
+          sql`PRAGMA table_info('teams');`,
+        );
+        if (!existingTeamColumns.some((column) => column.name === 'logo_id')) {
+          await drizzleDb.run(
+            sql`ALTER TABLE \`teams\` ADD \`logo_id\` integer REFERENCES media(id);`,
+          );
+        }
+
+        if (!teamVenueMediaMigration) {
+          throw new Error('Missing team_venue_media migration');
+        }
+        await teamVenueMediaMigration.up({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+
+        const teamColumns = await drizzleDb.all(
+          sql`PRAGMA table_info('teams');`,
+        );
+        const venueColumns = await drizzleDb.all(
+          sql`PRAGMA table_info('venues');`,
+        );
+        expect(
+          teamColumns.filter(({ name }) => name === 'logo_id'),
+        ).toHaveLength(1);
+        expect(
+          venueColumns.filter(({ name }) => name === 'image_id'),
+        ).toHaveLength(1);
+
+        await teamVenueMediaMigration.down({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+        const remainingTeamColumns = await drizzleDb.all(
+          sql`PRAGMA table_info('teams');`,
+        );
+        const remainingVenueColumns = await drizzleDb.all(
+          sql`PRAGMA table_info('venues');`,
+        );
+        expect(
+          remainingTeamColumns.some(({ name }) => name === 'logo_id'),
+        ).toBe(true);
+        expect(
+          remainingVenueColumns.some(({ name }) => name === 'image_id'),
+        ).toBe(false);
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
+
+  it(
+    'repairs a missing team-player relation table without removing relation data on rollback',
+    async () => {
+      const directory = mkdtempSync(
+        join(tmpdir(), 'goldgetters-payload-teams-relations-'),
+      );
+      const databaseUri = `file:${join(directory, 'payload.db')}`;
+      const repairMigration = migrations.find(
+        ({ name }) => name === '20261222_150000_repair_teams_relations',
+      );
+      const migrationIndex = migrations.findIndex(
+        ({ name }) => name === '20261222_150000_repair_teams_relations',
+      );
+
+      vi.stubEnv('DATABASE_URI', databaseUri);
+      vi.stubEnv('PAYLOAD_SECRET', 'test-secret');
+      vi.stubEnv('PAYLOAD_MIGRATING', 'true');
+      vi.resetModules();
+
+      try {
+        const { getPayload } = await import('payload');
+        const { default: config } = await import('../payload.config');
+        const { sql } = await import('@payloadcms/db-sqlite');
+        const payload = await getPayload({ config, key: directory });
+        await payload.db.migrate({
+          migrations: migrationBatch(0, migrationIndex),
+        });
+
+        const drizzleDb = (
+          payload.db as unknown as {
+            drizzle: {
+              run: (query: unknown) => Promise<unknown>;
+              all: <Row extends Record<string, unknown>>(
+                query: unknown,
+              ) => Promise<Row[]>;
+            };
+          }
+        ).drizzle;
+        await drizzleDb.run(sql`DROP TABLE \`teams_rels\`;`);
+
+        if (!repairMigration) {
+          throw new Error('Missing repair_teams_relations migration');
+        }
+        await repairMigration.up({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+        // The repair must be safe to run again on a database that already has
+        // the relation table, for example after a partially applied repair.
+        await repairMigration.up({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+
+        const repairedTables = await drizzleDb.all<{ name: string }>(
+          sql`SELECT \`name\` FROM \`sqlite_master\` WHERE \`type\` = 'table' AND \`name\` = 'teams_rels';`,
+        );
+        expect(repairedTables).toHaveLength(1);
+        const repairedIndexes = await drizzleDb.all<{ name: string }>(
+          sql`SELECT \`name\` FROM \`sqlite_master\` WHERE \`type\` = 'index' AND \`name\` IN ('teams_rels_order_idx', 'teams_rels_parent_idx', 'teams_rels_path_idx', 'teams_rels_players_id_idx');`,
+        );
+        expect(repairedIndexes.map(({ name }) => name).sort()).toEqual([
+          'teams_rels_order_idx',
+          'teams_rels_parent_idx',
+          'teams_rels_path_idx',
+          'teams_rels_players_id_idx',
+        ]);
+
+        await repairMigration.down({
+          db: drizzleDb as never,
+          payload,
+          req: {} as never,
+        });
+        const tablesAfterRollback = await drizzleDb.all<{ name: string }>(
+          sql`SELECT \`name\` FROM \`sqlite_master\` WHERE \`type\` = 'table' AND \`name\` = 'teams_rels';`,
+        );
+        expect(tablesAfterRollback).toHaveLength(1);
+        await payload.db.destroy?.();
+      } finally {
+        vi.unstubAllEnvs();
+        rmSync(directory, { force: true, recursive: true });
+      }
+    },
+    migrationTestTimeout,
+  );
+
+  it(
     'applies the complete migration batch',
     () => {
       const directory = mkdtempSync(join(tmpdir(), 'goldgetters-payload-'));

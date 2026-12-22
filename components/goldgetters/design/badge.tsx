@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 type GoldgettersBadgeProps = React.ComponentProps<typeof Badge> & {
-  tone?: 'gold' | 'primary' | 'subtle' | 'neutral';
+  tone?: 'gold' | 'primary' | 'subtle' | 'neutral' | 'success' | 'muted';
 };
 
 const toneClasses = {
@@ -11,6 +11,8 @@ const toneClasses = {
   primary: 'bg-primary text-primary-foreground',
   subtle: 'border border-border bg-brand-surface-subtle text-brand-copy',
   neutral: 'bg-brand-surface-subtle text-brand-ink',
+  success: 'bg-brand-success text-brand-success-foreground',
+  muted: 'bg-brand-surface-subtle text-brand-copy',
 };
 
 export function GoldgettersBadge({
@@ -27,5 +29,31 @@ export function GoldgettersBadge({
       )}
       {...props}
     />
+  );
+}
+
+type MatchOutcome = 'W' | 'G' | 'V';
+
+function getOutcomeClass(outcome: MatchOutcome): string {
+  switch (outcome) {
+    case 'W':
+      return 'bg-brand-success text-brand-success-foreground';
+    case 'G':
+      return 'bg-brand-gold-tint text-brand-gold-tint-foreground';
+    case 'V':
+      return 'bg-brand-surface-subtle text-brand-copy';
+  }
+}
+
+export function MatchResultBadge({ outcome }: { outcome: MatchOutcome }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex size-6 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-semibold leading-none',
+        getOutcomeClass(outcome),
+      )}
+    >
+      {outcome}
+    </span>
   );
 }

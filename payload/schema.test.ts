@@ -32,6 +32,9 @@ describe('Payload schema setup', () => {
       '20261213_184630_native_media_image_sizes',
       '20261219_115000_player_team_profile_fields',
       '20261220_230000_remove_player_photo_suppression',
+      '20261221_120941_team_venue_media',
+      '20261222_130100_league_logo_media',
+      '20261222_150000_repair_teams_relations',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));

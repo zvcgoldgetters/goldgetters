@@ -5,8 +5,10 @@ import {
   hideFromAdminUnlessRoles,
   isDirector,
 } from '../access/roles';
-import { slugField } from './shared';
+import { relationship, slugField } from './shared';
 import {
+  revalidateMatchesAfterChange,
+  revalidateMatchesAfterDelete,
   revalidateStatisticsAfterChange,
   revalidateStatisticsAfterDelete,
 } from './revalidation';
@@ -28,9 +30,16 @@ export const Leagues: CollectionConfig = {
     slugField('name'),
     { name: 'type', type: 'text' },
     { name: 'website', type: 'text' },
+    relationship('logo', 'media'),
   ],
   hooks: {
-    afterChange: [revalidateStatisticsAfterChange],
-    afterDelete: [revalidateStatisticsAfterDelete],
+    afterChange: [
+      revalidateStatisticsAfterChange,
+      revalidateMatchesAfterChange,
+    ],
+    afterDelete: [
+      revalidateStatisticsAfterDelete,
+      revalidateMatchesAfterDelete,
+    ],
   },
 };

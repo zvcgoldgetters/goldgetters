@@ -17,11 +17,35 @@ function propertyValue(data: unknown, property: string): unknown {
   return (data as Record<string, unknown>)[property];
 }
 
+function collectionHasField(
+  payload: unknown,
+  collectionSlug: string,
+  fieldName: string,
+): boolean {
+  const collections = propertyValue(payload, 'collections');
+  const collection = propertyValue(collections, collectionSlug);
+  const config = propertyValue(collection, 'config');
+
+  function containsField(fields: unknown): boolean {
+    return (
+      Array.isArray(fields) &&
+      fields.some((field) => {
+        if (propertyValue(field, 'name') === fieldName) {
+          return true;
+        }
+        return containsField(propertyValue(field, 'fields'));
+      })
+    );
+  }
+
+  return containsField(propertyValue(config, 'fields'));
+}
+
 /**
  * Public media delivery is limited to generated responsive variants that are
- * referenced by a published News or Albums record, an active/reserve Player
- * portrait, or a public Team image/logo/kit asset. Originals, unreferenced
- * files, and non-image uploads remain editorial-only.
+ * referenced by published News/Albums, an active/reserve player, any public
+ * team, or a venue used by a match. Originals, unreferenced files, and
+ * non-image uploads remain editorial-only.
  */
 export const readPublishedMedia: Access = async ({
   data,
@@ -70,74 +94,122 @@ export const readPublishedMedia: Access = async ({
     return false;
   }
 
-  const [publishedNews, publishedAlbums, squadPlayers, publicTeams] =
-    await Promise.all([
-      req.payload.find({
-        collection: 'news',
-        depth: 0,
-        draft: false,
-        limit: 1,
-        overrideAccess: true,
-        pagination: false,
-        select: { title: true },
-        where: {
-          and: [
-            { _status: { equals: 'published' } },
-            { image: { equals: mediaId } },
-          ],
-        },
-      }),
-      req.payload.find({
-        collection: 'albums',
-        depth: 0,
-        draft: false,
-        limit: 1,
-        overrideAccess: true,
-        pagination: false,
-        select: { title: true },
-        where: {
-          and: [
-            { _status: { equals: 'published' } },
-            { photos: { contains: mediaId } },
-          ],
-        },
-      }),
-      req.payload.find({
-        collection: 'players',
-        depth: 0,
-        limit: 1,
-        overrideAccess: true,
-        pagination: false,
-        select: { name: true },
-        where: {
-          and: [
-            { status: { in: ['active', 'reserve'] } },
-            { photo: { equals: mediaId } },
-          ],
-        },
-      }),
-      req.payload.find({
-        collection: 'teams',
-        depth: 0,
-        limit: 1,
-        overrideAccess: true,
-        pagination: false,
-        select: { name: true },
-        where: {
-          or: [
-            { image: { equals: mediaId } },
-            { logo: { equals: mediaId } },
-            { kitImage: { equals: mediaId } },
-          ],
-        },
-      }),
-    ]);
+  const playersHavePhotos = collectionHasField(req.payload, 'players', 'photo');
+  const teamImageFields = ['image', 'logo', 'kitImage'].filter((field) =>
+    collectionHasField(req.payload, 'teams', field),
+  );
+  const leaguesHaveLogos = collectionHasField(req.payload, 'leagues', 'logo');
+  const [
+    publishedNews,
+    publishedAlbums,
+    squadPlayers,
+    matchingTeams,
+    matchingLeagues,
+    matchingVenues,
+  ] = await Promise.all([
+    req.payload.find({
+      collection: 'news',
+      depth: 0,
+      draft: false,
+      limit: 1,
+      overrideAccess: true,
+      pagination: false,
+      select: { title: true },
+      where: {
+        and: [
+          { _status: { equals: 'published' } },
+          { image: { equals: mediaId } },
+        ],
+      },
+    }),
+    req.payload.find({
+      collection: 'albums',
+      depth: 0,
+      draft: false,
+      limit: 1,
+      overrideAccess: true,
+      pagination: false,
+      select: { title: true },
+      where: {
+        and: [
+          { _status: { equals: 'published' } },
+          { photos: { contains: mediaId } },
+        ],
+      },
+    }),
+    playersHavePhotos
+      ? req.payload.find({
+          collection: 'players',
+          depth: 0,
+          limit: 1,
+          overrideAccess: true,
+          pagination: false,
+          select: { name: true },
+          where: {
+            and: [
+              { status: { in: ['active', 'reserve'] } },
+              { photo: { equals: mediaId } },
+            ],
+          },
+        })
+      : Promise.resolve({ docs: [] }),
+    teamImageFields.length > 0
+      ? req.payload.find({
+          collection: 'teams',
+          depth: 0,
+          limit: 1,
+          overrideAccess: true,
+          pagination: false,
+          select: { name: true },
+          where: {
+            or: teamImageFields.map((field) => ({
+              [field]: { equals: mediaId },
+            })),
+          },
+        })
+      : Promise.resolve({ docs: [] }),
+    leaguesHaveLogos
+      ? req.payload.find({
+          collection: 'leagues',
+          depth: 0,
+          limit: 1,
+          overrideAccess: true,
+          pagination: false,
+          select: { name: true },
+          where: { logo: { equals: mediaId } },
+        })
+      : Promise.resolve({ docs: [] }),
+    req.payload.find({
+      collection: 'venues',
+      depth: 0,
+      limit: 100,
+      overrideAccess: true,
+      pagination: false,
+      select: { name: true },
+      where: { image: { equals: mediaId } },
+    }),
+  ]);
 
+  const venueIds = matchingVenues.docs.map((venue) => venue.id);
+  const matchesUsingVenues =
+    venueIds.length > 0
+      ? await req.payload.find({
+          collection: 'matches',
+          depth: 0,
+          limit: 1,
+          overrideAccess: true,
+          pagination: false,
+          select: { title: true },
+          where: { venue: { in: venueIds } },
+        })
+      : { docs: [] };
   if (
     publishedNews.docs.length === 0 &&
     publishedAlbums.docs.length === 0 &&
     squadPlayers.docs.length === 0 &&
-    publicTeams.docs.length === 0
+    matchingTeams.docs.length === 0 &&
+    matchingLeagues.docs.length === 0 &&
+    matchesUsingVenues.docs.length === 0
   ) {
     return false;
   }

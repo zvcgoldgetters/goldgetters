@@ -65,7 +65,7 @@ This document contains schema metadata only; no source row values or secrets are
 | `ploeg`            | `field_ploeg_contact`              | `text`                    |           1 |          yes | text                                   |
 | `ploeg`            | `field_ploeg_email`                | `email`                   |           1 |          yes | email                                  |
 | `ploeg`            | `field_ploeg_image`                | `image`                   |           1 |          yes | upload (media)                         |
-| `ploeg`            | `field_ploeg_logo`                 | `image`                   |           1 |          yes | upload (media)                         |
+| `ploeg`            | `field_ploeg_logo`                 | `image`                   |           1 |          yes | `Teams.logo` media relationship        |
 | `ploeg`            | `field_ploeg_telefoon`             | `text`                    |           1 |          yes | text                                   |
 | `ploeg`            | `field_ploeg_website`              | `link_field`              |           1 |          yes | text or group (review URL/title)       |
 | `seizoen`          | `field_grafiek_klassement`         | `text_long`               |           1 |           no | textarea                               |
@@ -107,8 +107,24 @@ This document contains schema metadata only; no source row values or secrets are
 | `zaal`             | `field_zaal_adres`                 | `embed_gmap`              |           1 |          yes | review source type                     |
 | `zaal`             | `field_zaal_id`                    | `number_integer`          |           1 |           no | review source type                     |
 | `zaal`             | `field_zaal_id_ligazemst`          | `number_integer`          |           1 |           no | review source type                     |
-| `zaal`             | `field_zaal_image`                 | `image`                   |           1 |          yes | upload (media)                         |
+| `zaal`             | `field_zaal_image`                 | `image`                   |           1 |          yes | `Venues.image` media relationship      |
 | `zaal`             | `field_zaal_website`               | `link_field`              |           1 |          yes | text or group (review URL/title)       |
+
+## Team logo and venue image references
+
+Team logos and venue images are extracted as file-ID references (`fid`) and
+resolved through the same stable Drupal file-to-Payload media mapping used by
+other migrated images. The importer accepts the reference entity projections
+through `--teams` and `--venues`. Missing or ambiguous file mappings are
+reported as unresolved and the content record is skipped; they are never
+silently cleared. Existing editor-selected logo/image relationships are
+preserved on re-import. Public delivery is limited to generated image variants
+for media attached to a team or venue referenced by a match; the original file
+and unrelated uploads remain private behind the application-controlled route.
+
+The extractor records references only. It does not fetch files, import media,
+or change production data. Source asset availability and per-record mapping
+must be checked during a private dry run and reconciliation.
 
 ## Reference candidates
 

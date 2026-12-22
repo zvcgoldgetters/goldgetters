@@ -56,6 +56,19 @@ describe('AlbumLightbox focus management', () => {
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
+  it('navigates with the visible previous and next controls', () => {
+    render(<LightboxHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open galerij' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Volgende' }));
+    expect(screen.getByRole('img', { name: 'Foto twee' })).toBeTruthy();
+    expect(screen.getByText('2 / 2')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Vorige' }));
+    expect(screen.getByRole('img', { name: 'Foto een' })).toBeTruthy();
+    expect(screen.getByText('1 / 2')).toBeTruthy();
+  });
+
   it('constrains the dialog and portrait image height so header and footer controls stay visible', () => {
     render(<LightboxHarness />);
     fireEvent.click(screen.getByRole('button', { name: 'Open galerij' }));

@@ -12,6 +12,8 @@ import {
 } from '../access/roles';
 import { relationship } from './shared';
 import {
+  revalidateMatchesAfterChange,
+  revalidateMatchesAfterDelete,
   revalidateStatisticsAfterChange,
   revalidateStatisticsAfterDelete,
 } from './revalidation';
@@ -180,7 +182,13 @@ export const Matches: CollectionConfig = {
     },
   ],
   hooks: {
-    afterChange: [revalidateStatisticsAfterChange],
-    afterDelete: [revalidateStatisticsAfterDelete],
+    afterChange: [
+      revalidateStatisticsAfterChange,
+      revalidateMatchesAfterChange,
+    ],
+    afterDelete: [
+      revalidateStatisticsAfterDelete,
+      revalidateMatchesAfterDelete,
+    ],
   },
 };
