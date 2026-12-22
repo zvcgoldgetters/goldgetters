@@ -80,7 +80,7 @@ describe('NewsArticle', () => {
     ).toBe('/nieuws/bekerloting-bekend');
   });
 
-  it('omits date/author metadata when absent and falls back to club name', () => {
+  it('omits unavailable date and author metadata', () => {
     const { rerender } = render(
       <NewsArticle
         article={{
@@ -99,7 +99,7 @@ describe('NewsArticle', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Zonder metadata' }),
     ).toBeTruthy();
-    expect(screen.getByText('ZVC Goldgetters')).toBeTruthy();
+    expect(screen.queryByText('ZVC Goldgetters')).toBeNull();
 
     rerender(
       <NewsArticle
@@ -116,6 +116,6 @@ describe('NewsArticle', () => {
       />,
     );
 
-    expect(screen.getByText('Redactie')).toBeTruthy();
+    expect(screen.getByText('Door Redactie')).toBeTruthy();
   });
 });
