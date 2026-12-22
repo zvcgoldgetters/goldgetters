@@ -13,6 +13,7 @@ import {
 import {
   MatchCardDot,
   MatchCenteredTimeline,
+  MatchCenteredTimelineDivider,
   MatchCenteredTimelineRow,
   MatchEmptyStateRow,
   MatchMetaBar,
@@ -550,6 +551,26 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
     match.appearances.map((player) => [player.name, player.image ?? null]),
   );
   const timelineEntries = buildTimelineEntries(match.events, opponentName);
+  const firstHalfEntries = timelineEntries.filter(
+    (entry) => entry.event.minute !== null && entry.event.minute <= 25,
+  );
+  const secondHalfEntries = timelineEntries.filter(
+    (entry) => entry.event.minute === null || entry.event.minute > 25,
+  );
+  const showHalfTimeDivider =
+    firstHalfEntries.length > 0 &&
+    secondHalfEntries.some((entry) => entry.event.minute !== null);
+  const halfTimeScore = firstHalfEntries.reduce(
+    (acc, entry) => {
+      if (entry.event.eventType !== 'goal') {
+        return acc;
+      }
+      return entry.side === 'left'
+        ? { ...acc, home: acc.home + 1 }
+        : { ...acc, away: acc.away + 1 };
+    },
+    { home: 0, away: 0 },
+  );
   const cardEvents = match.events.filter(
     (event) =>
       event.eventType === 'yellow-card' || event.eventType === 'red-card',
@@ -697,7 +718,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                           />
                         }
                       >
-                        {timelineEntries.map((entry) => (
+                        {firstHalfEntries.map((entry) => (
                           <MatchCenteredTimelineRow
                             key={entry.event.id}
                             side={entry.side}
@@ -709,6 +730,28 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                             cardTone={entry.cardTone}
                           />
                         ))}
+                        {showHalfTimeDivider ? (
+                          <MatchCenteredTimelineDivider
+                            label={`Rust ${halfTimeScore.home} - ${halfTimeScore.away}`}
+                          />
+                        ) : null}
+                        {secondHalfEntries.map((entry) => (
+                          <MatchCenteredTimelineRow
+                            key={entry.event.id}
+                            side={entry.side}
+                            minute={entry.event.minute}
+                            runningScore={entry.runningScore}
+                            avatar={getTimelineAvatar(entry, playerImageByName)}
+                            label={entry.label}
+                            sublabel={entry.sublabel}
+                            cardTone={entry.cardTone}
+                          />
+                        ))}
+                        {hasScore ? (
+                          <MatchCenteredTimelineDivider
+                            label={`Eindstand ${match.homeScore} - ${match.awayScore}`}
+                          />
+                        ) : null}
                       </MatchCenteredTimeline>
                     )}
                   </GoldgettersCardContent>
