@@ -13,7 +13,7 @@ import gzip
 import json
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from extract_drupal_reference_entities import (
@@ -137,7 +137,10 @@ def _parse_match_date(raw: str) -> str:
 
 def extract_matches(
     dump: bytes | str,
+    *,
+    today: date | None = None,
 ) -> tuple[list[dict[str, object]], dict[str, object]]:
+    reference_date = today if today is not None else datetime.now(timezone.utc).date()
     dump_bytes = dump.encode("utf-8") if isinstance(dump, str) else dump
     columns, rows = _collect_match_tables(dump_bytes)
     for table in NEEDED_TABLES:
@@ -241,10 +244,21 @@ def extract_matches(
                 "reason": "postponed_and_forfeit" if is_postponed else "forfeit",
             })
             continue
+        home_team_raw = (ref_maps["homeTeam"].get(nid) or "").strip()
+        away_team_raw = (ref_maps["awayTeam"].get(nid) or "").strip()
+        is_same_team_training = bool(home_team_raw and away_team_raw and home_team_raw == away_team_raw)
         if is_postponed:
             status = "postponed"
         elif home_score is not None and away_score is not None:
             status = "played"
+        elif (
+            home_score is None
+            and away_score is None
+            and not is_same_team_training
+            and not any(word in title.lower() for word in ("training", "tornooi", "tournament"))
+            and datetime.fromisoformat(date_iso.replace("Z", "+00:00")).date() < reference_date
+        ):
+            status = "cancelled"
         else:
             status = "scheduled"
         status_counts[status] = status_counts.get(status, 0) + 1

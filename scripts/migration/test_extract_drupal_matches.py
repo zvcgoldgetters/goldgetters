@@ -3,6 +3,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 from extract_drupal_matches import extract_matches
@@ -147,7 +148,7 @@ INSERT INTO `cache_page` VALUES ('k','\x1f\x8b\x08\x00\xff\xfe');
 
 class ExtractDrupalMatchesTests(unittest.TestCase):
     def test_extracts_published_matches_skips_unpublished_and_binary_blobs(self):
-        records, report = extract_matches(FIXTURE_SQL)
+        records, report = extract_matches(FIXTURE_SQL, today=date(2025, 9, 10))
         self.assertEqual(len(records), 2)
         self.assertEqual(report["skipped_unpublished_count"], 1)
         self.assertEqual(report["status_counts"], {"played": 1, "scheduled": 1})
@@ -174,6 +175,42 @@ class ExtractDrupalMatchesTests(unittest.TestCase):
             },
         )
         self.assertEqual(records[1]["data"]["status"], "scheduled")
+
+    def test_past_no_score_matches_are_cancelled_unless_postponed(self):
+        records, report = extract_matches(FIXTURE_SQL, today=date(2025, 9, 18))
+        self.assertEqual(report["status_counts"], {"played": 1, "cancelled": 1})
+        self.assertEqual(records[1]["data"]["status"], "cancelled")
+
+        # Match date equal to today remains scheduled.
+        records_same_day, _ = extract_matches(FIXTURE_SQL, today=date(2025, 9, 17))
+        self.assertEqual(records_same_day[1]["data"]["status"], "scheduled")
+
+        # Postponed past no-score match remains postponed.
+        postponed = b"INSERT INTO `field_data_field_wedstrijd_uitgesteld` VALUES ('node','wedstrijd',0,100,'und',0,0)"
+        postponed_101 = postponed + b",('node','wedstrijd',0,101,'und',0,1)"
+        records_postponed, _ = extract_matches(
+            FIXTURE_SQL.replace(postponed, postponed_101),
+            today=date(2025, 9, 18),
+        )
+        self.assertEqual(records_postponed[1]["data"]["status"], "postponed")
+
+        # Past training and tournament entries without a score remain scheduled.
+        for label in (b"Training", b"Tornooi", b"Tournament"):
+            with self.subTest(label=label):
+                records_non_cancelled, _ = extract_matches(
+                    FIXTURE_SQL.replace(b"Scheduled Match", label),
+                    today=date(2025, 9, 18),
+                )
+                self.assertEqual(records_non_cancelled[1]["data"]["status"], "scheduled")
+
+        # Past match with the same home and away team is treated as training.
+        away_insert = b"INSERT INTO `field_data_field_wedstrijd_bezoekers` VALUES ('node','wedstrijd',0,100,'und',0,41)"
+        away_same_team = away_insert + b",('node','wedstrijd',0,101,'und',0,40)"
+        records_same_team, _ = extract_matches(
+            FIXTURE_SQL.replace(away_insert, away_same_team),
+            today=date(2025, 9, 18),
+        )
+        self.assertEqual(records_same_team[1]["data"]["status"], "scheduled")
 
     def test_postponed_and_forfeit_cases_are_reported(self):
         postponed = b"INSERT INTO `field_data_field_wedstrijd_uitgesteld` VALUES ('node','wedstrijd',0,100,'und',0,0)"
