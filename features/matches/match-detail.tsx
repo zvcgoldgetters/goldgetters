@@ -16,7 +16,11 @@ import {
   MatchCenteredTimelineDivider,
   MatchCenteredTimelineRow,
   MatchEmptyStateRow,
+  MatchLeagueLogo,
   MatchMetaBar,
+  MatchMetaDate,
+  MatchMetaSeparator,
+  MatchMetaVenueLink,
   MatchOutcomeBar,
   MatchPlayerChip,
   MatchScoreboard,
@@ -414,7 +418,7 @@ function MatchVenueSection({
     return null;
   }
   return (
-    <MatchVenueAside aria-labelledby="match-venue-heading">
+    <MatchVenueAside id="locatie" aria-labelledby="match-venue-heading">
       <GoldgettersStack gap="sm">
         <GoldgettersCard variant="flushWarm">
           <MediaFrame
@@ -643,6 +647,64 @@ function MatchTimelineSection({
   );
 }
 
+function renderLeagueMeta(match: PublicMatchDetail) {
+  if (match.leagueLogo) {
+    return (
+      <MatchLeagueLogo
+        src={match.leagueLogo.src}
+        alt={match.leagueLogo.alt || match.leagueName || 'Liga'}
+        title={match.leagueName ?? match.leagueLogo.alt}
+      />
+    );
+  }
+  if (match.leagueName) {
+    return (
+      <BodyText size="detail" tone="muted">
+        {match.leagueName}
+      </BodyText>
+    );
+  }
+  return null;
+}
+
+function MatchScoreboardMeta({
+  match,
+  formattedDate,
+}: {
+  match: PublicMatchDetail;
+  formattedDate: string;
+}) {
+  const leagueNode = renderLeagueMeta(match);
+  return (
+    <MatchMetaBar>
+      {leagueNode}
+      {match.leagueName && match.seasonName ? <MatchMetaSeparator /> : null}
+      {match.seasonName ? (
+        <BodyText size="detail" tone="muted">
+          {match.seasonName}
+        </BodyText>
+      ) : null}
+      {match.leagueName || match.seasonName ? <MatchMetaSeparator /> : null}
+      <MatchMetaDate>
+        <time dateTime={match.date}>{formattedDate}</time>
+      </MatchMetaDate>
+      {match.venue?.name ? (
+        <>
+          <MatchMetaSeparator />
+          <MatchMetaVenueLink
+            href="#locatie"
+            aria-label={`Locatie: ${match.venue.name}`}
+            title={`Locatie: ${match.venue.name}`}
+          >
+            <MapPin size={14} aria-hidden="true" />
+            {match.venue.name}
+          </MatchMetaVenueLink>
+        </>
+      ) : null}
+    </MatchMetaBar>
+  );
+}
+
 export function MatchDetail({ match }: { match: PublicMatchDetail }) {
   const hasScore = match.homeScore !== null && match.awayScore !== null;
   const homeName = match.homeTeamName ?? 'Thuisploeg';
@@ -725,9 +787,11 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                         {outcome ? (
                           <MatchResultBadge outcome={outcome} />
                         ) : null}
-                        <GoldgettersBadge tone={hasScore ? 'gold' : 'subtle'}>
-                          {hasScore ? 'Eindstand' : 'Gepland'}
-                        </GoldgettersBadge>
+                        {!hasScore ? (
+                          <GoldgettersBadge tone="subtle">
+                            Gepland
+                          </GoldgettersBadge>
+                        ) : null}
                       </GoldgettersToolbarGroup>
                     </MatchScoreboardCenter>
 
@@ -746,26 +810,10 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                     </MatchScoreboardSide>
                   </MatchScoreboard>
 
-                  <MatchMetaBar>
-                    {match.leagueName ? (
-                      <GoldgettersBadge tone="gold">
-                        Competitie · {match.leagueName}
-                      </GoldgettersBadge>
-                    ) : null}
-                    {match.seasonName ? (
-                      <GoldgettersBadge tone="subtle">
-                        {match.seasonName}
-                      </GoldgettersBadge>
-                    ) : null}
-                    <MonoText>
-                      <time dateTime={match.date}>{formattedDate}</time>
-                    </MonoText>
-                    {match.venue?.name ? (
-                      <BodyText size="detail" tone="muted">
-                        {match.venue.name}
-                      </BodyText>
-                    ) : null}
-                  </MatchMetaBar>
+                  <MatchScoreboardMeta
+                    match={match}
+                    formattedDate={formattedDate}
+                  />
                 </GoldgettersStack>
               </GoldgettersCardContent>
             </GoldgettersCard>

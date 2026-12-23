@@ -430,7 +430,7 @@ async function findPublicMatchByIdDirect(
     resolveNameMap(client, 'teams', teamIds),
     resolveTeamImageMap(client, teamIds),
     resolveNameMap(client, 'seasons', seasonId !== null ? [seasonId] : []),
-    resolveNameMap(client, 'leagues', leagueId !== null ? [leagueId] : []),
+    resolveLeagueDetailsMap(client, leagueId !== null ? [leagueId] : []),
     venueId !== null
       ? withTransientRetry(() =>
           client.find({
@@ -572,7 +572,8 @@ async function findPublicMatchByIdDirect(
     homeScore: toFiniteNumberOrNull(doc.homeScore),
     awayScore: toFiniteNumberOrNull(doc.awayScore),
     seasonName: lookupName(seasonsById, doc.season),
-    leagueName: lookupName(leaguesById, doc.league),
+    leagueName: leagueId !== null ? leaguesById[String(leagueId)].name : null,
+    leagueLogo: leagueId !== null ? leaguesById[String(leagueId)].logo : null,
     venueName,
     venue,
     venueImage: venue?.image ?? null,

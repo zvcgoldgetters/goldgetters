@@ -455,7 +455,10 @@ describe('MatchDetail', () => {
       }),
     ).toBeTruthy();
     expect(screen.getAllByText('4 – 2').length).toBeGreaterThan(0);
-    expect(screen.getByText('Eindstand')).toBeTruthy();
+    expect(screen.queryByText('Eindstand')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Locatie: Sporthal Centrum' }),
+    ).toBeTruthy();
     expect(screen.getAllByText('Sporthal Centrum').length).toBeGreaterThan(0);
     expect(screen.getByText('Kerkstraat 1, 9300 Aalst')).toBeTruthy();
     expect(

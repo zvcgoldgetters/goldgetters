@@ -40,7 +40,7 @@ const containerVariants: Record<MediaFrameVariant, string> = {
   teamHero: 'h-72 w-full',
   portrait: 'h-56 w-full',
   crest:
-    'size-16 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle p-1',
+    'size-16 shrink-0 rounded-full border border-brand-border bg-brand-surface p-1.5',
   crestSmall:
     'size-6 shrink-0 rounded-sm border border-brand-border bg-brand-surface-subtle',
   crestAvatar:
@@ -60,7 +60,7 @@ const imageVariants: Record<MediaFrameVariant, string> = {
   venueHero: 'object-cover',
   teamHero: 'object-cover',
   portrait: 'object-cover object-top',
-  crest: 'object-contain p-1',
+  crest: 'object-contain p-1.5',
   crestSmall: 'object-contain p-0.5',
   crestAvatar: 'object-contain p-1',
   avatar: 'object-cover object-top',

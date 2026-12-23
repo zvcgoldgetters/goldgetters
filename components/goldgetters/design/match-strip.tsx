@@ -369,7 +369,62 @@ export function MatchMetaBar({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-brand-border pt-4 text-center text-sm text-brand-muted',
+        'flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-brand-border pt-4 text-center text-sm text-brand-muted',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatchMetaSeparator() {
+  return (
+    <span aria-hidden="true" className="text-brand-border">
+      ·
+    </span>
+  );
+}
+
+export function MatchLeagueLogo({
+  src,
+  alt,
+  title,
+}: {
+  src: string;
+  alt: string;
+  title: string;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={alt}
+      title={title}
+      className="h-5 w-auto object-contain"
+    />
+  );
+}
+
+export function MatchMetaDate({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement>) {
+  return (
+    <span
+      className={cn('text-sm text-brand-muted tabular-nums', className)}
+      {...props}
+    />
+  );
+}
+
+export function MatchMetaVenueLink({
+  className,
+  ...props
+}: React.AnchorHTMLAttributes<HTMLAnchorElement>) {
+  return (
+    <a
+      className={cn(
+        'inline-flex items-center gap-1 text-sm text-brand-muted transition-colors hover:text-brand-ink hover:underline',
         className,
       )}
       {...props}
