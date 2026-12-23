@@ -152,7 +152,7 @@ function CorePlayerCard({
         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
         variant="portrait"
       />
-      <GoldgettersCardContent spacing="compact">
+      <GoldgettersCardContent>
         <GoldgettersStack gap="sm">
           <RosterCardHeaderRow>
             <RosterCardIdentity>
