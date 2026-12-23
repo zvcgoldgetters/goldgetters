@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { ArrowRight, Handshake, Shield, Trophy } from 'lucide-react';
+import { IntroWithActionRow } from '@/components/goldgetters/design/action-menu';
 import {
   GoldgettersBadge,
   MatchResultBadge,
@@ -53,6 +54,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDate } from '@/lib/date-formatting';
+import { AgendaSubscribeMenu } from './agenda-subscribe-menu';
 import type { PublicMatchSummary } from './data';
 import {
   classifyMatchType,
@@ -543,17 +545,24 @@ export function MatchGroup({
   );
 }
 
-export function MatchesIntro() {
+export function MatchesIntro({
+  siteOrigin = 'https://goldgetters.be',
+}: {
+  siteOrigin?: string;
+}) {
   return (
-    <GoldgettersStack gap="md">
-      <SectionLabel>Kalender &amp; Uitslagen</SectionLabel>
-      <DisplayTitle asChild size="intro">
-        <h1>Wedstrijden &amp; Kalender.</h1>
-      </DisplayTitle>
-      <BodyText>
-        Bekijk de komende wedstrijden, uitslagen en sporthallen van ZVC
-        Goldgetters.
-      </BodyText>
-    </GoldgettersStack>
+    <IntroWithActionRow>
+      <GoldgettersStack gap="md">
+        <SectionLabel>Kalender &amp; Uitslagen</SectionLabel>
+        <DisplayTitle asChild size="intro">
+          <h1>Wedstrijden &amp; Kalender.</h1>
+        </DisplayTitle>
+        <BodyText>
+          Bekijk de komende wedstrijden, uitslagen en sporthallen van ZVC
+          Goldgetters.
+        </BodyText>
+      </GoldgettersStack>
+      <AgendaSubscribeMenu siteOrigin={siteOrigin} />
+    </IntroWithActionRow>
   );
 }
