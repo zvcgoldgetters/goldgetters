@@ -34,7 +34,6 @@ export const Teams: CollectionConfig = {
     { name: 'name', type: 'text', required: true },
     slugField('name'),
     relationship('league', 'leagues'),
-    relationship('players', 'players', { hasMany: true }),
     {
       name: 'contactEmail',
       type: 'email',

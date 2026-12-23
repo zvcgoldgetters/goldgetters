@@ -84,7 +84,6 @@ describe('team roster and birthDate field-level access', () => {
         data: {
           name: 'Zander Without Number',
           status: 'active',
-          team: team.id,
           user: memberUser.id,
           birthDate: '1994-05-12',
         },
@@ -97,7 +96,6 @@ describe('team roster and birthDate field-level access', () => {
           name: 'Bram Ten',
           status: 'active',
           shirtNumber: 10,
-          team: team.id,
           birthDate: '1991-11-03',
         },
         overrideAccess: true,
@@ -109,7 +107,6 @@ describe('team roster and birthDate field-level access', () => {
           name: 'Arne Four',
           status: 'active',
           shirtNumber: 4,
-          team: team.id,
         },
         overrideAccess: true,
       });
@@ -169,7 +166,7 @@ describe('team roster and birthDate field-level access', () => {
           initials: 'AF',
           status: 'active',
           shirtNumber: 4,
-          teamName: 'ZVC Goldgetters A',
+          teamName: 'Goldgetters',
           ...emptyProfile,
         },
         {
@@ -177,7 +174,7 @@ describe('team roster and birthDate field-level access', () => {
           initials: 'BT',
           status: 'active',
           shirtNumber: 10,
-          teamName: 'ZVC Goldgetters A',
+          teamName: 'Goldgetters',
           ...emptyProfile,
         },
         {
@@ -185,7 +182,7 @@ describe('team roster and birthDate field-level access', () => {
           initials: 'ZN',
           status: 'active',
           shirtNumber: null,
-          teamName: 'ZVC Goldgetters A',
+          teamName: 'Goldgetters',
           ...emptyProfile,
         },
       ]);
@@ -198,7 +195,7 @@ describe('team roster and birthDate field-level access', () => {
           initials: 'RR',
           status: 'reserve',
           shirtNumber: 21,
-          teamName: null,
+          teamName: 'Goldgetters',
           ...emptyProfile,
         },
       ]);

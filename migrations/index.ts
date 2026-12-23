@@ -22,6 +22,7 @@ import * as migration_20261219_115000_player_team_profile_fields from './2026121
 import * as migration_20261221_120941_team_venue_media from './20261221_120941_team_venue_media';
 import * as migration_20261222_130100_league_logo_media from './20261222_130100_league_logo_media';
 import * as migration_20261222_150000_repair_teams_relations from './20261222_150000_repair_teams_relations';
+import * as migration_20261223_130000_remove_player_team_relationship from './20261223_130000_remove_player_team_relationship';
 
 export const migrations = [
   {
@@ -143,5 +144,10 @@ export const migrations = [
     up: migration_20261222_150000_repair_teams_relations.up,
     down: migration_20261222_150000_repair_teams_relations.down,
     name: '20261222_150000_repair_teams_relations',
+  },
+  {
+    up: migration_20261223_130000_remove_player_team_relationship.up,
+    down: migration_20261223_130000_remove_player_team_relationship.down,
+    name: '20261223_130000_remove_player_team_relationship',
   },
 ];

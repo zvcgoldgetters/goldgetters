@@ -395,10 +395,19 @@ describe('Payload importer input', () => {
       ['source_id']: 't1',
       ['target_collection']: 'teams',
     };
-    expect(
-      (await load({ name: 'Example', status: 'active' }, [reference]))
-        .records[0]?.references,
-    ).toMatchObject([{ field: 'team', sourceId: 't1' }]);
+    const loadedWithTeam = await load({ name: 'Example', status: 'active' }, [
+      reference,
+    ]);
+    expect(loadedWithTeam.records[0]?.references).toEqual([]);
+    expect(loadedWithTeam.ignoredReferences).toMatchObject([
+      {
+        collection: 'players',
+        field: 'team',
+        targetCollection: 'teams',
+        referenceSourceType: 'team',
+        referenceSourceId: 't1',
+      },
+    ]);
     expect(
       (await load({ name: 'Example', shirtNumber: 12, team: null }, []))
         .records[0]?.data,

@@ -520,8 +520,8 @@ describe('core Payload domain model', () => {
 
   it('defines the expected domain fields and select values', () => {
     const expectedFields = new Map([
-      [Players, ['name', 'user', 'team', 'status', 'shirtNumber']],
-      [Teams, ['name', 'slug', 'league', 'players', 'contactEmail']],
+      [Players, ['name', 'user', 'status', 'shirtNumber']],
+      [Teams, ['name', 'slug', 'league', 'contactEmail']],
       [
         Matches,
         [

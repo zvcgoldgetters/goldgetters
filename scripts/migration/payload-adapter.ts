@@ -350,16 +350,36 @@ async function resolveMatchEventReferences(
   return resolvedEvents;
 }
 
+function isIgnoredLegacyReference(
+  record: ImportRecord,
+  reference: SourceReference,
+): boolean {
+  return record.collection === 'players' && reference.field === 'team';
+}
+
+function stripRemovedFields(
+  record: ImportRecord,
+  data: Record<string, unknown>,
+): void {
+  if (record.collection === 'players') {
+    delete data.team;
+  }
+}
+
 async function resolveReferences(
   payload: Payload,
   req: PayloadRequest,
   record: ImportRecord,
 ) {
   const data: Record<string, unknown> = { ...record.data };
+  stripRemovedFields(record, data);
   const unresolved: SourceReference[] = [];
   const seasonTeams: number[] = [];
   const appearances: number[] = [];
-  for (const reference of record.references ?? []) {
+  const references = (record.references ?? []).filter(
+    (reference) => !isIgnoredLegacyReference(record, reference),
+  );
+  for (const reference of references) {
     const referenceMapping = await findMapping(
       payload,
       req,
