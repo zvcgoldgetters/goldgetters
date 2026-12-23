@@ -4,6 +4,7 @@ import './globals.css';
 import { GoldgettersShell } from '@/components/goldgetters/layout/shell';
 import { GoldgettersHeader } from '@/components/goldgetters/site/header';
 import { GoldgettersFooter } from '@/components/goldgetters/site/footer';
+import { ServiceWorkerRegister } from '@/components/goldgetters/site/service-worker-register';
 import { buildDefaultMetadata } from '@/lib/seo';
 
 const sans = Alata({
@@ -51,6 +52,7 @@ export default function RootLayout({
           <GoldgettersHeader />
           <main>{children}</main>
           <GoldgettersFooter />
+          <ServiceWorkerRegister />
         </GoldgettersShell>
       </body>
     </html>
