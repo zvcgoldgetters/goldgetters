@@ -611,7 +611,7 @@ describe('MatchDetail', () => {
     expect(screen.getByText('Eindstand 2 - 5')).toBeTruthy();
     expect(screen.getAllByTitle('Saiyens Antwerpen').length).toBeGreaterThan(0);
     expect(screen.getByTitle('Piet Peeters')).toBeTruthy();
-    expect(screen.getByText('–')).toBeTruthy();
+    expect(screen.getAllByText('–').length).toBeGreaterThan(0);
   });
 
   it('aligns timeline sides and scores with the scoreboard when Goldgetters play away, renders league logo, and hides empty cards', () => {

@@ -25,6 +25,7 @@ import {
   MatchPlayerChip,
   MatchScoreboard,
   MatchScoreboardCenter,
+  MatchScoreboardScore,
   MatchScoreboardSide,
   MatchScoreboardValue,
   MatchTimeline,
@@ -658,11 +659,18 @@ function MatchTimelineSection({
 function renderLeagueMeta(match: PublicMatchDetail) {
   if (match.leagueLogo) {
     return (
-      <MatchLeagueLogo
-        src={match.leagueLogo.src}
-        alt={match.leagueLogo.alt || match.leagueName || 'Liga'}
-        title={match.leagueName ?? match.leagueLogo.alt}
-      />
+      <GoldgettersToolbarGroup>
+        <MatchLeagueLogo
+          src={match.leagueLogo.src}
+          alt={match.leagueLogo.alt || match.leagueName || 'Liga'}
+          title={match.leagueName ?? match.leagueLogo.alt}
+        />
+        {match.leagueName ? (
+          <BodyText size="detail" tone="muted">
+            {match.leagueName}
+          </BodyText>
+        ) : null}
+      </GoldgettersToolbarGroup>
     );
   }
   if (match.leagueName) {
@@ -714,7 +722,6 @@ function MatchScoreboardMeta({
 }
 
 export function MatchDetail({ match }: { match: PublicMatchDetail }) {
-  const hasScore = match.homeScore !== null && match.awayScore !== null;
   const homeName = match.homeTeamName ?? 'Thuisploeg';
   const awayName = match.awayTeamName ?? 'Bezoekers';
   const isHomeGoldgetters = isGoldgettersTeam(homeName);
@@ -775,30 +782,31 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                         image={match.homeTeamImage}
                         fallbackLabel={getTeamInitials(homeName)}
                       />
-                      <GoldgettersStack gap="sm">
-                        <DisplayTitle size="panel">{homeName}</DisplayTitle>
-                        <BodyText size="detail" tone="muted">
-                          Thuisploeg
-                        </BodyText>
-                      </GoldgettersStack>
+                      <DisplayTitle size="panel">{homeName}</DisplayTitle>
                     </MatchScoreboardSide>
 
                     <MatchScoreboardCenter>
-                      <MatchScoreboardValue aria-label={heading}>
-                        {hasScore
-                          ? `${match.homeScore} – ${match.awayScore}`
-                          : 'vs'}
-                      </MatchScoreboardValue>
-                      <GoldgettersToolbarGroup>
-                        {outcome ? (
-                          <MatchResultBadge outcome={outcome} />
-                        ) : null}
-                        {!hasScore ? (
+                      {match.homeScore !== null && match.awayScore !== null ? (
+                        <MatchScoreboardScore
+                          homeScore={match.homeScore}
+                          awayScore={match.awayScore}
+                          ariaLabel={heading}
+                          badge={
+                            outcome ? (
+                              <MatchResultBadge outcome={outcome} />
+                            ) : undefined
+                          }
+                        />
+                      ) : (
+                        <>
+                          <MatchScoreboardValue aria-label={heading}>
+                            vs
+                          </MatchScoreboardValue>
                           <GoldgettersBadge tone="subtle">
                             Gepland
                           </GoldgettersBadge>
-                        ) : null}
-                      </GoldgettersToolbarGroup>
+                        </>
+                      )}
                     </MatchScoreboardCenter>
 
                     <MatchScoreboardSide align="left">
@@ -807,12 +815,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                         image={match.awayTeamImage}
                         fallbackLabel={getTeamInitials(awayName)}
                       />
-                      <GoldgettersStack gap="sm">
-                        <DisplayTitle size="panel">{awayName}</DisplayTitle>
-                        <BodyText size="detail" tone="muted">
-                          Bezoekers
-                        </BodyText>
-                      </GoldgettersStack>
+                      <DisplayTitle size="panel">{awayName}</DisplayTitle>
                     </MatchScoreboardSide>
                   </MatchScoreboard>
 
