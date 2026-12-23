@@ -139,7 +139,19 @@ function TeamCrest({
   );
 }
 
-export function NextMatchBanner({ match }: { match: PublicMatchSummary }) {
+function getMatchHref(id: string | number, seasonFilter?: string) {
+  return seasonFilter
+    ? `/wedstrijden/${id}?seizoen=${encodeURIComponent(seasonFilter)}`
+    : `/wedstrijden/${id}`;
+}
+
+export function NextMatchBanner({
+  match,
+  seasonFilter,
+}: {
+  match: PublicMatchSummary;
+  seasonFilter?: string;
+}) {
   const isHome = isGoldgettersTeam(match.homeTeamName);
   const homeName = match.homeTeamName ?? 'Thuisploeg';
   const awayName = match.awayTeamName ?? 'Uitploeg';
@@ -185,7 +197,7 @@ export function NextMatchBanner({ match }: { match: PublicMatchSummary }) {
             {isHome ? 'Thuiswedstrijd' : 'Uitwedstrijd'}
           </GoldgettersBadge>
           <InlineActionLink asChild>
-            <Link href={`/wedstrijden/${match.id}`}>
+            <Link href={getMatchHref(match.id, seasonFilter)}>
               Details
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
@@ -339,9 +351,11 @@ function MatchOutcome({ match }: { match: PublicMatchSummary }) {
 function MatchRowCard({
   match,
   showMatchOutcome,
+  seasonFilter,
 }: {
   match: PublicMatchSummary;
   showMatchOutcome: boolean;
+  seasonFilter?: string;
 }) {
   const matchType = classifyMatchType(match);
 
@@ -362,7 +376,7 @@ function MatchRowCard({
           </GoldgettersToolbarGroup>
           <DisplayTitle asChild size="detail" tone="link">
             <h3>
-              <Link href={`/wedstrijden/${match.id}`}>
+              <Link href={getMatchHref(match.id, seasonFilter)}>
                 {formatMatchTeams(match)}
               </Link>
             </h3>
@@ -386,6 +400,7 @@ export function MatchGroup({
   emptyMessage,
   matches,
   showMatchOutcome,
+  seasonFilter,
 }: {
   headingId: string;
   title: string;
@@ -393,6 +408,7 @@ export function MatchGroup({
   emptyMessage: string;
   matches: PublicMatchSummary[];
   showMatchOutcome: boolean;
+  seasonFilter?: string;
 }) {
   return (
     <section aria-labelledby={headingId}>
@@ -416,6 +432,7 @@ export function MatchGroup({
                   key={String(match.id)}
                   match={match}
                   showMatchOutcome={showMatchOutcome}
+                  seasonFilter={seasonFilter}
                 />
               ))}
             </MobileCardList>
@@ -463,7 +480,9 @@ export function MatchGroup({
                         </TableCell>
                         <TableCell>
                           {awayName ? (
-                            <TableFixtureLink href={`/wedstrijden/${match.id}`}>
+                            <TableFixtureLink
+                              href={getMatchHref(match.id, seasonFilter)}
+                            >
                               <MatchFixtureCell>
                                 <MatchTeamSide align="right">
                                   <GoldgettersTeamText
@@ -491,7 +510,9 @@ export function MatchGroup({
                               </MatchFixtureCell>
                             </TableFixtureLink>
                           ) : (
-                            <TablePrimaryLink href={`/wedstrijden/${match.id}`}>
+                            <TablePrimaryLink
+                              href={getMatchHref(match.id, seasonFilter)}
+                            >
                               {formatMatchTeams(match)}
                             </TablePrimaryLink>
                           )}

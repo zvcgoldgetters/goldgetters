@@ -59,6 +59,7 @@ import {
 } from '@/components/goldgetters/layout/toolbar';
 import type { PublicMatchDetail, PublicMatchEvent } from './data';
 import { HeadToHeadTable } from './head-to-head-collapsible';
+import { MatchesBackLink } from './matches-back-link';
 import {
   formatMatchTeams,
   getTeamInitials,
@@ -761,7 +762,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                 <BreadcrumbList>
                   <BreadcrumbItem>
                     <BreadcrumbLink asChild>
-                      <Link href={backHref}>Wedstrijden</Link>
+                      <MatchesBackLink fallbackHref={backHref} />
                     </BreadcrumbLink>
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />
