@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { MapPin } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import {
@@ -140,13 +140,19 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
     [matches],
   );
 
-  const [selectedSeason, setSelectedSeason] = useState<string>(() => {
-    if (typeof window === 'undefined') {
-      return seasons[0] ?? 'all';
+  const search = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => '',
+  );
+
+  const [manualSeason, setSelectedSeason] = useState<string | null>(null);
+
+  const selectedSeason = useMemo(() => {
+    if (manualSeason !== null) {
+      return manualSeason;
     }
-    const requestedSeason = new URLSearchParams(window.location.search).get(
-      'seizoen',
-    );
+    const requestedSeason = new URLSearchParams(search).get('seizoen');
     if (requestedSeason === 'all') {
       return 'all';
     }
@@ -157,7 +163,7 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
       return requestedSeason;
     }
     return seasons[0] ?? 'all';
-  });
+  }, [manualSeason, search, seasons, hasUnassignedSeason]);
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
 
@@ -344,7 +350,12 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
         ) : null}
       </GoldgettersToolbar>
 
-      {heroUpcomingMatch ? <NextMatchBanner match={heroUpcomingMatch} /> : null}
+      {heroUpcomingMatch ? (
+        <NextMatchBanner
+          match={heroUpcomingMatch}
+          seasonFilter={selectedSeason}
+        />
+      ) : null}
       {!heroUpcomingMatch &&
       selectedSeason !== 'all' &&
       selectedSeason !== 'unknown' ? (
@@ -367,6 +378,7 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
           emptyMessage="Geen komende wedstrijden gepland."
           matches={upcomingMatches}
           showMatchOutcome={false}
+          seasonFilter={selectedSeason}
         />
       ) : null}
 
@@ -378,6 +390,7 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
           emptyMessage="Nog geen gespeelde wedstrijden beschikbaar."
           matches={playedMatches}
           showMatchOutcome
+          seasonFilter={selectedSeason}
         />
       ) : null}
 
