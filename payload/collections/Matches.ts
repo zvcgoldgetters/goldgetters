@@ -85,7 +85,7 @@ export const Matches: CollectionConfig = {
   slug: 'matches',
   admin: {
     useAsTitle: 'title',
-    defaultColumns: ['date', 'homeTeam', 'awayTeam'],
+    defaultColumns: ['title', 'date', 'status'],
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
   },
   access: createCollectionAccess({
