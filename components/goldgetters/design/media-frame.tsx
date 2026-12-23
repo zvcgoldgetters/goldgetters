@@ -40,10 +40,8 @@ const containerVariants: Record<MediaFrameVariant, string> = {
   teamHero: 'h-72 w-full',
   portrait: 'h-56 w-full',
   crest: 'size-16 shrink-0',
-  crestSmall:
-    'size-6 shrink-0 rounded-sm border border-brand-border bg-brand-surface-subtle',
-  crestAvatar:
-    'size-8 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle',
+  crestSmall: 'size-6 shrink-0',
+  crestAvatar: 'size-8 shrink-0',
   avatar:
     'size-8 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle',
   thumbnail:
@@ -60,8 +58,8 @@ const imageVariants: Record<MediaFrameVariant, string> = {
   teamHero: 'object-cover',
   portrait: 'object-cover object-top',
   crest: 'object-contain',
-  crestSmall: 'object-contain p-0.5',
-  crestAvatar: 'object-contain p-1',
+  crestSmall: 'object-contain',
+  crestAvatar: 'object-contain',
   avatar: 'object-cover object-top',
   thumbnail: 'object-cover',
   square: 'object-contain p-3',
@@ -110,7 +108,10 @@ export function MediaFrame({
     <div
       className={cn(
         'relative isolate flex items-center justify-center overflow-hidden',
-        variant !== 'crest' && 'bg-brand-surface-subtle',
+        variant !== 'crest' &&
+          variant !== 'crestSmall' &&
+          variant !== 'crestAvatar' &&
+          'bg-brand-surface-subtle',
         containerVariants[variant],
         rounded === 'xl' && 'rounded-[20px] border border-brand-border',
         className,
