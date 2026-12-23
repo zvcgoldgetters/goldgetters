@@ -39,8 +39,7 @@ const containerVariants: Record<MediaFrameVariant, string> = {
   venueHero: 'aspect-[16/9] w-full',
   teamHero: 'h-72 w-full',
   portrait: 'h-56 w-full',
-  crest:
-    'size-16 shrink-0 rounded-full border border-brand-border bg-brand-surface p-1.5',
+  crest: 'size-16 shrink-0',
   crestSmall:
     'size-6 shrink-0 rounded-sm border border-brand-border bg-brand-surface-subtle',
   crestAvatar:
@@ -60,7 +59,7 @@ const imageVariants: Record<MediaFrameVariant, string> = {
   venueHero: 'object-cover',
   teamHero: 'object-cover',
   portrait: 'object-cover object-top',
-  crest: 'object-contain p-1.5',
+  crest: 'object-contain',
   crestSmall: 'object-contain p-0.5',
   crestAvatar: 'object-contain p-1',
   avatar: 'object-cover object-top',
@@ -110,7 +109,8 @@ export function MediaFrame({
   return (
     <div
       className={cn(
-        'relative isolate flex items-center justify-center overflow-hidden bg-brand-surface-subtle',
+        'relative isolate flex items-center justify-center overflow-hidden',
+        variant !== 'crest' && 'bg-brand-surface-subtle',
         containerVariants[variant],
         rounded === 'xl' && 'rounded-[20px] border border-brand-border',
         className,

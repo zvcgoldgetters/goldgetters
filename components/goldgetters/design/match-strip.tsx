@@ -201,6 +201,37 @@ export function MatchScoreboardValue({
   );
 }
 
+export function MatchScoreboardScore({
+  homeScore,
+  awayScore,
+  ariaLabel,
+  badge,
+}: {
+  homeScore: number;
+  awayScore: number;
+  ariaLabel: string;
+  badge?: React.ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-3 pb-1 text-center">
+      <h1
+        aria-label={ariaLabel}
+        className="col-span-3 grid grid-cols-subgrid items-center font-display text-4xl font-bold tracking-tight text-brand-ink tabular-nums md:text-5xl"
+      >
+        <span className="text-right">{homeScore}</span>
+        <span aria-hidden="true">–</span>
+        <span className="text-left">{awayScore}</span>
+        <span className="sr-only">
+          {homeScore} – {awayScore}
+        </span>
+      </h1>
+      {badge ? (
+        <div className="col-start-2 flex justify-center">{badge}</div>
+      ) : null}
+    </div>
+  );
+}
+
 export function MatchVenueAside({
   className,
   ...props
