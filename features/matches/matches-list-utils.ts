@@ -118,3 +118,10 @@ export function getVenueMapUrl(venue: {
   }
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
+
+export function buildCalendarSubscribeUrls(siteOrigin: string) {
+  const normalizedOrigin = siteOrigin.replace(/\/+$/, '');
+  const webcalUrl = `${normalizedOrigin.replace(/^https?:\/\//, 'webcal://')}/wedstrijden/kalender.ics`;
+  const googleCalendarUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
+  return { webcalUrl, googleCalendarUrl };
+}
