@@ -832,13 +832,13 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
             <GoldgettersStack gap="lg">
               <MatchVenueSection venue={match.venue} mapHref={mapHref} />
 
+              <MatchAppearancesSection appearances={match.appearances} />
+
               <MatchHeadToHeadSection
                 headToHead={headToHead}
                 headToHeadStats={headToHeadStats}
                 opponentName={opponentName}
               />
-
-              <MatchAppearancesSection appearances={match.appearances} />
             </GoldgettersStack>
 
             <GoldgettersStack gap="lg">
