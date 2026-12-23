@@ -494,7 +494,7 @@ export function MatchCenteredTimeline({
 }) {
   return (
     <div className={cn('space-y-3', className)} {...props}>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-brand-border pb-2 text-xs font-medium text-brand-muted">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-brand-border pb-2 text-sm font-medium text-brand-muted">
         <div className="flex min-w-0 items-center justify-start gap-2">
           {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
           <span className="truncate text-left" title={leftLabel}>
@@ -538,7 +538,7 @@ export function MatchCenteredTimelineRow({
   const pill = (
     <div
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2 py-1 text-xs',
+        'inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2 py-1 text-sm',
         side === 'left'
           ? 'flex-row-reverse border-brand-accent/35 bg-brand-surface-warm text-right'
           : 'flex-row border-brand-border bg-brand-surface text-left',
@@ -546,7 +546,7 @@ export function MatchCenteredTimelineRow({
     >
       {cardTone ? <MatchCardDot tone={cardTone} /> : null}
       {runningScore ? (
-        <span className="shrink-0 whitespace-nowrap rounded bg-brand-surface-subtle px-1 py-0.5 font-mono text-[11px] font-semibold text-brand-ink tabular-nums">
+        <span className="shrink-0 whitespace-nowrap rounded bg-brand-surface-subtle px-1 py-0.5 font-mono text-xs font-semibold text-brand-ink tabular-nums">
           {runningScore}
         </span>
       ) : null}
@@ -565,7 +565,7 @@ export function MatchCenteredTimelineRow({
         </span>
         {sublabel ? (
           <span
-            className="max-w-full truncate text-[11px] leading-tight text-brand-muted"
+            className="max-w-full truncate text-xs leading-tight text-brand-copy/80"
             title={sublabel}
           >
             {sublabel}
@@ -584,7 +584,7 @@ export function MatchCenteredTimelineRow({
       {...props}
     >
       <div className="flex justify-end">{side === 'left' ? pill : null}</div>
-      <span className="relative z-10 inline-flex h-6 min-w-9 items-center justify-center rounded-full border border-brand-border bg-brand-surface px-1.5 text-[11px] font-medium leading-none text-brand-muted tabular-nums">
+      <span className="relative z-10 inline-flex h-6 min-w-9 items-center justify-center rounded-full border border-brand-border bg-brand-surface px-1.5 text-xs font-medium leading-none text-brand-copy/80 tabular-nums">
         {minute !== null ? (
           <span className="relative inline-flex items-center justify-center">
             <span>{minute}</span>

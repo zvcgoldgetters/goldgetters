@@ -832,8 +832,6 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
             <GoldgettersStack gap="lg">
               <MatchVenueSection venue={match.venue} mapHref={mapHref} />
 
-              <MatchAppearancesSection appearances={match.appearances} />
-
               <MatchHeadToHeadSection
                 headToHead={headToHead}
                 headToHeadStats={headToHeadStats}
@@ -842,6 +840,8 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
             </GoldgettersStack>
 
             <GoldgettersStack gap="lg">
+              <MatchAppearancesSection appearances={match.appearances} />
+
               <MatchTimelineSection
                 timelineEntries={timelineEntries}
                 homeName={homeName}
