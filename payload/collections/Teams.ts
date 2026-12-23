@@ -16,6 +16,9 @@ import { relationship, slugField } from './shared';
 
 export const Teams: CollectionConfig = {
   slug: 'teams',
+  defaultPopulate: {
+    name: true,
+  },
   admin: {
     useAsTitle: 'name',
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
