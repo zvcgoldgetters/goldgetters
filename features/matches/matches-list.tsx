@@ -111,6 +111,17 @@ function resolveSummaryScopeLabel(
   );
 }
 
+function isUpcomingMatch(
+  match: PublicMatchSummary,
+  minTimestamp: number,
+): boolean {
+  if (match.status !== 'scheduled' && match.status !== 'postponed') {
+    return false;
+  }
+  const timestamp = Date.parse(match.date);
+  return Number.isFinite(timestamp) && timestamp >= minTimestamp;
+}
+
 export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
   const seasons = useMemo(
     () =>
@@ -169,41 +180,31 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
     );
   }, [seasonMatches, typeFilter]);
 
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const minTimestamp = startOfToday.getTime();
+
   const upcomingMatches = useMemo(
     () =>
       filteredMatches
-        .filter(
-          (match) =>
-            match.status === 'scheduled' || match.status === 'postponed',
-        )
+        .filter((match) => isUpcomingMatch(match, minTimestamp))
         .toSorted((first, second) => first.date.localeCompare(second.date)),
-    [filteredMatches],
+    [filteredMatches, minTimestamp],
   );
 
   const playedMatches = useMemo(
     () =>
       filteredMatches
-        .filter(
-          (match) => match.status === 'played' || match.status === 'cancelled',
-        )
+        .filter((match) => !isUpcomingMatch(match, minTimestamp))
         .toSorted((first, second) => second.date.localeCompare(first.date)),
-    [filteredMatches],
+    [filteredMatches, minTimestamp],
   );
 
-  const heroUpcomingMatch = useMemo(() => {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
-    const minTimestamp = startOfToday.getTime();
-    return (
-      upcomingMatches.find((match) => {
-        if (isTrainingOrPlaceholder(match)) {
-          return false;
-        }
-        const timestamp = Date.parse(match.date);
-        return Number.isFinite(timestamp) && timestamp >= minTimestamp;
-      }) ?? null
-    );
-  }, [upcomingMatches]);
+  const heroUpcomingMatch = useMemo(
+    () =>
+      upcomingMatches.find((match) => !isTrainingOrPlaceholder(match)) ?? null,
+    [upcomingMatches],
+  );
 
   const venues = useMemo(() => {
     type VenueAccumulator = {
