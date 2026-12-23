@@ -61,6 +61,7 @@ import type { PublicMatchDetail, PublicMatchEvent } from './data';
 import { HeadToHeadTable } from './head-to-head-collapsible';
 import {
   formatMatchTeams,
+  getNoScoreStatusLabel,
   getTeamInitials,
   getVenueMapUrl,
   isGoldgettersTeam,
@@ -803,7 +804,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                             vs
                           </MatchScoreboardValue>
                           <GoldgettersBadge tone="subtle">
-                            Gepland
+                            {getNoScoreStatusLabel(match.date)}
                           </GoldgettersBadge>
                         </>
                       )}

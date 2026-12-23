@@ -9,6 +9,13 @@ export const STATUS_LABELS: Record<MatchStatus, string> = {
   cancelled: 'Geannuleerd',
 };
 
+export function getNoScoreStatusLabel(date: string, now = Date.now()): string {
+  const matchTime = Date.parse(date);
+  return Number.isFinite(matchTime) && matchTime < now
+    ? 'Geen uitslag'
+    : 'Gepland';
+}
+
 export const MATCH_TYPE_OPTIONS: readonly { value: string; label: string }[] = [
   { value: 'all', label: 'Alle types' },
   { value: 'Competitie', label: 'Competitie' },

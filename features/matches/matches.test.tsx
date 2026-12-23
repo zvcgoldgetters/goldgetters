@@ -671,4 +671,44 @@ describe('MatchDetail', () => {
     expect(screen.getByText('Ihamstraat 1, Mechelen')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Kaarten' })).toBeNull();
   });
+
+  it('shows Geen uitslag for past matches without a score and Gepland for future matches', () => {
+    const baseMatch = {
+      id: 99,
+      title: 'ZVC Goldgetters - ZVC Winketkaai',
+      status: 'scheduled' as const,
+      homeTeamName: 'ZVC Goldgetters',
+      homeTeamImage: null,
+      awayTeamName: 'ZVC Winketkaai',
+      awayTeamImage: null,
+      homeScore: null,
+      awayScore: null,
+      seasonName: '2014-2015',
+      leagueName: null,
+      leagueLogo: null,
+      venue: null,
+      venueName: null,
+      venueAddress: null,
+      venueImage: null,
+      appearances: [],
+      events: [],
+      headToHead: [],
+    };
+
+    const { rerender } = render(
+      <MatchDetail
+        match={{ ...baseMatch, date: '2014-12-05T20:00:00.000Z' }}
+      />,
+    );
+    expect(screen.getByText('Geen uitslag')).toBeTruthy();
+    expect(screen.queryByText('Gepland')).toBeNull();
+
+    rerender(
+      <MatchDetail
+        match={{ ...baseMatch, date: '2099-12-05T20:00:00.000Z' }}
+      />,
+    );
+    expect(screen.getByText('Gepland')).toBeTruthy();
+    expect(screen.queryByText('Geen uitslag')).toBeNull();
+  });
 });
