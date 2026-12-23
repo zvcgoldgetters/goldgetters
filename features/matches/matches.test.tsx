@@ -613,4 +613,62 @@ describe('MatchDetail', () => {
     expect(screen.getByTitle('Piet Peeters')).toBeTruthy();
     expect(screen.getByText('–')).toBeTruthy();
   });
+
+  it('aligns timeline sides and scores with the scoreboard when Goldgetters play away, renders league logo, and hides empty cards', () => {
+    render(
+      <MatchDetail
+        match={{
+          id: 4,
+          title: 'FC Ziblateur - ZVC Goldgetters',
+          date: '2023-06-18T18:00:00.000Z',
+          status: 'played',
+          homeTeamName: 'FC Ziblateur',
+          homeTeamImage: null,
+          awayTeamName: 'ZVC Goldgetters',
+          awayTeamImage: null,
+          homeScore: 14,
+          awayScore: 9,
+          seasonName: '2022-2023',
+          leagueName: 'Vriendschappelijk',
+          leagueLogo: {
+            src: '/api/media/file/liga.png',
+            alt: 'Vriendschappelijk logo',
+          },
+          venueName: 'IHAM',
+          venue: {
+            name: 'IHAM',
+            address: 'Ihamstraat 1, Mechelen',
+            mapUrl: null,
+            image: null,
+          },
+          appearances: [{ id: 1, name: 'Jeroen', shirtNumber: 7 }],
+          events: [
+            {
+              id: 'a-1',
+              eventType: 'goal',
+              ownGoal: 'goldgetters',
+              minute: 5,
+              playerName: null,
+              assistPlayerName: null,
+            },
+            {
+              id: 'a-2',
+              eventType: 'goal',
+              ownGoal: 'none',
+              minute: 12,
+              playerName: 'Jeroen',
+              assistPlayerName: null,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByAltText('Vriendschappelijk logo')).toBeTruthy();
+    expect(screen.getByText('1–0')).toBeTruthy();
+    expect(screen.getByText('1–1')).toBeTruthy();
+    expect(screen.getByText('Eindstand 14 - 9')).toBeTruthy();
+    expect(screen.getByText('Ihamstraat 1, Mechelen')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Kaarten' })).toBeNull();
+  });
 });
