@@ -81,6 +81,7 @@ const eslintConfig = [
       'build/**',
       'migrations/**',
       'app/(payload)/admin/importMap.js',
+      'public/sw.js',
       'next-env.d.ts',
     ],
   },
