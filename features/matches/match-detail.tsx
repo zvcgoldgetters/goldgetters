@@ -584,6 +584,107 @@ function MatchTimelineSection({
     { home: 0, away: 0 },
   );
 
+  const totalTimelineScore = timelineEntries.reduce(
+    (acc, entry) => {
+      if (entry.event.eventType !== 'goal') {
+        return acc;
+      }
+      return entry.side === 'left'
+        ? { ...acc, home: acc.home + 1 }
+        : { ...acc, away: acc.away + 1 };
+    },
+    { home: 0, away: 0 },
+  );
+  const hasUnattributedGoal = timelineEntries.some(
+    (entry) =>
+      entry.event.eventType === 'goal' &&
+      entry.event.ownGoal === 'none' &&
+      entry.event.playerName === null,
+  );
+  const hasScoreMismatch =
+    hasScore &&
+    hasUnattributedGoal &&
+    (totalTimelineScore.home !== homeScore ||
+      totalTimelineScore.away !== awayScore);
+
+  const timelineContent = (() => {
+    if (timelineEntries.length === 0) {
+      return (
+        <BodyText size="base" tone="muted">
+          Geen wedstrijdgebeurtenissen geregistreerd.
+        </BodyText>
+      );
+    }
+    if (hasScoreMismatch) {
+      return (
+        <GoldgettersStack gap="sm">
+          <BodyText size="base" tone="muted">
+            Het doelpuntenverloop kan niet betrouwbaar worden getoond omdat niet
+            alle doelpunten aan een ploeg zijn gekoppeld.
+          </BodyText>
+          <MatchCenteredTimelineDivider
+            label={`Eindstand ${homeScore} - ${awayScore}`}
+          />
+        </GoldgettersStack>
+      );
+    }
+    return (
+      <MatchCenteredTimeline
+        leftLabel={homeName}
+        leftIcon={
+          <MediaFrame
+            variant="crestSmall"
+            image={homeImage}
+            fallbackLabel={getTeamInitials(homeName)}
+          />
+        }
+        rightLabel={awayName}
+        rightIcon={
+          <MediaFrame
+            variant="crestSmall"
+            image={awayImage}
+            fallbackLabel={getTeamInitials(awayName)}
+          />
+        }
+      >
+        {firstHalfEntries.map((entry) => (
+          <MatchCenteredTimelineRow
+            key={entry.event.id}
+            side={entry.side}
+            minute={entry.event.minute}
+            runningScore={entry.runningScore}
+            avatar={getTimelineAvatar(entry, playerImageByName)}
+            label={entry.label}
+            sublabel={entry.sublabel}
+            cardTone={entry.cardTone}
+          />
+        ))}
+        {showHalfTimeDivider ? (
+          <MatchCenteredTimelineDivider
+            label={`Rust ${halfTimeScore.home} - ${halfTimeScore.away}`}
+          />
+        ) : null}
+        {secondHalfEntries.map((entry) => (
+          <MatchCenteredTimelineRow
+            key={entry.event.id}
+            side={entry.side}
+            minute={entry.event.minute}
+            runningScore={entry.runningScore}
+            avatar={getTimelineAvatar(entry, playerImageByName)}
+            label={entry.label}
+            sublabel={entry.sublabel}
+            cardTone={entry.cardTone}
+          />
+        ))}
+        {hasScore ? (
+          <MatchCenteredTimelineDivider
+            label={`Eindstand ${homeScore} - ${awayScore}`}
+          />
+        ) : null}
+      </MatchCenteredTimeline>
+    );
+  })();
+
   return (
     <section aria-labelledby="match-events-heading">
       <GoldgettersCard variant="default" density="compact">
@@ -593,65 +694,7 @@ function MatchTimelineSection({
           </DisplayTitle>
         </GoldgettersCardHeader>
         <GoldgettersCardContent spacing="compact">
-          {timelineEntries.length === 0 ? (
-            <BodyText size="base" tone="muted">
-              Geen wedstrijdgebeurtenissen geregistreerd.
-            </BodyText>
-          ) : (
-            <MatchCenteredTimeline
-              leftLabel={homeName}
-              leftIcon={
-                <MediaFrame
-                  variant="crestSmall"
-                  image={homeImage}
-                  fallbackLabel={getTeamInitials(homeName)}
-                />
-              }
-              rightLabel={awayName}
-              rightIcon={
-                <MediaFrame
-                  variant="crestSmall"
-                  image={awayImage}
-                  fallbackLabel={getTeamInitials(awayName)}
-                />
-              }
-            >
-              {firstHalfEntries.map((entry) => (
-                <MatchCenteredTimelineRow
-                  key={entry.event.id}
-                  side={entry.side}
-                  minute={entry.event.minute}
-                  runningScore={entry.runningScore}
-                  avatar={getTimelineAvatar(entry, playerImageByName)}
-                  label={entry.label}
-                  sublabel={entry.sublabel}
-                  cardTone={entry.cardTone}
-                />
-              ))}
-              {showHalfTimeDivider ? (
-                <MatchCenteredTimelineDivider
-                  label={`Rust ${halfTimeScore.home} - ${halfTimeScore.away}`}
-                />
-              ) : null}
-              {secondHalfEntries.map((entry) => (
-                <MatchCenteredTimelineRow
-                  key={entry.event.id}
-                  side={entry.side}
-                  minute={entry.event.minute}
-                  runningScore={entry.runningScore}
-                  avatar={getTimelineAvatar(entry, playerImageByName)}
-                  label={entry.label}
-                  sublabel={entry.sublabel}
-                  cardTone={entry.cardTone}
-                />
-              ))}
-              {hasScore ? (
-                <MatchCenteredTimelineDivider
-                  label={`Eindstand ${homeScore} - ${awayScore}`}
-                />
-              ) : null}
-            </MatchCenteredTimeline>
-          )}
+          {timelineContent}
         </GoldgettersCardContent>
       </GoldgettersCard>
     </section>
