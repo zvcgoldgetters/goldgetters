@@ -1,6 +1,6 @@
 import { formatDate } from '@/lib/date-formatting';
 import Link from 'next/link';
-import { CheckCircle2, MapPin } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 import {
   GoldgettersBadge,
   MatchResultBadge,
@@ -15,13 +15,13 @@ import {
   MatchCenteredTimeline,
   MatchCenteredTimelineDivider,
   MatchCenteredTimelineRow,
-  MatchEmptyStateRow,
   MatchLeagueLogo,
   MatchMetaBar,
   MatchMetaDate,
   MatchMetaSeparator,
   MatchMetaVenueLink,
   MatchOutcomeBar,
+  MatchOutcomeLegend,
   MatchPlayerChip,
   MatchScoreboard,
   MatchScoreboardCenter,
@@ -53,7 +53,6 @@ import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import {
-  GoldgettersSpreadRow,
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
@@ -184,6 +183,7 @@ function getCardToneForEvent(
 function buildTimelineEntries(
   events: PublicMatchEvent[],
   opponentName: string,
+  isHomeGoldgetters: boolean,
 ): TimelineEntry[] {
   const sorted = [...events].sort((first, second) => {
     const firstMin = first.minute ?? Number.MAX_SAFE_INTEGER;
@@ -192,18 +192,21 @@ function buildTimelineEntries(
   });
 
   return sorted.reduce<{
-    goldGoals: number;
-    oppGoals: number;
+    homeGoals: number;
+    awayGoals: number;
     entries: TimelineEntry[];
   }>(
     (acc, event) => {
       const isGoldgettersSide = isEventOnGoldgettersSide(event);
+      const isHomeSide = isHomeGoldgetters
+        ? isGoldgettersSide
+        : !isGoldgettersSide;
       const isGoal = event.eventType === 'goal';
-      const goldGoals =
-        isGoal && isGoldgettersSide ? acc.goldGoals + 1 : acc.goldGoals;
-      const oppGoals =
-        isGoal && !isGoldgettersSide ? acc.oppGoals + 1 : acc.oppGoals;
-      const runningScore = isGoal ? `${goldGoals}–${oppGoals}` : null;
+      const homeGoals =
+        isGoal && isHomeSide ? acc.homeGoals + 1 : acc.homeGoals;
+      const awayGoals =
+        isGoal && !isHomeSide ? acc.awayGoals + 1 : acc.awayGoals;
+      const runningScore = isGoal ? `${homeGoals}–${awayGoals}` : null;
       const cardTone = getCardToneForEvent(event.eventType);
 
       const label = isGoal
@@ -216,13 +219,13 @@ function buildTimelineEntries(
         : EVENT_TYPE_LABELS[event.eventType];
 
       return {
-        goldGoals,
-        oppGoals,
+        homeGoals,
+        awayGoals,
         entries: [
           ...acc.entries,
           {
             event,
-            side: isGoldgettersSide ? 'left' : 'right',
+            side: isHomeSide ? 'left' : 'right',
             runningScore,
             label,
             sublabel,
@@ -231,7 +234,7 @@ function buildTimelineEntries(
         ],
       };
     },
-    { goldGoals: 0, oppGoals: 0, entries: [] },
+    { homeGoals: 0, awayGoals: 0, entries: [] },
   ).entries;
 }
 
@@ -384,7 +387,7 @@ function MatchHeadToHeadSection({
                     headToHeadStats.played,
                   )}
                 />
-                <GoldgettersSpreadRow>
+                <MatchOutcomeLegend>
                   <GoldgettersBadge tone="success">
                     {headToHeadStats.wins} W
                   </GoldgettersBadge>
@@ -394,7 +397,7 @@ function MatchHeadToHeadSection({
                   <GoldgettersBadge tone="danger">
                     {headToHeadStats.losses} V
                   </GoldgettersBadge>
-                </GoldgettersSpreadRow>
+                </MatchOutcomeLegend>
               </GoldgettersStack>
             ) : null}
             {headToHead.length > 0 ? (
@@ -419,26 +422,38 @@ function MatchVenueSection({
   }
   return (
     <MatchVenueAside id="locatie" aria-labelledby="match-venue-heading">
-      <GoldgettersStack gap="sm">
-        <GoldgettersCard variant="flushWarm">
-          <MediaFrame
-            variant="venueHero"
-            image={venue.image}
-            fallbackLabel={getTeamInitials(venue.name)}
-          />
-        </GoldgettersCard>
-        <GoldgettersToolbarGroup>
-          <BodyText id="match-venue-heading" size="detail" tone="muted">
-            {venue.name}
-          </BodyText>
-          {renderVenueAddress(venue.address, mapHref)}
-        </GoldgettersToolbarGroup>
-      </GoldgettersStack>
+      <GoldgettersCard variant="default" density="compact">
+        <GoldgettersCardHeader density="compact">
+          <DisplayTitle asChild size="panel">
+            <h2 id="match-venue-heading">Locatie</h2>
+          </DisplayTitle>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          <GoldgettersStack gap="sm">
+            <GoldgettersCard variant="flushWarm">
+              <MediaFrame
+                variant="venueHero"
+                image={venue.image}
+                fallbackLabel={getTeamInitials(venue.name)}
+              />
+            </GoldgettersCard>
+            <GoldgettersToolbarGroup>
+              <BodyText size="detail" tone="muted">
+                {venue.name}
+              </BodyText>
+              {renderVenueAddress(venue.address, mapHref)}
+            </GoldgettersToolbarGroup>
+          </GoldgettersStack>
+        </GoldgettersCardContent>
+      </GoldgettersCard>
     </MatchVenueAside>
   );
 }
 
 function MatchCardsSection({ cardEvents }: { cardEvents: PublicMatchEvent[] }) {
+  if (cardEvents.length === 0) {
+    return null;
+  }
   return (
     <section aria-labelledby="match-cards-heading">
       <GoldgettersCard variant="default" density="compact">
@@ -447,37 +462,28 @@ function MatchCardsSection({ cardEvents }: { cardEvents: PublicMatchEvent[] }) {
             <DisplayTitle asChild size="panel">
               <h2 id="match-cards-heading">Kaarten</h2>
             </DisplayTitle>
-            {cardEvents.length > 0 ? (
-              <GoldgettersBadge tone="subtle">
-                {cardEvents.length}
-              </GoldgettersBadge>
-            ) : null}
+            <GoldgettersBadge tone="subtle">
+              {cardEvents.length}
+            </GoldgettersBadge>
           </GoldgettersToolbar>
         </GoldgettersCardHeader>
         <GoldgettersCardContent spacing="compact">
-          {cardEvents.length === 0 ? (
-            <MatchEmptyStateRow>
-              <CheckCircle2 size={16} aria-hidden="true" />
-              <span>Geen gele of rode kaarten geregistreerd.</span>
-            </MatchEmptyStateRow>
-          ) : (
-            <MatchTimeline>
-              {cardEvents.map((event) => (
-                <MatchTimelineItem key={event.id} tone="neutral">
-                  <MatchCardDot
-                    tone={event.eventType === 'yellow-card' ? 'yellow' : 'red'}
-                  />
-                  <BodyText size="detail">
-                    {event.playerName ?? describeMatchEvent(event)} —{' '}
-                    {EVENT_TYPE_LABELS[event.eventType]}
-                  </BodyText>
-                  {event.minute !== null ? (
-                    <MonoText>{event.minute}&apos;</MonoText>
-                  ) : null}
-                </MatchTimelineItem>
-              ))}
-            </MatchTimeline>
-          )}
+          <MatchTimeline>
+            {cardEvents.map((event) => (
+              <MatchTimelineItem key={event.id} tone="neutral">
+                <MatchCardDot
+                  tone={event.eventType === 'yellow-card' ? 'yellow' : 'red'}
+                />
+                <BodyText size="detail">
+                  {event.playerName ?? describeMatchEvent(event)} —{' '}
+                  {EVENT_TYPE_LABELS[event.eventType]}
+                </BodyText>
+                {event.minute !== null ? (
+                  <MonoText>{event.minute}&apos;</MonoText>
+                ) : null}
+              </MatchTimelineItem>
+            ))}
+          </MatchTimeline>
         </GoldgettersCardContent>
       </GoldgettersCard>
     </section>
@@ -533,17 +539,19 @@ function MatchAppearancesSection({
 
 function MatchTimelineSection({
   timelineEntries,
-  goldgettersImage,
-  opponentName,
-  opponentImage,
+  homeName,
+  homeImage,
+  awayName,
+  awayImage,
   playerImageByName,
   homeScore,
   awayScore,
 }: {
   timelineEntries: TimelineEntry[];
-  goldgettersImage: PublicMatchDetail['homeTeamImage'];
-  opponentName: string;
-  opponentImage: PublicMatchDetail['awayTeamImage'];
+  homeName: string;
+  homeImage: PublicMatchDetail['homeTeamImage'];
+  awayName: string;
+  awayImage: PublicMatchDetail['awayTeamImage'];
   playerImageByName: Map<
     string,
     PublicMatchDetail['appearances'][number]['image']
@@ -588,20 +596,20 @@ function MatchTimelineSection({
             </BodyText>
           ) : (
             <MatchCenteredTimeline
-              leftLabel="Goldgetters"
+              leftLabel={homeName}
               leftIcon={
                 <MediaFrame
                   variant="crestSmall"
-                  image={goldgettersImage}
-                  fallbackLabel="ZG"
+                  image={homeImage}
+                  fallbackLabel={getTeamInitials(homeName)}
                 />
               }
-              rightLabel={opponentName}
+              rightLabel={awayName}
               rightIcon={
                 <MediaFrame
                   variant="crestSmall"
-                  image={opponentImage}
-                  fallbackLabel={getTeamInitials(opponentName)}
+                  image={awayImage}
+                  fallbackLabel={getTeamInitials(awayName)}
                 />
               }
             >
@@ -711,12 +719,6 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
   const awayName = match.awayTeamName ?? 'Bezoekers';
   const isHomeGoldgetters = isGoldgettersTeam(homeName);
   const opponentName = isHomeGoldgetters ? awayName : homeName;
-  const goldgettersImage = isHomeGoldgetters
-    ? match.homeTeamImage
-    : match.awayTeamImage;
-  const opponentImage = isHomeGoldgetters
-    ? match.awayTeamImage
-    : match.homeTeamImage;
   const heading = formatMatchTeams(match);
   const outcome = computeOutcome(match);
   const formattedDate =
@@ -728,7 +730,11 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
   const playerImageByName = new Map(
     match.appearances.map((player) => [player.name, player.image ?? null]),
   );
-  const timelineEntries = buildTimelineEntries(match.events, opponentName);
+  const timelineEntries = buildTimelineEntries(
+    match.events,
+    opponentName,
+    isHomeGoldgetters,
+  );
   const cardEvents = match.events.filter(
     (event) =>
       event.eventType === 'yellow-card' || event.eventType === 'red-card',
@@ -828,14 +834,17 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                 headToHeadStats={headToHeadStats}
                 opponentName={opponentName}
               />
+
+              <MatchAppearancesSection appearances={match.appearances} />
             </GoldgettersStack>
 
             <GoldgettersStack gap="lg">
               <MatchTimelineSection
                 timelineEntries={timelineEntries}
-                goldgettersImage={goldgettersImage}
-                opponentName={opponentName}
-                opponentImage={opponentImage}
+                homeName={homeName}
+                homeImage={match.homeTeamImage}
+                awayName={awayName}
+                awayImage={match.awayTeamImage}
                 playerImageByName={playerImageByName}
                 homeScore={match.homeScore}
                 awayScore={match.awayScore}
@@ -873,8 +882,6 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
               ) : null}
 
               <MatchCardsSection cardEvents={cardEvents} />
-
-              <MatchAppearancesSection appearances={match.appearances} />
             </GoldgettersStack>
           </GoldgettersGrid>
         </GoldgettersStack>

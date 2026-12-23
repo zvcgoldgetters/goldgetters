@@ -178,7 +178,7 @@ export function MatchScoreboardCenter({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-2 text-center',
+        'flex flex-col items-center justify-center gap-3 pb-1 text-center',
         className,
       )}
       {...props}
@@ -377,9 +377,24 @@ export function MatchMetaBar({
   );
 }
 
+export function MatchOutcomeLegend({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-center gap-2',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function MatchMetaSeparator() {
   return (
-    <span aria-hidden="true" className="text-brand-border">
+    <span aria-hidden="true" className="text-brand-muted/60">
       ·
     </span>
   );
@@ -492,7 +507,7 @@ export function MatchCenteredTimelineRow({
   const pill = (
     <div
       className={cn(
-        'inline-flex max-w-full items-center gap-2.5 rounded-xl border px-3 py-1.5 text-xs',
+        'inline-flex max-w-full items-center gap-1.5 rounded-xl border px-2 py-1 text-xs',
         side === 'left'
           ? 'flex-row-reverse border-brand-accent/35 bg-brand-surface-warm text-right'
           : 'flex-row border-brand-border bg-brand-surface text-left',
@@ -500,7 +515,7 @@ export function MatchCenteredTimelineRow({
     >
       {cardTone ? <MatchCardDot tone={cardTone} /> : null}
       {runningScore ? (
-        <span className="shrink-0 whitespace-nowrap rounded bg-brand-surface-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-brand-ink tabular-nums">
+        <span className="shrink-0 whitespace-nowrap rounded bg-brand-surface-subtle px-1 py-0.5 font-mono text-[11px] font-semibold text-brand-ink tabular-nums">
           {runningScore}
         </span>
       ) : null}
@@ -532,7 +547,7 @@ export function MatchCenteredTimelineRow({
   return (
     <li
       className={cn(
-        'relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2',
+        'relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5',
         className,
       )}
       {...props}
