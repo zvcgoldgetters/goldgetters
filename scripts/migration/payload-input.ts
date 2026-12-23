@@ -543,6 +543,15 @@ export async function loadPayloadInput(configPath: string) {
     verified.set(path, content);
   }
   const records: ImportRecord[] = [];
+  const ignoredReferences: {
+    collection: string;
+    sourceType: string;
+    sourceId: string;
+    field: string;
+    targetCollection: string;
+    referenceSourceType: string;
+    referenceSourceId: string;
+  }[] = [];
   const identities = new Set<string>();
   const newsSlugs = new Set<string>();
   const validatedCollections = raw.collections.map((collection) => {
@@ -878,7 +887,8 @@ export async function loadPayloadInput(configPath: string) {
       if (row.references !== undefined && !Array.isArray(row.references)) {
         throw new Error('Invalid references');
       }
-      const references = (row.references ?? []).map((reference: unknown) => {
+      const references: ImportRecord['references'] = [];
+      for (const reference of row.references ?? []) {
         if (!object(reference)) {
           throw new Error('Invalid reference');
         }
@@ -894,6 +904,22 @@ export async function loadPayloadInput(configPath: string) {
         const referenceSourceType = required(reference.source_type);
         const referenceSourceId = required(reference.source_id);
         if (
+          name === 'players' &&
+          field === 'team' &&
+          targetCollection === 'teams'
+        ) {
+          ignoredReferences.push({
+            collection: name,
+            sourceType,
+            sourceId,
+            field,
+            targetCollection,
+            referenceSourceType,
+            referenceSourceId,
+          });
+          continue;
+        }
+        if (
           specialAppearance &&
           (referenceSourceType !== 'drupal-user-player' ||
             targetCollection !== 'players' ||
@@ -903,13 +929,13 @@ export async function loadPayloadInput(configPath: string) {
         ) {
           throw new Error('Invalid match appearance reference');
         }
-        return {
+        references.push({
           field,
           sourceType: referenceSourceType,
           sourceId: referenceSourceId,
           targetCollection,
-        };
-      });
+        });
+      }
       if (
         specialAppearance &&
         (sourceType !== 'match' ||
@@ -951,7 +977,13 @@ export async function loadPayloadInput(configPath: string) {
       if (
         name === 'players' &&
         data.team === null &&
-        references.some((reference) => reference.field === 'team')
+        ignoredReferences.some(
+          (reference) =>
+            reference.collection === name &&
+            reference.sourceType === sourceType &&
+            reference.sourceId === sourceId &&
+            reference.field === 'team',
+        )
       ) {
         throw new Error('Cannot clear and assign team together');
       }
@@ -1024,5 +1056,11 @@ export async function loadPayloadInput(configPath: string) {
       });
     }
   }
-  return { environment, manifestId, sourceTimestamp, records };
+  return {
+    environment,
+    manifestId,
+    sourceTimestamp,
+    records,
+    ignoredReferences,
+  };
 }

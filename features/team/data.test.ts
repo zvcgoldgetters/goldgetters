@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findPublicTeamRoster } from './data';
 
-const EXPECTED_FIND_CALLS_WITH_RETRY = 3;
+const EXPECTED_FIND_CALLS_WITH_RETRY = 2;
 
 describe('findPublicTeamRoster unit behavior', () => {
   it('retries transient errors and returns sorted public players without raw birth years or private fields', async () => {
@@ -18,7 +18,6 @@ describe('findPublicTeamRoster unit behavior', () => {
             name: 'Zander',
             status: 'active',
             shirtNumber: null,
-            team: 10,
             position: 'outfield',
             clubRole: 'player',
             licenseStatus: 'player',
@@ -31,21 +30,18 @@ describe('findPublicTeamRoster unit behavior', () => {
             name: 'Bram',
             status: 'active',
             shirtNumber: 10,
-            team: { id: 10 },
           },
           {
             id: 3,
             name: 'Arne',
             status: 'active',
             shirtNumber: 4,
-            team: 10,
           },
           {
             id: 4,
             name: 'Rik',
             status: 'reserve',
             shirtNumber: 21,
-            team: null,
             position: 'goalkeeper',
             licenseStatus: 'none',
           },
@@ -54,25 +50,24 @@ describe('findPublicTeamRoster unit behavior', () => {
             name: 'Old Player',
             status: 'inactive',
             shirtNumber: 99,
-            team: 10,
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        docs: [
-          {
-            id: 10,
-            name: 'ZVC Goldgetters A',
-            league: { name: 'JM Silver Liga' },
-            contactEmail: 'secret@example.invalid',
-            contactPhone: '+32470000000',
           },
         ],
       });
+    const findGlobal = vi.fn().mockResolvedValueOnce({
+      clubName: 'ZVC Goldgetters A',
+      currentTeam: {
+        id: 10,
+        name: 'ZVC Goldgetters A',
+        league: { name: 'JM Silver Liga' },
+        contactEmail: 'secret@example.invalid',
+        contactPhone: '+32470000000',
+      },
+    });
 
-    const roster = await findPublicTeamRoster({ find });
+    const roster = await findPublicTeamRoster({ find, findGlobal });
 
     expect(find).toHaveBeenCalledTimes(EXPECTED_FIND_CALLS_WITH_RETRY);
+    expect(findGlobal).toHaveBeenCalledTimes(1);
     expect(roster.corePlayers.map((player) => player.name)).toEqual([
       'Arne',
       'Bram',
@@ -102,7 +97,7 @@ describe('findPublicTeamRoster unit behavior', () => {
     expect(serialized).not.toContain('1994');
   });
 
-  it('skips querying teams when no players have a team relation', async () => {
+  it('returns empty roster with no teams query when no players exist', async () => {
     const find = vi.fn().mockResolvedValueOnce({ docs: [] });
 
     const roster = await findPublicTeamRoster({ find });

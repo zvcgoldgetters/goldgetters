@@ -72,7 +72,11 @@ try {
     resumeRunId,
     maxRetries,
   });
-  process.stdout.write(`${JSON.stringify(report)}\n`);
+  const output =
+    input.ignoredReferences.length > 0
+      ? { ...report, ignoredReferences: input.ignoredReferences }
+      : report;
+  process.stdout.write(`${JSON.stringify(output)}\n`);
 } finally {
   await payload.destroy();
 }

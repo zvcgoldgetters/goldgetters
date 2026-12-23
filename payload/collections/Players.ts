@@ -18,7 +18,7 @@ export const Players: CollectionConfig = {
   slug: 'players',
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['name', 'team', 'status'],
+    defaultColumns: ['name', 'status'],
     hidden: hideFromAdminUnlessRoles(['administrator', 'director']),
   },
   access: createCollectionAccess({
@@ -43,7 +43,6 @@ export const Players: CollectionConfig = {
         update: isDirectorField,
       },
     }),
-    relationship('team', 'teams'),
     {
       name: 'status',
       type: 'select',

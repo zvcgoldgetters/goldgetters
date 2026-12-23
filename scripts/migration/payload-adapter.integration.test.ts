@@ -462,7 +462,7 @@ describe('Payload importer adapter', () => {
       depth: 1,
     });
     expect(players.totalDocs).toBe(1);
-    expect(players.docs[0]?.team).toMatchObject({ name: 'Player team' });
+    expect(players.docs[0]).not.toHaveProperty('team');
     const playerId = players.docs[0]?.id;
     if (!playerId) {
       throw new Error('Missing fixture player');
@@ -477,27 +477,23 @@ describe('Payload importer adapter', () => {
     const omitted = { ...player, references: [] };
     expect((await applyPlayer(omitted)).summary.unchanged).toBe(1);
     expect(
-      (
-        await payload.findByID({
-          collection: 'players',
-          id: playerId,
-          depth: 1,
-        })
-      ).team,
-    ).toMatchObject({ name: 'Player team' });
+      await payload.findByID({
+        collection: 'players',
+        id: playerId,
+        depth: 1,
+      }),
+    ).not.toHaveProperty('team');
     expect(
       (await applyPlayer({ ...omitted, data: { ...omitted.data, team: null } }))
         .summary.updates,
-    ).toBe(1);
+    ).toBe(0);
     expect(
-      (
-        await payload.findByID({
-          collection: 'players',
-          id: playerId,
-          depth: 1,
-        })
-      ).team,
-    ).toBeNull();
+      await payload.findByID({
+        collection: 'players',
+        id: playerId,
+        depth: 1,
+      }),
+    ).not.toHaveProperty('team');
     await applyPayloadRecord(
       payload,
       {
@@ -513,37 +509,75 @@ describe('Payload importer adapter', () => {
       ...player,
       references: [{ ...player.references[0], sourceId: 'player-team-2' }],
     };
-    expect((await applyPlayer(reassigned)).summary.updates).toBe(1);
+    expect((await applyPlayer(reassigned)).summary.unchanged).toBe(1);
     expect(
-      (
-        await payload.findByID({
-          collection: 'players',
-          id: playerId,
-          depth: 1,
-        })
-      ).team,
-    ).toMatchObject({ name: 'Other team' });
-    const missing = await runPayloadRecords(payload, {
-      ...options,
-      dryRun: false,
-      records: [
+      await payload.findByID({
+        collection: 'players',
+        id: playerId,
+        depth: 1,
+      }),
+    ).not.toHaveProperty('team');
+    const legacyManifestPath = join(directory, 'legacy-player-manifest.json');
+    const legacyPlayersPath = join(directory, 'legacy-players.json');
+    const legacyConfigPath = join(directory, 'legacy-player-config.json');
+    const legacyPlayersBytes = Buffer.from(
+      JSON.stringify([
         {
-          ...records[1],
-          references: [{ ...records[1].references[0], sourceId: 'missing' }],
+          ['source_type']: 'player',
+          ['source_id']: 'legacy-player-1',
+          data: { name: 'Legacy player', status: 'active', shirtNumber: 7 },
+          references: [
+            {
+              field: 'team',
+              ['source_type']: 'team',
+              ['source_id']: 'player-team',
+              ['target_collection']: 'teams',
+            },
+          ],
         },
-      ],
-    });
-    expect(missing.summary.skipped).toBe(1);
-    expect(missing.summary.unresolvedReferences).toBe(1);
-    expect(
-      (
-        await payload.findByID({
-          collection: 'players',
-          id: playerId,
-          depth: 1,
-        })
-      ).team,
-    ).toMatchObject({ name: 'Other team' });
+      ]),
+    );
+    writeFileSync(legacyPlayersPath, legacyPlayersBytes);
+    const legacyManifestBytes = Buffer.from(
+      JSON.stringify({
+        ['schema_version']: 1,
+        ['exported_at']: '2026-01-01T00:00:00Z',
+        artifacts: [
+          {
+            path: legacyPlayersPath,
+            size: legacyPlayersBytes.length,
+            sha256: createHash('sha256')
+              .update(legacyPlayersBytes)
+              .digest('hex'),
+          },
+        ],
+      }),
+    );
+    writeFileSync(legacyManifestPath, legacyManifestBytes);
+    const legacyManifestId = `sha256:${createHash('sha256').update(legacyManifestBytes).digest('hex')}`;
+    writeFileSync(
+      legacyConfigPath,
+      JSON.stringify({
+        ['schema_version']: 1,
+        environment: 'local',
+        ['manifest_id']: legacyManifestId,
+        ['manifest_path']: legacyManifestPath,
+        collections: [{ name: 'players', path: legacyPlayersPath }],
+      }),
+    );
+    const legacyInput = await loadPayloadInput(legacyConfigPath);
+    expect(legacyInput.records[0]?.references).toEqual([]);
+    expect(legacyInput.ignoredReferences).toEqual([
+      {
+        collection: 'players',
+        sourceType: 'player',
+        sourceId: 'legacy-player-1',
+        field: 'team',
+        targetCollection: 'teams',
+        referenceSourceType: 'team',
+        referenceSourceId: 'player-team',
+      },
+    ]);
   }, 30_000);
   it('imports a reviewed Drupal user projection and reuses the UID mapping', async () => {
     // Remove only fixtures created by the preceding player test in this disposable database.

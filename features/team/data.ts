@@ -3,8 +3,8 @@ import { getPayload, type Payload } from 'payload';
 import type { Player } from '@/payload-types';
 import { getUtcYear } from '@/lib/date-formatting';
 import { normalizePublicImage } from '@/lib/media-formatting';
-import { getRelationId } from '@/lib/payload-relations';
 import { getInitials } from '@/lib/text-formatting';
+import { toNonEmptyStringOrNull } from '@/lib/value-normalization';
 import { withTransientRetry } from '@/lib/retry';
 import { TEAM_CACHE_TAG } from '@/payload/collections/revalidation';
 
@@ -72,7 +72,7 @@ function comparePlayers(
 }
 
 async function findPublicTeamRosterDirect(
-  payload?: Pick<Payload, 'find'>,
+  payload?: Pick<Payload, 'find'> & Partial<Pick<Payload, 'findGlobal'>>,
 ): Promise<TeamRosterData> {
   const client =
     payload ??
@@ -90,7 +90,6 @@ async function findPublicTeamRosterDirect(
         name: true,
         status: true,
         shirtNumber: true,
-        team: true,
         photo: true,
         position: true,
         clubRole: true,
@@ -104,47 +103,27 @@ async function findPublicTeamRosterDirect(
     }),
   );
 
-  const teamIds = Array.from(
-    new Set(
-      playersResult.docs
-        .map((doc) => getRelationId(doc.team))
-        .filter((id): id is number => id !== null),
-    ),
-  );
+  const findGlobal = client.findGlobal?.bind(client);
+  const clubSettings = findGlobal
+    ? await withTransientRetry(() =>
+        findGlobal({
+          slug: 'club-settings',
+          depth: 2,
+          overrideAccess: true,
+        }),
+      )
+    : null;
 
-  const teamDocs =
-    teamIds.length > 0
-      ? (
-          await withTransientRetry(() =>
-            client.find({
-              collection: 'teams',
-              where: {
-                id: {
-                  in: teamIds,
-                },
-              },
-              select: {
-                name: true,
-                league: true,
-                image: true,
-                logo: true,
-                kitImage: true,
-              },
-              depth: 1,
-              pagination: false,
-              overrideAccess: true,
-            }),
-          )
-        ).docs
-      : [];
+  const primaryTeam =
+    clubSettings &&
+    typeof clubSettings.currentTeam === 'object' &&
+    clubSettings.currentTeam !== null
+      ? clubSettings.currentTeam
+      : null;
 
-  const teamNamesById: Record<string, string> = Object.fromEntries(
-    teamDocs.flatMap((team) =>
-      typeof team.name === 'string' && team.name.trim().length > 0
-        ? [[String(team.id), team.name.trim()] as const]
-        : [],
-    ),
-  );
+  const primaryTeamName =
+    toNonEmptyStringOrNull(clubSettings?.clubName) ??
+    toNonEmptyStringOrNull(primaryTeam?.name);
 
   const publicPlayers: PublicTeamPlayer[] = playersResult.docs.flatMap(
     (doc) => {
@@ -156,7 +135,6 @@ async function findPublicTeamRosterDirect(
       }
 
       const name = doc.name.trim();
-      const teamId = getRelationId(doc.team);
 
       return [
         {
@@ -169,8 +147,7 @@ async function findPublicTeamRosterDirect(
             Number.isFinite(doc.shirtNumber)
               ? doc.shirtNumber
               : null,
-          teamName:
-            teamId !== null ? (teamNamesById[String(teamId)] ?? null) : null,
+          teamName: primaryTeamName,
           photo: normalizePublicImage(doc.photo, name),
           position: doc.position ?? null,
           clubRole: doc.clubRole ?? null,
@@ -189,11 +166,6 @@ async function findPublicTeamRosterDirect(
     .filter((player) => player.status === 'reserve')
     .toSorted(comparePlayers);
 
-  const primaryTeam = teamDocs[0];
-  const primaryTeamName =
-    primaryTeam && typeof primaryTeam.name === 'string'
-      ? primaryTeam.name.trim()
-      : null;
   const primaryLeague =
     primaryTeam &&
     typeof primaryTeam.league === 'object' &&
@@ -203,24 +175,26 @@ async function findPublicTeamRosterDirect(
       ? primaryTeam.league.name.trim()
       : null;
 
-  const hero: TeamHeroData | null =
-    primaryTeam && primaryTeamName
-      ? {
-          teamName: primaryTeamName,
-          leagueName: primaryLeague,
-          image: normalizePublicImage(primaryTeam.image, primaryTeamName),
-          logo: normalizePublicImage(
-            primaryTeam.logo,
-            `${primaryTeamName} schild`,
-          ),
-          kitImage: normalizePublicImage(
-            primaryTeam.kitImage,
-            `${primaryTeamName} uitrusting`,
-          ),
-          coreCount: corePlayers.length,
-          reserveCount: reservePlayers.length,
-        }
-      : null;
+  const hero: TeamHeroData | null = primaryTeamName
+    ? {
+        teamName: primaryTeamName,
+        leagueName: primaryLeague,
+        image: primaryTeam
+          ? normalizePublicImage(primaryTeam.image, primaryTeamName)
+          : null,
+        logo: primaryTeam
+          ? normalizePublicImage(primaryTeam.logo, `${primaryTeamName} schild`)
+          : null,
+        kitImage: primaryTeam
+          ? normalizePublicImage(
+              primaryTeam.kitImage,
+              `${primaryTeamName} uitrusting`,
+            )
+          : null,
+        coreCount: corePlayers.length,
+        reserveCount: reservePlayers.length,
+      }
+    : null;
 
   return {
     hero,
@@ -239,7 +213,7 @@ const getCachedPublicTeamRoster = unstable_cache(
 );
 
 export async function findPublicTeamRoster(
-  payload?: Pick<Payload, 'find'>,
+  payload?: Pick<Payload, 'find'> & Partial<Pick<Payload, 'findGlobal'>>,
 ): Promise<TeamRosterData> {
   return payload !== undefined
     ? findPublicTeamRosterDirect(payload)

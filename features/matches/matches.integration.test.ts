@@ -86,7 +86,6 @@ describe('matches data queries', () => {
             name: 'Jan Scorer',
             status: 'active',
             shirtNumber: 9,
-            team: homeTeam.id,
             user: user.id,
           },
           overrideAccess: true,
