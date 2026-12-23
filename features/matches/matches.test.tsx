@@ -501,4 +501,113 @@ describe('MatchDetail', () => {
     ).toBeTruthy();
     expect(screen.queryByText(/Uitslag:/)).toBeNull();
   });
+
+  it('renders Rust (HT at 25m) and Eindstand (FT) dividers and tooltips on timeline events', () => {
+    render(
+      <MatchDetail
+        match={{
+          id: 3,
+          title: 'Goldgetters - Saiyens Antwerpen',
+          date: '2025-03-28T21:00:00.000Z',
+          status: 'played',
+          homeTeamName: 'ZVC Goldgetters',
+          homeTeamImage: null,
+          awayTeamName: 'Saiyens Antwerpen',
+          awayTeamImage: null,
+          homeScore: 2,
+          awayScore: 5,
+          seasonName: '2024-2025',
+          leagueName: 'Liga Zemst',
+          venueName: 'Kouter',
+          venue: {
+            name: 'Kouter',
+            address: null,
+            mapUrl: null,
+            image: null,
+          },
+          appearances: [],
+          events: [
+            {
+              id: 'ht-1',
+              eventType: 'goal',
+              ownGoal: 'none',
+              minute: 10,
+              playerName: 'Jan Janssens',
+              assistPlayerName: 'Piet Peeters',
+            },
+            {
+              id: 'ht-2',
+              eventType: 'goal',
+              ownGoal: 'goldgetters',
+              minute: 21,
+              playerName: null,
+              assistPlayerName: null,
+            },
+            {
+              id: 'ht-3',
+              eventType: 'yellow-card',
+              ownGoal: 'none',
+              minute: 25,
+              playerName: 'Jan Janssens',
+              assistPlayerName: null,
+            },
+            {
+              id: 'ft-1',
+              eventType: 'goal',
+              ownGoal: 'none',
+              minute: 40,
+              playerName: 'Jan Janssens',
+              assistPlayerName: null,
+            },
+            {
+              id: 'ft-2',
+              eventType: 'red-card',
+              ownGoal: 'none',
+              minute: null,
+              playerName: null,
+              assistPlayerName: null,
+            },
+          ],
+          headToHead: [
+            {
+              id: 10,
+              title: 'H2H 1',
+              date: '2025-03-28T21:00:00.000Z',
+              status: 'played',
+              homeTeamName: 'ZVC Goldgetters',
+              homeTeamImage: null,
+              awayTeamName: 'Saiyens Antwerpen',
+              awayTeamImage: null,
+              homeScore: 2,
+              awayScore: 5,
+              seasonName: '2024-2025',
+              leagueName: 'Liga Zemst',
+              venueName: 'Kouter',
+            },
+            {
+              id: 11,
+              title: 'H2H 2',
+              date: '2024-11-20T21:00:00.000Z',
+              status: 'played',
+              homeTeamName: 'Saiyens Antwerpen',
+              homeTeamImage: null,
+              awayTeamName: 'ZVC Goldgetters',
+              awayTeamImage: null,
+              homeScore: 7,
+              awayScore: 7,
+              seasonName: '2024-2025',
+              leagueName: null,
+              venueName: null,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Rust 1 - 1')).toBeTruthy();
+    expect(screen.getByText('Eindstand 2 - 5')).toBeTruthy();
+    expect(screen.getAllByTitle('Saiyens Antwerpen').length).toBeGreaterThan(0);
+    expect(screen.getByTitle('Piet Peeters')).toBeTruthy();
+    expect(screen.getByText('–')).toBeTruthy();
+  });
 });
