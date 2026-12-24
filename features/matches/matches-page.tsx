@@ -4,11 +4,7 @@ import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import { getSiteUrl } from '@/lib/seo';
 import { findPublicMatches } from './data';
-import {
-  MatchesContent,
-  MatchesIntro,
-  MatchesLoadingSkeleton,
-} from './matches-list';
+import { MatchesContent, MatchesLoadingSkeleton } from './matches-list';
 
 export function MatchesPage() {
   const siteOrigin = getSiteUrl().origin;
@@ -17,9 +13,10 @@ export function MatchesPage() {
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
-          <MatchesIntro siteOrigin={siteOrigin} />
-          <Suspense fallback={<MatchesLoadingSkeleton />}>
-            <MatchesData />
+          <Suspense
+            fallback={<MatchesLoadingSkeleton siteOrigin={siteOrigin} />}
+          >
+            <MatchesData siteOrigin={siteOrigin} />
           </Suspense>
         </GoldgettersStack>
       </GoldgettersContainer>
@@ -27,7 +24,7 @@ export function MatchesPage() {
   );
 }
 
-async function MatchesData() {
+async function MatchesData({ siteOrigin }: { siteOrigin: string }) {
   const matches = await findPublicMatches();
-  return <MatchesContent matches={matches} />;
+  return <MatchesContent matches={matches} siteOrigin={siteOrigin} />;
 }
