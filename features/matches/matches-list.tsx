@@ -33,6 +33,7 @@ import {
   isGoldgettersTeam,
   isTrainingOrPlaceholder,
   MATCH_TYPE_OPTIONS,
+  UNASSIGNED_SEASON_CALENDAR_FILTER,
 } from './matches-list-utils';
 
 import {
@@ -122,7 +123,13 @@ function isUpcomingMatch(
   return Number.isFinite(timestamp) && timestamp >= minTimestamp;
 }
 
-export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
+export function MatchesContent({
+  matches,
+  siteOrigin,
+}: {
+  matches: PublicMatchSummary[];
+  siteOrigin?: string;
+}) {
   const seasons = useMemo(
     () =>
       Array.from(
@@ -164,6 +171,18 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
     }
     return seasons[0] ?? 'all';
   }, [manualSeason, search, seasons, hasUnassignedSeason]);
+  const selectedSeasonFeedId = useMemo(() => {
+    if (selectedSeason === 'all') {
+      return null;
+    }
+    if (selectedSeason === 'unknown') {
+      return UNASSIGNED_SEASON_CALENDAR_FILTER;
+    }
+    return (
+      matches.find((match) => match.seasonName === selectedSeason)?.seasonId ??
+      null
+    );
+  }, [matches, selectedSeason]);
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
 
@@ -276,6 +295,7 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
   if (matches.length === 0) {
     return (
       <>
+        <MatchesIntro siteOrigin={siteOrigin} />
         <Separator />
         <BodyText size="base" tone="muted">
           Er zijn momenteel geen wedstrijden beschikbaar.
@@ -286,6 +306,7 @@ export function MatchesContent({ matches }: { matches: PublicMatchSummary[] }) {
 
   return (
     <GoldgettersStack gap="xl">
+      <MatchesIntro siteOrigin={siteOrigin} seasonId={selectedSeasonFeedId} />
       <GoldgettersToolbar>
         <GoldgettersToolbarGroup>
           {seasons.length > 0 ? (
@@ -444,7 +465,6 @@ export function MatchesList({ matches }: { matches: PublicMatchSummary[] }) {
     <GoldgettersStage>
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="xl">
-          <MatchesIntro />
           <MatchesContent matches={matches} />
         </GoldgettersStack>
       </GoldgettersContainer>

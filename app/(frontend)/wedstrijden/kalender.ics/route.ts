@@ -9,9 +9,15 @@ export async function GET(request: Request): Promise<Response> {
   const { searchParams } = new URL(request.url);
   const seasonFilter = searchParams.get('season')?.trim() || null;
   const matches = await findPublicMatches();
-  const filteredMatches = seasonFilter
-    ? matches.filter((match) => match.seasonId === seasonFilter)
-    : matches;
+  const filteredMatches = matches.filter((match) => {
+    if (seasonFilter === null) {
+      return true;
+    }
+    if (seasonFilter === 'unassigned') {
+      return !match.seasonId;
+    }
+    return match.seasonId === seasonFilter;
+  });
 
   const calendarName =
     seasonFilter && filteredMatches[0]?.seasonName

@@ -16,9 +16,15 @@ import {
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import { buildCalendarSubscribeUrls } from './matches-list-utils';
 
-export function AgendaSubscribeMenu({ siteOrigin }: { siteOrigin: string }) {
-  const { webcalUrl, googleCalendarUrl } =
-    buildCalendarSubscribeUrls(siteOrigin);
+export function AgendaSubscribeMenu({
+  siteOrigin,
+  seasonId,
+}: {
+  siteOrigin: string;
+  seasonId?: string | null;
+}) {
+  const { webcalUrl, googleCalendarUrl, downloadUrl } =
+    buildCalendarSubscribeUrls(siteOrigin, seasonId);
 
   return (
     <ActionMenuRoot>
@@ -46,7 +52,7 @@ export function AgendaSubscribeMenu({ siteOrigin }: { siteOrigin: string }) {
           </a>
         </ActionMenuItem>
         <ActionMenuItem>
-          <a href="/wedstrijden/kalender.ics">
+          <a href={downloadUrl}>
             <Download size={16} aria-hidden="true" />
             Download .ics
           </a>

@@ -469,6 +469,7 @@ describe('MatchesList', () => {
             awayTeamName: 'SV Zonder Seizoen',
             homeScore: 2,
             awayScore: 2,
+            seasonId: null,
             seasonName: null,
             leagueName: null,
             venueName: null,
@@ -493,6 +494,32 @@ describe('MatchesList', () => {
     fireEvent.click(screen.getByRole('option', { name: 'Zonder seizoen' }));
     expect(screen.queryByText('FC Seizoen')).toBeNull();
     expect(screen.getAllByText('SV Zonder Seizoen').length).toBeGreaterThan(0);
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: /Agenda/i }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Download .ics' })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/kalender.ics?season=unassigned');
+    expect(
+      screen
+        .getByRole('menuitem', { name: 'Apple Calendar' })
+        .getAttribute('href'),
+    ).toBe(
+      'webcal://goldgetters.be/wedstrijden/kalender.ics?season=unassigned',
+    );
+    expect(
+      screen
+        .getByRole('menuitem', { name: /Google Calendar/i })
+        .getAttribute('href'),
+    ).toContain(
+      encodeURIComponent(
+        'webcal://goldgetters.be/wedstrijden/kalender.ics?season=unassigned',
+      ),
+    );
   });
 
   it('renders archived-season summaries, league logos, venue cards, and away venues', () => {

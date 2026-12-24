@@ -119,9 +119,22 @@ export function getVenueMapUrl(venue: {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
 
-export function buildCalendarSubscribeUrls(siteOrigin: string) {
+export const UNASSIGNED_SEASON_CALENDAR_FILTER = 'unassigned';
+
+export function buildCalendarSubscribeUrls(
+  siteOrigin: string,
+  seasonId?: string | null,
+) {
   const normalizedOrigin = siteOrigin.replace(/\/+$/, '');
-  const webcalUrl = `${normalizedOrigin.replace(/^https?:\/\//, 'webcal://')}/wedstrijden/kalender.ics`;
+  const feedUrl = new URL('/wedstrijden/kalender.ics', `${normalizedOrigin}/`);
+  if (seasonId) {
+    feedUrl.searchParams.set('season', seasonId);
+  }
+  const webcalUrl = feedUrl.toString().replace(/^https?:\/\//, 'webcal://');
   const googleCalendarUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
-  return { webcalUrl, googleCalendarUrl };
+  return {
+    webcalUrl,
+    googleCalendarUrl,
+    downloadUrl: `${feedUrl.pathname}${feedUrl.search}`,
+  };
 }

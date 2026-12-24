@@ -67,10 +67,17 @@ import {
   STATUS_LABELS,
 } from './matches-list-utils';
 
-export function MatchesLoadingSkeleton() {
+export function MatchesLoadingSkeleton({
+  siteOrigin,
+}: {
+  siteOrigin?: string;
+}) {
   return (
-    <GoldgettersStack gap="lg" role="status" aria-label="Wedstrijden laden">
-      <MatchListLoadingPlaceholder />
+    <GoldgettersStack gap="lg">
+      <MatchesIntro siteOrigin={siteOrigin} />
+      <GoldgettersStack gap="lg" role="status" aria-label="Wedstrijden laden">
+        <MatchListLoadingPlaceholder />
+      </GoldgettersStack>
     </GoldgettersStack>
   );
 }
@@ -547,8 +554,10 @@ export function MatchGroup({
 
 export function MatchesIntro({
   siteOrigin = 'https://goldgetters.be',
+  seasonId,
 }: {
   siteOrigin?: string;
+  seasonId?: string | null;
 }) {
   return (
     <IntroWithActionRow>
@@ -562,7 +571,7 @@ export function MatchesIntro({
           Goldgetters.
         </BodyText>
       </GoldgettersStack>
-      <AgendaSubscribeMenu siteOrigin={siteOrigin} />
+      <AgendaSubscribeMenu siteOrigin={siteOrigin} seasonId={seasonId} />
     </IntroWithActionRow>
   );
 }
