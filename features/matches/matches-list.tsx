@@ -33,7 +33,6 @@ import {
   isGoldgettersTeam,
   isTrainingOrPlaceholder,
   MATCH_TYPE_OPTIONS,
-  UNASSIGNED_SEASON_CALENDAR_FILTER,
 } from './matches-list-utils';
 
 import {
@@ -171,18 +170,6 @@ export function MatchesContent({
     }
     return seasons[0] ?? 'all';
   }, [manualSeason, search, seasons, hasUnassignedSeason]);
-  const selectedSeasonFeedId = useMemo(() => {
-    if (selectedSeason === 'all') {
-      return null;
-    }
-    if (selectedSeason === 'unknown') {
-      return UNASSIGNED_SEASON_CALENDAR_FILTER;
-    }
-    return (
-      matches.find((match) => match.seasonName === selectedSeason)?.seasonId ??
-      null
-    );
-  }, [matches, selectedSeason]);
   const [statusTab, setStatusTab] = useState<StatusTab>('all');
   const [typeFilter, setTypeFilter] = useState<string>('all');
 
@@ -306,7 +293,7 @@ export function MatchesContent({
 
   return (
     <GoldgettersStack gap="xl">
-      <MatchesIntro siteOrigin={siteOrigin} seasonId={selectedSeasonFeedId} />
+      <MatchesIntro siteOrigin={siteOrigin} />
       <GoldgettersToolbar>
         <GoldgettersToolbarGroup>
           {seasons.length > 0 ? (

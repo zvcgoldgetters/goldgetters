@@ -503,22 +503,18 @@ describe('MatchesList', () => {
       screen
         .getByRole('menuitem', { name: 'Download .ics' })
         .getAttribute('href'),
-    ).toBe('/wedstrijden/kalender.ics?season=unassigned');
+    ).toBe('/wedstrijden/kalender.ics');
     expect(
       screen
         .getByRole('menuitem', { name: 'Apple Calendar' })
         .getAttribute('href'),
-    ).toBe(
-      'webcal://goldgetters.be/wedstrijden/kalender.ics?season=unassigned',
-    );
+    ).toBe('webcal://goldgetters.be/wedstrijden/kalender.ics');
     expect(
       screen
         .getByRole('menuitem', { name: /Google Calendar/i })
         .getAttribute('href'),
     ).toContain(
-      encodeURIComponent(
-        'webcal://goldgetters.be/wedstrijden/kalender.ics?season=unassigned',
-      ),
+      encodeURIComponent('webcal://goldgetters.be/wedstrijden/kalender.ics'),
     );
   });
 

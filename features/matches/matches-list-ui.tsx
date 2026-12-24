@@ -554,10 +554,8 @@ export function MatchGroup({
 
 export function MatchesIntro({
   siteOrigin = 'https://goldgetters.be',
-  seasonId,
 }: {
   siteOrigin?: string;
-  seasonId?: string | null;
 }) {
   return (
     <IntroWithActionRow>
@@ -571,7 +569,7 @@ export function MatchesIntro({
           Goldgetters.
         </BodyText>
       </GoldgettersStack>
-      <AgendaSubscribeMenu siteOrigin={siteOrigin} seasonId={seasonId} />
+      <AgendaSubscribeMenu siteOrigin={siteOrigin} />
     </IntroWithActionRow>
   );
 }

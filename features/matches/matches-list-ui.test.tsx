@@ -20,12 +20,7 @@ describe('MatchesIntro agenda menu', () => {
   });
 
   it('opens the agenda menu with Apple, Google and .ics links and closes on item click', () => {
-    render(
-      <MatchesIntro
-        siteOrigin="https://goldgetters.be/"
-        seasonId="season 2025/2026"
-      />,
-    );
+    render(<MatchesIntro siteOrigin="https://goldgetters.be/" />);
 
     const trigger = screen.getByRole('button', { name: /Agenda/i });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
@@ -38,16 +33,14 @@ describe('MatchesIntro agenda menu', () => {
     const download = screen.getByRole('menuitem', { name: 'Download .ics' });
 
     expect(apple.getAttribute('href')).toBe(
-      'webcal://goldgetters.be/wedstrijden/kalender.ics?season=season+2025%2F2026',
+      'webcal://goldgetters.be/wedstrijden/kalender.ics',
     );
     expect(google.getAttribute('href')).toBe(
-      `https://calendar.google.com/calendar/r?cid=${encodeURIComponent('webcal://goldgetters.be/wedstrijden/kalender.ics?season=season+2025%2F2026')}`,
+      `https://calendar.google.com/calendar/r?cid=${encodeURIComponent('webcal://goldgetters.be/wedstrijden/kalender.ics')}`,
     );
     expect(google.getAttribute('target')).toBe('_blank');
     expect(google.getAttribute('rel')).toBe('noopener noreferrer');
-    expect(download.getAttribute('href')).toBe(
-      '/wedstrijden/kalender.ics?season=season+2025%2F2026',
-    );
+    expect(download.getAttribute('href')).toBe('/wedstrijden/kalender.ics');
 
     fireEvent.click(apple);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');

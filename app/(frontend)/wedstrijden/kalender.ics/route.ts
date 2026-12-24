@@ -5,28 +5,15 @@ import { getSiteUrl } from '@/lib/seo';
 export const revalidate = 3600;
 
 // eslint-disable-next-line @typescript-eslint/naming-convention
-export async function GET(request: Request): Promise<Response> {
-  const { searchParams } = new URL(request.url);
-  const seasonFilter = searchParams.get('season')?.trim() || null;
+export async function GET(_request: Request): Promise<Response> {
+  // eslint-disable-line @typescript-eslint/no-unused-vars -- legacy query parameters are intentionally ignored
+  // Calendar subscriptions are season-independent so subscribers keep receiving
+  // upcoming matches as the club moves into a new season. Legacy season query
+  // parameters are intentionally ignored.
   const matches = await findPublicMatches();
-  const filteredMatches = matches.filter((match) => {
-    if (seasonFilter === null) {
-      return true;
-    }
-    if (seasonFilter === 'unassigned') {
-      return !match.seasonId;
-    }
-    return match.seasonId === seasonFilter;
-  });
 
-  const calendarName =
-    seasonFilter && filteredMatches[0]?.seasonName
-      ? `ZVC Goldgetters ${filteredMatches[0].seasonName}`
-      : 'ZVC Goldgetters';
-
-  const body = buildMatchesIcalFeed(filteredMatches, {
+  const body = buildMatchesIcalFeed(matches, {
     siteUrl: getSiteUrl().origin,
-    calendarName,
   });
 
   return new Response(body, {
