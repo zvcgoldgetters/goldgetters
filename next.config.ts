@@ -2,6 +2,20 @@ import type { NextConfig } from 'next';
 import { withPayload } from '@payloadcms/next/withPayload';
 
 const nextConfig: NextConfig = {
+  redirects() {
+    return [
+      {
+        source: '/ical/wedstrijden.ics',
+        destination: '/wedstrijden/kalender.ics',
+        permanent: true,
+      },
+      {
+        source: '/calendar/ical/calendar.ics',
+        destination: '/wedstrijden/kalender.ics',
+        permanent: true,
+      },
+    ];
+  },
   headers() {
     return Promise.resolve([
       {
