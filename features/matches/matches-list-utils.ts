@@ -119,17 +119,9 @@ export function getVenueMapUrl(venue: {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
 
-export const UNASSIGNED_SEASON_CALENDAR_FILTER = 'unassigned';
-
-export function buildCalendarSubscribeUrls(
-  siteOrigin: string,
-  seasonId?: string | null,
-) {
+export function buildCalendarSubscribeUrls(siteOrigin: string) {
   const normalizedOrigin = siteOrigin.replace(/\/+$/, '');
   const feedUrl = new URL('/wedstrijden/kalender.ics', `${normalizedOrigin}/`);
-  if (seasonId) {
-    feedUrl.searchParams.set('season', seasonId);
-  }
   const webcalUrl = feedUrl.toString().replace(/^https?:\/\//, 'webcal://');
   const googleCalendarUrl = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcalUrl)}`;
   return {

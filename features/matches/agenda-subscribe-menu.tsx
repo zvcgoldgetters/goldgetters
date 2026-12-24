@@ -16,15 +16,9 @@ import {
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import { buildCalendarSubscribeUrls } from './matches-list-utils';
 
-export function AgendaSubscribeMenu({
-  siteOrigin,
-  seasonId,
-}: {
-  siteOrigin: string;
-  seasonId?: string | null;
-}) {
+export function AgendaSubscribeMenu({ siteOrigin }: { siteOrigin: string }) {
   const { webcalUrl, googleCalendarUrl, downloadUrl } =
-    buildCalendarSubscribeUrls(siteOrigin, seasonId);
+    buildCalendarSubscribeUrls(siteOrigin);
 
   return (
     <ActionMenuRoot>

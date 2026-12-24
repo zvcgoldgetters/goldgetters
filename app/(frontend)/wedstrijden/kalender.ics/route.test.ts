@@ -48,12 +48,12 @@ const matches: PublicMatchSummary[] = [
   },
 ];
 
-describe('calendar feed route season filtering', () => {
+describe('calendar feed route', () => {
   beforeEach(() => {
     findPublicMatches.mockResolvedValue(matches);
   });
 
-  it('returns only unassigned-season matches for the calendar subscription filter', async () => {
+  it('includes public matches across seasons and ignores legacy season filters', async () => {
     const response = await GET(
       new Request(
         'https://goldgetters.be/wedstrijden/kalender.ics?season=unassigned',
@@ -62,7 +62,10 @@ describe('calendar feed route season filtering', () => {
     const body = await response.text();
 
     expect(response.status).toBe(HTTP_OK);
+    expect(response.headers.get('content-type')).toBe(
+      'text/calendar; charset=utf-8',
+    );
+    expect(body).toContain('UID:match-11@goldgetters.be');
     expect(body).toContain('UID:match-12@goldgetters.be');
-    expect(body).not.toContain('UID:match-11@goldgetters.be');
   });
 });
