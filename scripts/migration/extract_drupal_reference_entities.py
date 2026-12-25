@@ -38,6 +38,7 @@ NEEDED_TABLES = {
     "field_data_field_seizoen_klassement_url",
     "field_data_field_ploeg_website",
     "field_data_field_ploeg_logo",
+    "field_data_field_ploeg_image",
     "field_data_field_zaal_image",
 }
 NEEDED_MARKERS = tuple(f"`{name}`".encode("ascii") for name in NEEDED_TABLES)
@@ -195,6 +196,7 @@ def extract_reference_entities(
     )
     ploeg_url = _single_field_map(columns, rows, "field_data_field_ploeg_website", "field_ploeg_website_url")
     ploeg_logo = _single_field_map(columns, rows, "field_data_field_ploeg_logo", "field_ploeg_logo_fid")
+    ploeg_image = _single_field_map(columns, rows, "field_data_field_ploeg_image", "field_ploeg_image_fid")
     zaal_image = _single_field_map(columns, rows, "field_data_field_zaal_image", "field_zaal_image_fid")
 
     collections: dict[str, list[dict[str, object]]] = {
@@ -287,16 +289,41 @@ def extract_reference_entities(
             "source_id": str(nid),
             "data": data,
         }
-        image_fid = zaal_image.get(nid) if bundle == "zaal" else ploeg_logo.get(nid) if bundle == "ploeg" else None
-        if image_fid is not None:
-            record["references"] = [
-                {
-                    "field": "image" if bundle == "zaal" else "logo",
-                    "source_type": "file",
-                    "source_id": str(_parse_int(image_fid, "image field fid")),
-                    "target_collection": "media",
-                }
-            ]
+        media_refs: list[dict[str, str]] = []
+        if bundle == "zaal":
+            zaal_image_fid = zaal_image.get(nid)
+            if zaal_image_fid is not None:
+                media_refs.append(
+                    {
+                        "field": "image",
+                        "source_type": "file",
+                        "source_id": str(_parse_int(zaal_image_fid, "image field fid")),
+                        "target_collection": "media",
+                    }
+                )
+        elif bundle == "ploeg":
+            ploeg_logo_fid = ploeg_logo.get(nid)
+            if ploeg_logo_fid is not None:
+                media_refs.append(
+                    {
+                        "field": "logo",
+                        "source_type": "file",
+                        "source_id": str(_parse_int(ploeg_logo_fid, "image field fid")),
+                        "target_collection": "media",
+                    }
+                )
+            ploeg_image_fid = ploeg_image.get(nid)
+            if ploeg_image_fid is not None:
+                media_refs.append(
+                    {
+                        "field": "image",
+                        "source_type": "file",
+                        "source_id": str(_parse_int(ploeg_image_fid, "image field fid")),
+                        "target_collection": "media",
+                    }
+                )
+        if media_refs:
+            record["references"] = media_refs
         if bundle == "seizoen":
             record["reconcile_teams"] = True
             record["references"] = [
