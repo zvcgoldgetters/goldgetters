@@ -103,6 +103,9 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
           </GoldgettersToolbarGroup>
 
           <GoldgettersToolbarGroup>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/statistieken/tegenstanders">Tegenstanders</Link>
+            </Button>
             {showSections ? (
               <GoldgettersAnchorNav aria-label="Sectienavigatie">
                 <Button variant="ghost" size="sm" asChild>

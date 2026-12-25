@@ -14,6 +14,11 @@ const nextConfig: NextConfig = {
         destination: '/wedstrijden/kalender.ics',
         permanent: true,
       },
+      {
+        source: '/nieuwsarchief',
+        destination: '/nieuws',
+        permanent: true,
+      },
     ];
   },
   headers() {
