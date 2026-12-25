@@ -11,7 +11,7 @@ const ARTICLE_PRIORITY = 0.6;
 export const PUBLIC_STATIC_ROUTES = [
   '/',
   '/nieuws',
-  '/ploeg',
+  '/team',
   '/wedstrijden',
   '/fotos',
   '/statistieken',

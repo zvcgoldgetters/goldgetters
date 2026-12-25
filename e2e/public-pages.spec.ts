@@ -6,7 +6,7 @@ const NOT_FOUND_STATUS = 404;
 const publicPages = [
   { path: '/', heading: 'ZVC Goldgetters' },
   { path: '/nieuws', heading: 'Nieuws' },
-  { path: '/ploeg', heading: 'Ploeg' },
+  { path: '/team', heading: 'Team' },
   { path: '/wedstrijden', heading: 'Wedstrijden' },
   { path: '/fotos', heading: "Foto's & Albums." },
   { path: '/statistieken', heading: 'Statistieken' },

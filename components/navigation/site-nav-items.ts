@@ -1,6 +1,6 @@
 export const siteNavItems = [
   { href: '/nieuws', label: 'Nieuws' },
-  { href: '/ploeg', label: 'Ploeg' },
+  { href: '/team', label: 'Team' },
   { href: '/wedstrijden', label: 'Wedstrijden' },
   { href: '/fotos', label: "Foto's" },
   { href: '/statistieken', label: 'Statistieken' },
