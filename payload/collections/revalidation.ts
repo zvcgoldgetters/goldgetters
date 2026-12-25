@@ -32,9 +32,9 @@ export const revalidateAlbumsAfterChange: CollectionAfterChangeHook = () =>
 export const revalidateAlbumsAfterDelete: CollectionAfterDeleteHook = () =>
   revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
 export const revalidateTeamAfterChange: CollectionAfterChangeHook = () =>
-  revalidateCache(TEAM_CACHE_TAG, '/ploeg');
+  revalidateCache(TEAM_CACHE_TAG, '/team');
 export const revalidateTeamAfterDelete: CollectionAfterDeleteHook = () =>
-  revalidateCache(TEAM_CACHE_TAG, '/ploeg');
+  revalidateCache(TEAM_CACHE_TAG, '/team');
 export const revalidateMatchesAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(MATCHES_CACHE_TAG, '/wedstrijden');
 export const revalidateMatchesAfterDelete: CollectionAfterDeleteHook = () =>
@@ -46,7 +46,7 @@ function revalidateMediaCaches(): void {
     revalidateTag(NEWS_CACHE_TAG, { expire: 0 });
     revalidateTag(ALBUMS_CACHE_TAG, { expire: 0 });
     revalidateTag(MATCHES_CACHE_TAG, { expire: 0 });
-    revalidatePath('/ploeg', 'layout');
+    revalidatePath('/team', 'layout');
     revalidatePath('/nieuws', 'layout');
     revalidatePath('/fotos', 'layout');
     revalidatePath('/wedstrijden', 'layout');
