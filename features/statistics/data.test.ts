@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Payload } from 'payload';
-import { findPublicStatistics } from './data';
+import { findPublicOpponentStatistics, findPublicStatistics } from './data';
 
 vi.mock('@/payload.config', () => ({ default: {} }));
 
@@ -13,11 +13,34 @@ type CollectionDocsMap = {
   venues?: Record<string, unknown>[];
 };
 
-function createMockPayload(docsByCollection: CollectionDocsMap): Payload {
+function createMockPayload(
+  docsByCollection: CollectionDocsMap,
+  { filterPlayedMatches = false }: { filterPlayedMatches?: boolean } = {},
+): Payload {
   const find = vi.fn(
-    ({ collection }: { collection: keyof CollectionDocsMap }) =>
+    ({
+      collection,
+      where,
+    }: {
+      collection: keyof CollectionDocsMap;
+      where?: unknown;
+    }) =>
       Promise.resolve({
-        docs: docsByCollection[collection] ?? [],
+        docs: (docsByCollection[collection] ?? []).filter((doc) => {
+          if (
+            !filterPlayedMatches ||
+            collection !== 'matches' ||
+            where === undefined
+          ) {
+            return true;
+          }
+          return (
+            (where as { status?: { equals?: string } }).status?.equals ===
+              undefined ||
+            doc.status ===
+              (where as { status: { equals: string } }).status.equals
+          );
+        }),
       }),
   );
   return { find } as unknown as Payload;
@@ -485,6 +508,98 @@ describe('findPublicStatistics', () => {
         where: {
           and: [{ status: { equals: 'played' } }, { season: { equals: 10 } }],
         },
+      }),
+    );
+  });
+});
+
+describe('findPublicOpponentStatistics', () => {
+  it('counts completed results from either home or away while omitting incomplete and unrelated matches', async () => {
+    const payload = createMockPayload(
+      {
+        seasons: [],
+        leagues: [],
+        teams: [
+          { id: 1, name: 'Goldgetters A', slug: 'goldgetters' },
+          { id: 2, name: 'ZVC Goldgetters B', slug: 'zvc-goldgetters' },
+          { id: 10, name: 'Tegenstander FC', slug: 'tegenstander-fc' },
+          { id: 11, name: 'Andere club', slug: 'andere-club' },
+        ],
+        matches: [
+          {
+            status: 'played',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 3,
+            awayScore: 1,
+          },
+          {
+            status: 'played',
+            homeTeam: 10,
+            awayTeam: 2,
+            homeScore: 0,
+            awayScore: 0,
+          },
+          {
+            status: 'played',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: null,
+            awayScore: null,
+          },
+          {
+            status: 'played',
+            homeTeam: 10,
+            awayTeam: 11,
+            homeScore: 2,
+            awayScore: 1,
+          },
+          {
+            status: 'scheduled',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 5,
+            awayScore: 0,
+          },
+          {
+            status: 'postponed',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 4,
+            awayScore: 0,
+          },
+          {
+            status: 'cancelled',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 3,
+            awayScore: 0,
+          },
+        ],
+        players: [],
+      },
+      { filterPlayedMatches: true },
+    );
+
+    const result = await findPublicOpponentStatistics(payload);
+
+    expect(result).toEqual([
+      {
+        opponentId: '10',
+        opponentName: 'Tegenstander FC',
+        matchCount: 2,
+        wins: 1,
+        draws: 1,
+        losses: 0,
+        goalsFor: 3,
+        goalsAgainst: 1,
+      },
+    ]);
+    expect(payload.find).toHaveBeenCalledTimes(2);
+    expect(payload.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'matches',
+        where: { status: { equals: 'played' } },
       }),
     );
   });

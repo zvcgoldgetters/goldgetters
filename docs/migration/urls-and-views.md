@@ -56,3 +56,20 @@ Create a generated `legacy-url-manifest.json` containing, for every discovered U
 - migration status
 
 Build the manifest from SQL, Drupal source code, the live-site crawl, and web-server logs if available. Use it for redirect generation and route coverage tests.
+
+## Approved launch route dispositions
+
+- `/nieuwsarchief` permanently redirects to `/nieuws`; the current news listing
+  is the replacement for the legacy archive.
+- Legacy calendar feed paths `/ical/wedstrijden.ics` and
+  `/calendar/ical/calendar.ics` permanently redirect to
+  `/wedstrijden/kalender.ics`.
+- Opponent statistics are public at `/statistieken/tegenstanders` and are
+  derived only from played matches with published team names and scores.
+- Finance and member workflows use Payload Admin at launch. Additional custom
+  workflows are deferred; this does not authorize public access to private
+  records.
+
+The legacy private-module source is not present in the repository, so this
+disposition covers the confirmed aliases and approved launch behavior, not an
+exhaustive inventory of custom PHP callbacks.
