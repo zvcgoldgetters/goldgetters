@@ -45,6 +45,7 @@ function revalidateMediaCaches(): void {
     revalidateTag(TEAM_CACHE_TAG, { expire: 0 });
     revalidateTag(NEWS_CACHE_TAG, { expire: 0 });
     revalidateTag(ALBUMS_CACHE_TAG, { expire: 0 });
+    revalidateTag(TEAM_CACHE_TAG, { expire: 0 });
     revalidateTag(MATCHES_CACHE_TAG, { expire: 0 });
     revalidatePath('/team', 'layout');
     revalidatePath('/nieuws', 'layout');

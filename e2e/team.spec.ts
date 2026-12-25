@@ -7,7 +7,7 @@ test('/team renders the team roster page cleanly', async ({ page }) => {
   expect(response?.status()).toBe(OK_STATUS);
   await expect(page).toHaveURL('/team');
   await expect(
-    page.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+    page.getByRole('heading', { name: 'Team', level: 1 }),
   ).toBeVisible();
 
   const hasOverflow = await page.evaluate(

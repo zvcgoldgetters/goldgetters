@@ -183,7 +183,7 @@ async function findPublicTeamRosterDirect(
           ? normalizePublicImage(primaryTeam.image, primaryTeamName)
           : null,
         logo: primaryTeam
-          ? normalizePublicImage(primaryTeam.logo, `${primaryTeamName} schild`)
+          ? normalizePublicImage(primaryTeam.logo, `${primaryTeamName} logo`)
           : null,
         kitImage: primaryTeam
           ? normalizePublicImage(
