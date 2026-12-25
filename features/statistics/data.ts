@@ -26,6 +26,12 @@ import {
   mapVenueMetaById,
   toNonEmptyStringOrNull,
 } from './mappers';
+import {
+  computeOpponentStats,
+  type PublicOpponentStatsRow,
+} from './opponent-stats';
+
+export type { PublicOpponentStatsRow } from './opponent-stats';
 
 export type {
   GoalMinuteBucket,
@@ -70,6 +76,70 @@ const getCachedPublicStatistics = unstable_cache(
     revalidate: 3600,
   },
 );
+
+const getCachedPublicOpponentStats = unstable_cache(
+  async (): Promise<PublicOpponentStatsRow[]> =>
+    findPublicOpponentStatisticsDirect(),
+  ['public-opponent-statistics'],
+  {
+    tags: [STATISTICS_CACHE_TAG],
+    revalidate: 3600,
+  },
+);
+
+export async function findPublicOpponentStatistics(
+  payload?: Payload,
+): Promise<PublicOpponentStatsRow[]> {
+  if (payload !== undefined) {
+    return findPublicOpponentStatisticsDirect(payload);
+  }
+  return getCachedPublicOpponentStats();
+}
+
+async function findPublicOpponentStatisticsDirect(
+  payload?: Payload,
+): Promise<PublicOpponentStatsRow[]> {
+  const client = payload ?? (await getPayload({ config }));
+  const [teamsResult, matchesResult] = await Promise.all([
+    withTransientRetry(() =>
+      client.find({
+        collection: 'teams',
+        select: { name: true, slug: true },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+      }),
+    ),
+    withTransientRetry(() =>
+      client.find({
+        collection: 'matches',
+        where: { status: { equals: 'played' } },
+        select: {
+          homeTeam: true,
+          awayTeam: true,
+          homeScore: true,
+          awayScore: true,
+        },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+      }),
+    ),
+  ]);
+
+  const teamNamesById = new Map(
+    teamsResult.docs.flatMap((team) => {
+      const name = toNonEmptyStringOrNull(team.name);
+      return name === null ? [] : [[String(team.id), name] as const];
+    }),
+  );
+
+  return computeOpponentStats(
+    mapEnrichedMatches(matchesResult.docs, new Map()),
+    mapGoldgettersTeamIds(teamsResult.docs),
+    teamNamesById,
+  );
+}
 
 export async function findPublicStatistics(
   seasonId?: string,

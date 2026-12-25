@@ -9,6 +9,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatisticsLoadingSkeleton } from './statistics-skeleton';
 import { SeasonSelect } from './season-select';
+import { OpponentsTable } from './opponents-table';
 import { StatisticsContent, StatisticsPageLayout } from './statistics-view';
 
 class ResizeObserverStub {
@@ -53,6 +54,48 @@ const emptyTeam = {
   yellowCards: 0,
   redCards: 0,
 };
+
+describe('OpponentsTable', () => {
+  it('exposes a named keyboard-focusable scrolling region with clear column labels', () => {
+    render(
+      <OpponentsTable
+        opponents={[
+          {
+            opponentId: '10',
+            opponentName: 'Tegenstander FC',
+            matchCount: 2,
+            wins: 1,
+            draws: 1,
+            losses: 0,
+            goalsFor: 3,
+            goalsAgainst: 1,
+          },
+        ]}
+      />,
+    );
+
+    const region = screen.getByRole('region', {
+      name: 'Statistieken per tegenstander',
+    });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(region.className).toContain('focus-visible:outline');
+    expect(
+      region.querySelector('[data-slot="table-container"]')?.className,
+    ).toContain('overflow-visible');
+    expect(
+      screen.getAllByRole('columnheader').map((heading) => heading.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        'Gespeeld',
+        'Gewonnen',
+        'Gelijk',
+        'Verloren',
+        'Doelpunten voor',
+        'Doelpunten tegen',
+      ]),
+    );
+  });
+});
 
 describe('StatisticsPage', () => {
   it('renders editorial header, season select, scorers table tabs, results, and minute chart', () => {
