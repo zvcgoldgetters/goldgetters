@@ -285,14 +285,19 @@ export function NumericHeatCell({
 export function StickyTextCell({
   children,
   title,
+  className,
 }: {
   children: React.ReactNode;
   title?: string;
+  className?: string;
 }) {
   return (
     <TableCell
       title={title}
-      className="sticky left-0 z-10 max-w-36 truncate border-r border-border/40 bg-card px-2 font-medium whitespace-nowrap text-brand-ink md:static md:bg-transparent"
+      className={cn(
+        'sticky left-0 z-10 max-w-36 truncate border-r border-border/40 bg-card px-2 font-medium whitespace-nowrap text-brand-ink md:static md:bg-transparent',
+        className,
+      )}
     >
       {children}
     </TableCell>
