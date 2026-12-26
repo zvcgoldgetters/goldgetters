@@ -75,8 +75,12 @@
     "vitest-monocart-coverage": "^5.0.0"
   },
   "overrides": {
-    "dompurify": "3.4.17",
-    "esbuild": "0.28.0",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    },
+    "dompurify": "3.5.0",
+    "esbuild": "0.28.1",
+    "happy-dom": "21.0.4",
     "postcss": "8.5.31"
   },
   "lint-staged": {
