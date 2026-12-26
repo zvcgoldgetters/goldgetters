@@ -29,6 +29,7 @@ export type PublicMatchSummary = {
   status: MatchStatus;
   homeTeamName: string | null;
   awayTeamName: string | null;
+  opponentId?: string | null;
   homeTeamImage: PublicTeamImage;
   awayTeamImage: PublicTeamImage;
   homeScore: number | null;
@@ -561,6 +562,17 @@ async function findPublicMatchByIdDirect(
     status: normalizeMatchStatus(doc.status),
     homeTeamName,
     awayTeamName,
+    opponentId: (() => {
+      const homeId = extractRelationId(doc.homeTeam);
+      const awayId = extractRelationId(doc.awayTeam);
+      if (isHomeGoldgetters && awayId !== null) {
+        return String(awayId);
+      }
+      if (isAwayGoldgetters && homeId !== null) {
+        return String(homeId);
+      }
+      return null;
+    })(),
     homeTeamImage: (() => {
       const id = extractRelationId(doc.homeTeam);
       return id === null ? null : (teamsImagesById[String(id)] ?? null);

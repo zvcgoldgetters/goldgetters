@@ -36,7 +36,12 @@ import {
 } from '@/components/goldgetters/design/typography';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { PublicSeasonOption, PublicStatisticsData } from './data';
+import type {
+  PublicOpponentStatsRow,
+  PublicSeasonOption,
+  PublicStatisticsData,
+} from './data';
+import { OpponentsTable } from './opponents-table';
 import { ScorersTable } from './scorers-table';
 import { buildStatisticsSeasonHref, SeasonSelect } from './season-select';
 import {
@@ -142,7 +147,13 @@ function useFallbackSeasonLoading(isPending: boolean) {
   return { pending, getPendingSeasonId, begin, clear, resetTimer };
 }
 
-export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
+export function StatisticsContent({
+  data,
+  opponents,
+}: {
+  data: PublicStatisticsData;
+  opponents?: readonly PublicOpponentStatsRow[];
+}) {
   const router = useRouter();
   const transition = useStatisticsTransition();
   const seasonTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -166,6 +177,8 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
     ? activePending.loadingText
     : settledSeasonStatusText;
   const showSections = hasStats;
+  const showOpponents =
+    data.selectedSeasonId === null && opponents !== undefined;
   const activePlayers = data.playersByCategory[category];
   const activeResults = data.results[category];
   const activeGoalMinutes = data.goalMinutesByCategory[category];
@@ -267,9 +280,6 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
           </GoldgettersToolbarGroup>
 
           <GoldgettersToolbarGroup>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/statistieken/tegenstanders">Tegenstanders</Link>
-            </Button>
             {showSections ? (
               <GoldgettersAnchorNav aria-label="Sectienavigatie">
                 <Button variant="ghost" size="sm" asChild>
@@ -286,6 +296,11 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
                 <Button variant="ghost" size="sm" asChild>
                   <Link href="#zalen">Zalen</Link>
                 </Button>
+                {showOpponents ? (
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link href="#tegenstanders">Tegenstanders</Link>
+                  </Button>
+                ) : null}
               </GoldgettersAnchorNav>
             ) : null}
           </GoldgettersToolbarGroup>
@@ -412,6 +427,25 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
               </GoldgettersCard>
             </GoldgettersStack>
           </section>
+
+          {showOpponents ? (
+            <section id="tegenstanders" aria-labelledby="tegenstanders-heading">
+              <GoldgettersStack gap="md">
+                <GoldgettersStack gap="sm">
+                  <SectionLabel>Onderlinge balans</SectionLabel>
+                  <DisplayTitle asChild size="panel">
+                    <h2 id="tegenstanders-heading">Tegenstanders</h2>
+                  </DisplayTitle>
+                </GoldgettersStack>
+
+                <GoldgettersCard>
+                  <GoldgettersCardContent spacing="compact">
+                    <OpponentsTable opponents={opponents} />
+                  </GoldgettersCardContent>
+                </GoldgettersCard>
+              </GoldgettersStack>
+            </section>
+          ) : null}
         </GoldgettersStack>
       )}
     </GoldgettersStack>
