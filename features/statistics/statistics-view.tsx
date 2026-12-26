@@ -2,7 +2,14 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -29,9 +36,15 @@ import {
 } from '@/components/goldgetters/design/typography';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { PublicStatisticsData } from './data';
+import type { PublicSeasonOption, PublicStatisticsData } from './data';
 import { ScorersTable } from './scorers-table';
 import { buildStatisticsSeasonHref, SeasonSelect } from './season-select';
+import {
+  LOADING_STATUS_DELAY_MS,
+  useStatisticsTransition,
+  writeRef,
+  type PendingSeasonLoading,
+} from './season-transition-context';
 import { VenuesTable } from './venues-table';
 
 export function StatisticsIntro() {
@@ -51,13 +64,107 @@ export function StatisticsIntro() {
 
 type MatchCategory = 'competition' | 'friendly';
 
+function getSeasonName(
+  seasons: readonly PublicSeasonOption[],
+  seasonId: string | null,
+): string | null {
+  if (seasonId === null) {
+    return null;
+  }
+  return seasons.find((season) => String(season.id) === seasonId)?.name ?? null;
+}
+
+function formatSeasonStatus(
+  seasons: readonly PublicSeasonOption[],
+  seasonId: string | null,
+  isLoading: boolean,
+): string {
+  const name = getSeasonName(seasons, seasonId);
+  if (isLoading) {
+    return name ? `${name} laden…` : 'Alle seizoenen laden…';
+  }
+  return name
+    ? `Statistieken voor ${name}`
+    : 'Statistieken voor alle seizoenen';
+}
+
+function useFallbackSeasonLoading(isPending: boolean) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSeasonRef = useRef<string | null | undefined>(undefined);
+  const [pending, setPending] = useState<PendingSeasonLoading | null>(null);
+  const [prevIsPending, setPrevIsPending] = useState(isPending);
+
+  if (prevIsPending !== isPending) {
+    setPrevIsPending(isPending);
+    if (!isPending && pending !== null) {
+      setPending(null);
+    }
+  }
+
+  const resetTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      writeRef(timerRef, null);
+    }
+    writeRef(pendingSeasonRef, undefined);
+  }, []);
+
+  const clear = useCallback(() => {
+    resetTimer();
+    setPending((prev) => (prev === null ? prev : null));
+  }, [resetTimer]);
+
+  const begin = useCallback(
+    (seasonId: string | null, loadingText: string) => {
+      const alreadyVisible = pending !== null;
+      resetTimer();
+      writeRef(pendingSeasonRef, seasonId);
+      if (alreadyVisible) {
+        setPending({ seasonId, loadingText });
+        return;
+      }
+      const timerId = setTimeout(() => {
+        writeRef(timerRef, null);
+        if (pendingSeasonRef.current !== seasonId) {
+          return;
+        }
+        setPending({ seasonId, loadingText });
+      }, LOADING_STATUS_DELAY_MS);
+      writeRef(timerRef, timerId);
+    },
+    [pending, resetTimer],
+  );
+
+  const getPendingSeasonId = useCallback(() => pendingSeasonRef.current, []);
+
+  useEffect(() => resetTimer, [resetTimer]);
+
+  return { pending, getPendingSeasonId, begin, clear, resetTimer };
+}
+
 export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
   const router = useRouter();
+  const transition = useStatisticsTransition();
+  const seasonTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [pendingSeasonId, setPendingSeasonId] = useState<string | null>(null);
+  const fallback = useFallbackSeasonLoading(isPending);
   const [category, setCategory] = useState<MatchCategory>('competition');
   const hasStats = data.matchCount > 0 || data.players.length > 0;
-  const activeSeasonId = isPending ? pendingSeasonId : data.selectedSeasonId;
+  const activePending = transition
+    ? transition.pendingLoading
+    : fallback.pending;
+  const showSeasonLoading =
+    isPending &&
+    activePending !== null &&
+    activePending.seasonId !== data.selectedSeasonId;
+  const settledSeasonStatusText = formatSeasonStatus(
+    data.seasons,
+    data.selectedSeasonId,
+    false,
+  );
+  const seasonStatusText = showSeasonLoading
+    ? activePending.loadingText
+    : settledSeasonStatusText;
   const showSections = hasStats;
   const activePlayers = data.playersByCategory[category];
   const activeResults = data.results[category];
@@ -67,10 +174,56 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
     category === 'competition' ? 'Competitie' : 'Vriendschappelijk';
   const showMinuteSection = activeGoalMinutes.length > 0;
 
+  const { resetTimer: resetFallbackTimer } = fallback;
+
+  useEffect(() => {
+    if (!isPending) {
+      if (transition) {
+        transition.completeTransition(
+          settledSeasonStatusText,
+          seasonTriggerRef.current,
+        );
+      } else {
+        resetFallbackTimer();
+      }
+    }
+  }, [isPending, resetFallbackTimer, settledSeasonStatusText, transition]);
+
   const handleSeasonChange = (nextSeasonId: string | null) => {
-    setPendingSeasonId(nextSeasonId);
+    const pendingSeasonId = transition
+      ? transition.getPendingSeasonId()
+      : fallback.getPendingSeasonId();
+    const currentTargetId =
+      pendingSeasonId !== undefined ? pendingSeasonId : data.selectedSeasonId;
+    if (nextSeasonId === currentTargetId) {
+      return;
+    }
+
+    if (nextSeasonId === data.selectedSeasonId) {
+      // Cancel an in-flight switch back to the displayed season without announcing "<current> laden…".
+      if (transition) {
+        transition.completeTransition(
+          settledSeasonStatusText,
+          seasonTriggerRef.current,
+        );
+      } else {
+        fallback.clear();
+      }
+    } else {
+      const loadingText = formatSeasonStatus(data.seasons, nextSeasonId, true);
+      if (transition) {
+        transition.beginTransition(
+          nextSeasonId,
+          loadingText,
+          seasonTriggerRef.current,
+        );
+      } else {
+        fallback.begin(nextSeasonId, loadingText);
+      }
+    }
+
     startTransition(() => {
-      router.push(buildStatisticsSeasonHref(nextSeasonId));
+      router.push(buildStatisticsSeasonHref(nextSeasonId), { scroll: false });
     });
   };
 
@@ -80,12 +233,23 @@ export function StatisticsContent({ data }: { data: PublicStatisticsData }) {
         <GoldgettersToolbar>
           <GoldgettersToolbarGroup>
             {data.seasons.length > 0 ? (
-              <SeasonSelect
-                seasons={data.seasons}
-                selectedSeasonId={activeSeasonId}
-                onSeasonChange={handleSeasonChange}
-                disabled={isPending}
-              />
+              <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+                <SeasonSelect
+                  seasons={data.seasons}
+                  selectedSeasonId={data.selectedSeasonId}
+                  onSeasonChange={handleSeasonChange}
+                  busy={showSeasonLoading}
+                  triggerRef={seasonTriggerRef}
+                />
+                <p
+                  role={transition ? undefined : 'status'}
+                  aria-live={transition ? undefined : 'polite'}
+                  aria-atomic={transition ? undefined : 'true'}
+                  className="min-h-5 text-sm leading-5 text-brand-muted sm:min-w-60"
+                >
+                  {seasonStatusText}
+                </p>
+              </div>
             ) : null}
             {showSections ? (
               <Tabs

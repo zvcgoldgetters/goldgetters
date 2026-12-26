@@ -20,11 +20,11 @@ const heroOverlayGridClass = cva(
 );
 
 const heroBeamLeftClass = cva(
-  'pointer-events-none absolute inset-y-[-12%] left-[-9rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-left)] opacity-50 blur-[14px] hero-glow-motion [animation:beam-sway_10s_ease-in-out_infinite]',
+  'pointer-events-none absolute inset-y-[-12%] left-[-9rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-left)] rotate-[18deg] opacity-50 blur-[14px]',
 );
 
 const heroBeamRightClass = cva(
-  'pointer-events-none absolute inset-y-[-12%] right-[-11rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-right)] opacity-50 blur-[14px] hero-glow-motion [animation:beam-sway_10s_ease-in-out_infinite] [animation-delay:-5s]',
+  'pointer-events-none absolute inset-y-[-12%] right-[-11rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-right)] rotate-[18deg] opacity-50 blur-[14px]',
 );
 
 const heroContainerLayoutClass = cva('', {

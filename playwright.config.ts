@@ -107,7 +107,15 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `DATABASE_URI=file:${e2eDatabasePath} PAYLOAD_SECRET=test-secret NEXT_PUBLIC_TURNSTILE_SITE_KEY='' npm run dev`,
+    // The seed initializes the schema before Next serves parallel requests.
+    command:
+      'PAYLOAD_MIGRATING=false npm exec --offline -- payload run e2e/seed-statistics-seasons.ts && PAYLOAD_MIGRATING=true npm run dev',
+    env: {
+      DATABASE_URI: `file:${e2eDatabasePath}`,
+      DATABASE_AUTH_TOKEN: '',
+      PAYLOAD_SECRET: 'test-secret',
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: '',
+    },
     url: 'http://localhost:3000',
     reuseExistingServer: false,
   },

@@ -709,11 +709,13 @@ describe('StatisticsPage', () => {
     const trigger = screen.getByRole('combobox', { name: 'Kies seizoen' });
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('option', { name: 'Seizoen 2025-2026' }));
-    expect(pushMock).toHaveBeenCalledWith('/statistieken/2');
+    expect(pushMock).toHaveBeenCalledWith('/statistieken/2', { scroll: false });
 
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('option', { name: 'Alle seizoenen' }));
-    expect(pushMock).toHaveBeenCalledWith('/statistieken/all');
+    expect(pushMock).toHaveBeenCalledWith('/statistieken/all', {
+      scroll: false,
+    });
   });
 
   it('renders empty state when no match statistics exist', () => {
