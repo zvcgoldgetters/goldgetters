@@ -2,29 +2,12 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { MatchResultBadge } from '@/components/goldgetters/design/badge';
-import {
-  BodyText,
-  InlineActionLink,
-  MonoText,
-} from '@/components/goldgetters/design/typography';
-import {
-  GoldgettersCenteredRow,
-  GoldgettersResultCell,
-} from '@/components/goldgetters/layout/toolbar';
+import { GoldgettersCenteredRow } from '@/components/goldgetters/layout/toolbar';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { formatDate } from '@/lib/date-formatting';
 import type { PublicMatchSummary } from './data';
 import { computeOutcome } from './matches-list-utils';
+import { MatchHistoryTable } from './match-history-table';
 
 const INITIAL_VISIBLE_COUNT = 5;
 
@@ -40,48 +23,13 @@ export function HeadToHeadTable({
     : matches.slice(0, INITIAL_VISIBLE_COUNT);
 
   const table = (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Wedstrijd</TableHead>
-          <TableHead>
-            <GoldgettersResultCell>Uitslag</GoldgettersResultCell>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {visibleMatches.map((item) => {
-          const itemOutcome = computeOutcome(item);
-          const itemDate =
-            formatDate(item.date, {
-              dateStyle: 'short',
-            }) ?? item.date;
-          return (
-            <TableRow key={item.id}>
-              <TableCell>
-                <InlineActionLink href={`/wedstrijden/${item.id}`}>
-                  {item.homeTeamName ?? 'Thuis'} – {item.awayTeamName ?? 'Uit'}
-                </InlineActionLink>
-                <BodyText size="detail" tone="muted">
-                  <MonoText>{itemDate}</MonoText>
-                  {item.venueName ? ` · ${item.venueName}` : ''}
-                </BodyText>
-              </TableCell>
-              <TableCell>
-                <GoldgettersResultCell>
-                  <MonoText>
-                    {item.homeScore} – {item.awayScore}
-                  </MonoText>
-                  {itemOutcome ? (
-                    <MatchResultBadge outcome={itemOutcome} />
-                  ) : null}
-                </GoldgettersResultCell>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <MatchHistoryTable
+      label="Onderlinge uitslagen"
+      matches={visibleMatches.map((match) => ({
+        ...match,
+        outcome: computeOutcome(match),
+      }))}
+    />
   );
 
   if (!hasMore) {
