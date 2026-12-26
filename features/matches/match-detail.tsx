@@ -346,10 +346,12 @@ function MatchHeadToHeadSection({
   headToHead,
   headToHeadStats,
   opponentName,
+  opponentHref,
 }: {
   headToHead: NonNullable<PublicMatchDetail['headToHead']>;
   headToHeadStats: ReturnType<typeof computeHeadToHeadStats>;
   opponentName: string;
+  opponentHref: string | null;
 }) {
   if (headToHead.length === 0 && headToHeadStats.played === 0) {
     return null;
@@ -368,7 +370,18 @@ function MatchHeadToHeadSection({
             </GoldgettersBadge>
           </GoldgettersToolbar>
           <BodyText size="detail" tone="muted">
-            Onderlinge confrontaties tussen ZVC Goldgetters en {opponentName}.
+            Onderlinge confrontaties tussen ZVC Goldgetters en{' '}
+            {opponentHref ? (
+              <Link
+                href={opponentHref}
+                className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {opponentName}
+              </Link>
+            ) : (
+              opponentName
+            )}
+            .
           </BodyText>
         </GoldgettersCardHeader>
         <GoldgettersCardContent spacing="compact">
@@ -906,6 +919,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                 headToHead={headToHead}
                 headToHeadStats={headToHeadStats}
                 opponentName={opponentName}
+                opponentHref={opponentHref}
               />
             </GoldgettersStack>
 

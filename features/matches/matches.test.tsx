@@ -755,8 +755,11 @@ describe('MatchDetail', () => {
     const { rerender } = render(
       <MatchDetail match={{ ...baseMatch, opponentId: '42' }} />,
     );
-    const link = screen.getByRole('link', { name: 'FC Test' });
-    expect(link.getAttribute('href')).toBe('/statistieken/tegenstanders/42');
+    const links = screen.getAllByRole('link', { name: 'FC Test' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/statistieken/tegenstanders/42',
+      '/statistieken/tegenstanders/42',
+    ]);
 
     rerender(<MatchDetail match={{ ...baseMatch, opponentId: null }} />);
     expect(screen.queryByRole('link', { name: 'FC Test' })).toBeNull();
