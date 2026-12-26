@@ -14,7 +14,7 @@ describe('production configuration startup check', () => {
       'CONTACT_EMAIL_TO',
       'CONTACT_EMAIL_FROM',
     ].forEach((name) => vi.stubEnv(name, ''));
-    await expect(register()).rejects.toThrow('SMTP configuration is required');
+    await expect(register()).rejects.toThrow('SMTP is required in production');
   });
 
   it('rejects invalid SMTP ports', async () => {

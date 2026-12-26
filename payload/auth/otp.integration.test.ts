@@ -8,6 +8,7 @@ import { getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { migrations } from '../../migrations';
 import { provisionFirstAdministrator } from './provision';
+import { withAuthDatabase } from './sqliteRetry';
 import {
   generateOtpCode,
   hashOtpCode,
@@ -507,5 +508,77 @@ describe('passwordless OTP authentication', () => {
       OTP_MAX_REQUESTS_PER_IP,
     );
     expect(limited.filter((result) => !result.ok)).toHaveLength(4);
+  });
+
+  it('returns the same response when login email delivery fails', async () => {
+    const email = 'mail-failure@example.test';
+    await payload.create({
+      collection: 'users',
+      overrideAccess: true,
+      data: { email, roles: ['editor'] },
+    });
+
+    const sendEmail = vi
+      .spyOn(payload, 'sendEmail')
+      .mockRejectedValueOnce(new Error('SMTP unavailable'));
+    const logError = vi
+      .spyOn(payload.logger, 'error')
+      .mockImplementation(() => undefined);
+
+    const known = await requestOtpLogin({
+      email,
+      ip: '198.51.100.31',
+      payload,
+    });
+    expect(known.ok).toBe(true);
+    expect(known.issuedCode).toMatch(/^\d{6}$/);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(logError).toHaveBeenCalled();
+
+    const unknown = await requestOtpLogin({
+      email: 'missing-delivery@example.test',
+      ip: '198.51.100.32',
+      payload,
+    });
+    expect(unknown).toEqual({ ok: true });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    sendEmail.mockRestore();
+    logError.mockRestore();
+  });
+
+  it('matches stored account emails case-insensitively', async () => {
+    const email = 'legacy-case@example.test';
+    const user = await payload.create({
+      collection: 'users',
+      overrideAccess: true,
+      data: { email, roles: ['editor'] },
+    });
+    // Simulate a legacy record stored with mixed case.
+    await withAuthDatabase(payload, (client) =>
+      client.execute({
+        sql: 'UPDATE users SET email = ? WHERE id = ?',
+        args: ['Legacy-Case@Example.test', user.id],
+      }),
+    );
+
+    const req = await requestOtpLogin({
+      email,
+      ip: '198.51.100.33',
+      payload,
+      sendEmail: false,
+    });
+    expect(req.issuedCode).toMatch(/^\d{6}$/);
+
+    const verified = await verifyOtpLogin({
+      email,
+      code: req.issuedCode ?? '',
+      payload,
+    });
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) {
+      return;
+    }
+    expect(verified.user.id).toBe(user.id);
   });
 });
