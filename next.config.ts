@@ -5,6 +5,43 @@ const nextConfig: NextConfig = {
   redirects() {
     return [
       {
+        source: '/drupal',
+        destination: '/',
+        permanent: true,
+        // Drupal also routed requests through ?q=; those URLs need their own mapping.
+        missing: [{ type: 'query', key: 'q' }],
+      },
+      {
+        source: '/drupal/nieuws',
+        destination: '/nieuws',
+        permanent: true,
+      },
+      {
+        source: '/drupal/fotos',
+        destination: '/fotos',
+        permanent: true,
+      },
+      {
+        source: '/drupal/contact',
+        destination: '/contact',
+        permanent: true,
+      },
+      {
+        source: '/drupal/contact/algemeen',
+        destination: '/contact',
+        permanent: true,
+      },
+      {
+        source: '/drupal/wedstrijden',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/calendar/ical/calendar.ics',
+        destination: '/wedstrijden/kalender.ics',
+        permanent: true,
+      },
+      {
         source: '/ical/wedstrijden.ics',
         destination: '/wedstrijden/kalender.ics',
         permanent: true,
