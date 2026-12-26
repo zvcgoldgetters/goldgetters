@@ -4,6 +4,11 @@ import { resolve } from 'path';
 
 export default defineConfig({
   plugins: [react()],
+  css: {
+    // Components may import CSS modules whose styles are not relevant to unit
+    // assertions. Avoid loading the app's Tailwind PostCSS config in Vitest.
+    postcss: { plugins: [] },
+  },
   test: {
     environment: 'jsdom',
     globals: true,
