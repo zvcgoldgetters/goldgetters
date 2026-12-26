@@ -131,29 +131,58 @@ export function OpponentDetailView({
                               </TableRow>
                             </TableHeader>
                             <TableBody>
-                              {opponent.matches.map((match) => (
-                                <TableRow key={match.id}>
-                                  <TableCell className="whitespace-nowrap">
-                                    <MonoText>
-                                      {formatMatchDate(match.date)}
-                                    </MonoText>
-                                  </TableCell>
-                                  <TableCell>
-                                    {match.venueName ?? '—'}
-                                  </TableCell>
-                                  <TableCell>{match.homeTeamName}</TableCell>
-                                  <TableCell className="text-center whitespace-nowrap">
-                                    <Link
-                                      href={`/wedstrijden/${encodeURIComponent(match.id)}`}
-                                      aria-label={`Wedstrijd ${match.homeTeamName} tegen ${match.awayTeamName}, ${match.homeScore}-${match.awayScore}`}
-                                      className="font-semibold tabular-nums underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                    >
-                                      {match.homeScore} – {match.awayScore}
-                                    </Link>
-                                  </TableCell>
-                                  <TableCell>{match.awayTeamName}</TableCell>
-                                </TableRow>
-                              ))}
+                              {opponent.matches.map((match) => {
+                                const opponentHref = `/statistieken/tegenstanders/${encodeURIComponent(opponent.slug || opponent.id)}`;
+                                const isHomeOpponent =
+                                  match.homeTeamName === opponent.name;
+                                const isAwayOpponent =
+                                  match.awayTeamName === opponent.name;
+                                return (
+                                  <TableRow key={match.id}>
+                                    <TableCell className="whitespace-nowrap">
+                                      <MonoText>
+                                        {formatMatchDate(match.date)}
+                                      </MonoText>
+                                    </TableCell>
+                                    <TableCell>
+                                      {match.venueName ?? '—'}
+                                    </TableCell>
+                                    <TableCell>
+                                      {isHomeOpponent ? (
+                                        <Link
+                                          href={opponentHref}
+                                          className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        >
+                                          {match.homeTeamName}
+                                        </Link>
+                                      ) : (
+                                        match.homeTeamName
+                                      )}
+                                    </TableCell>
+                                    <TableCell className="text-center whitespace-nowrap">
+                                      <Link
+                                        href={`/wedstrijden/${encodeURIComponent(match.id)}`}
+                                        aria-label={`Wedstrijd ${match.homeTeamName} tegen ${match.awayTeamName}, ${match.homeScore}-${match.awayScore}`}
+                                        className="font-semibold tabular-nums underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                      >
+                                        {match.homeScore} – {match.awayScore}
+                                      </Link>
+                                    </TableCell>
+                                    <TableCell>
+                                      {isAwayOpponent ? (
+                                        <Link
+                                          href={opponentHref}
+                                          className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        >
+                                          {match.awayTeamName}
+                                        </Link>
+                                      ) : (
+                                        match.awayTeamName
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
                             </TableBody>
                           </Table>
                         </div>
