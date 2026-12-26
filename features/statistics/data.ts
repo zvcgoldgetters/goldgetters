@@ -54,6 +54,8 @@ export type PublicOpponentMatchRow = {
   awayTeamName: string;
   homeScore: number;
   awayScore: number;
+  opponentAtHome: boolean;
+  outcome: 'W' | 'G' | 'V';
 };
 
 export type PublicOpponentDetail = {
@@ -230,7 +232,7 @@ export async function findPublicOpponentSlugs(
 const getCachedPublicOpponentDetail = unstable_cache(
   async (slugOrId: string): Promise<PublicOpponentDetail | null> =>
     findPublicOpponentDetailDirect(slugOrId),
-  ['public-opponent-detail'],
+  ['public-opponent-detail-with-results'],
   {
     tags: [STATISTICS_CACHE_TAG],
     revalidate: 3600,
@@ -359,7 +361,7 @@ async function findPublicOpponentDetailDirect(
   );
 
   const matches: PublicOpponentMatchRow[] = headToHeadMatches
-    .flatMap((match) => {
+    .flatMap<PublicOpponentMatchRow>((match) => {
       if (
         match.homeTeamId === null ||
         match.awayTeamId === null ||
@@ -368,6 +370,11 @@ async function findPublicOpponentDetailDirect(
       ) {
         return [];
       }
+      const opponentAtHome = match.homeTeamId === opponentId;
+      const goalDifference = opponentAtHome
+        ? match.awayScore - match.homeScore
+        : match.homeScore - match.awayScore;
+      const decisiveOutcome = goalDifference > 0 ? 'W' : 'V';
       return [
         {
           id: String(match.id),
@@ -380,6 +387,8 @@ async function findPublicOpponentDetailDirect(
           awayTeamName: teamNamesById.get(match.awayTeamId) ?? 'Onbekend',
           homeScore: match.homeScore,
           awayScore: match.awayScore,
+          opponentAtHome,
+          outcome: goalDifference === 0 ? 'G' : decisiveOutcome,
         },
       ];
     })
