@@ -196,6 +196,8 @@ describe('OpponentDetailView', () => {
               awayTeamName: 'ZVC Goldgetters',
               homeScore: 8,
               awayScore: 2,
+              opponentAtHome: true,
+              outcome: 'V',
             },
           ],
         }}
@@ -206,8 +208,23 @@ describe('OpponentDetailView', () => {
       screen.getByRole('heading', { level: 1, name: 'Hocus Focus' }),
     ).toBeTruthy();
     expect(screen.queryByText('Ploeginformatie')).toBeNull();
-    expect(screen.getByText('Paardenstraatje')).toBeTruthy();
+    expect(screen.getByText(/Paardenstraatje/)).toBeTruthy();
     expect(screen.getByText('-6')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Ploegstatistieken' }),
+    ).toBeTruthy();
+    const matches = within(
+      screen.getByRole('table', { name: 'Wedstrijden tegen Hocus Focus' }),
+    );
+    expect(matches.getByText('Verlies')).toBeTruthy();
+    expect(
+      matches.getByRole('link', { name: 'Hocus Focus' }).getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/hocus-focus');
+    expect(
+      matches
+        .getByRole('link', { name: 'ZVC Goldgetters' })
+        .getAttribute('href'),
+    ).toBe('/team');
     expect(
       screen
         .getByRole('link', {

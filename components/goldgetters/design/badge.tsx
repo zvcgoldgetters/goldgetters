@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -36,6 +36,17 @@ export function GoldgettersBadge({
 
 type MatchOutcome = 'W' | 'G' | 'V';
 
+function getOutcomeLabel(outcome: MatchOutcome): string {
+  switch (outcome) {
+    case 'W':
+      return 'Winst';
+    case 'G':
+      return 'Gelijkspel';
+    case 'V':
+      return 'Verlies';
+  }
+}
+
 function getOutcomeClass(outcome: MatchOutcome): string {
   switch (outcome) {
     case 'W':
@@ -55,7 +66,8 @@ export function MatchResultBadge({ outcome }: { outcome: MatchOutcome }) {
         getOutcomeClass(outcome),
       )}
     >
-      {outcome}
+      <span aria-hidden="true">{outcome}</span>
+      <span className="sr-only">{getOutcomeLabel(outcome)}</span>
     </span>
   );
 }
