@@ -9,6 +9,8 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatisticsLoadingSkeleton } from './statistics-skeleton';
 import { SeasonSelect } from './season-select';
+import { OpponentsTable } from './opponents-table';
+import { OpponentDetailView } from './opponent-detail-view';
 import { StatisticsContent, StatisticsPageLayout } from './statistics-view';
 
 class ResizeObserverStub {
@@ -53,6 +55,185 @@ const emptyTeam = {
   yellowCards: 0,
   redCards: 0,
 };
+
+describe('OpponentsTable', () => {
+  it('exposes a named keyboard-focusable scrolling region with clear column labels', () => {
+    render(
+      <OpponentsTable
+        opponents={[
+          {
+            opponentId: '10',
+            opponentName: 'Tegenstander FC',
+            matchCount: 2,
+            wins: 1,
+            draws: 1,
+            losses: 0,
+            goalsFor: 3,
+            goalsAgainst: 1,
+          },
+        ]}
+      />,
+    );
+
+    const region = screen.getByRole('region', {
+      name: 'Statistieken per tegenstander',
+    });
+    expect(region.getAttribute('tabindex')).toBe('0');
+    expect(region.className).toContain('focus-visible:outline');
+    expect(
+      region.querySelector('[data-slot="table-container"]')?.className,
+    ).toContain('overflow-visible');
+    expect(
+      screen.getAllByRole('columnheader').map((heading) => heading.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        'Gespeeld',
+        'Gewonnen',
+        'Gelijk',
+        'Verloren',
+        'Doelpunten voor',
+        'Doelpunten tegen',
+      ]),
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Tegenstander FC' })
+        .getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/10');
+  });
+
+  it('links opponent rows using slug when available', () => {
+    render(
+      <OpponentsTable
+        opponents={[
+          {
+            opponentId: '10',
+            opponentSlug: 'hocus-focus',
+            opponentName: 'Hocus Focus',
+            matchCount: 1,
+            wins: 0,
+            draws: 0,
+            losses: 1,
+            goalsFor: 2,
+            goalsAgainst: 8,
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Hocus Focus' }).getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/hocus-focus');
+  });
+});
+
+describe('OpponentDetailView', () => {
+  it('shows the club website, artwork, and an empty results message', () => {
+    render(
+      <OpponentDetailView
+        opponent={{
+          id: '12',
+          slug: 'fixture-fc',
+          name: 'Fixture FC',
+          website: 'https://example.test/club',
+          photo: { src: '/fixture-photo.webp', alt: 'Fixture team photo' },
+          logo: { src: '/fixture-logo.webp', alt: 'Fixture crest' },
+          stats: {
+            matchCount: 0,
+            lastMatchDate: null,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: 0,
+            goalsAgainst: 0,
+            goalDifference: 0,
+          },
+          matches: [],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Er zijn nog geen gespeelde wedstrijden tegen Fixture FC.',
+      ),
+    ).toBeTruthy();
+    const website = screen.getByRole('link', { name: 'example.test/club' });
+    expect(website.getAttribute('href')).toBe('https://example.test/club');
+    expect(website.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(
+      screen.getByRole('img', { name: 'Fixture team photo' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Fixture crest' })).toBeTruthy();
+  });
+
+  it('renders opponent stats, matches, and omits empty website section', () => {
+    render(
+      <OpponentDetailView
+        opponent={{
+          id: '10',
+          slug: 'hocus-focus',
+          name: 'Hocus Focus',
+          website: null,
+          photo: null,
+          logo: null,
+          stats: {
+            matchCount: 1,
+            lastMatchDate: '2026-12-16T21:30:00.000Z',
+            wins: 0,
+            draws: 0,
+            losses: 1,
+            goalsFor: 2,
+            goalsAgainst: 8,
+            goalDifference: -6,
+          },
+          matches: [
+            {
+              id: '42',
+              date: '2026-12-16T21:30:00.000Z',
+              venueName: 'Paardenstraatje',
+              homeTeamName: 'Hocus Focus',
+              awayTeamName: 'ZVC Goldgetters',
+              homeScore: 8,
+              awayScore: 2,
+              opponentAtHome: true,
+              outcome: 'V',
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Hocus Focus' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Ploeginformatie')).toBeNull();
+    expect(screen.getByText(/Paardenstraatje/)).toBeTruthy();
+    expect(screen.getByText('-6')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Ploegstatistieken' }),
+    ).toBeTruthy();
+    const matches = within(
+      screen.getByRole('table', { name: 'Wedstrijden tegen Hocus Focus' }),
+    );
+    expect(matches.getByText('Verlies')).toBeTruthy();
+    expect(
+      matches.getByRole('link', { name: 'Hocus Focus' }).getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/hocus-focus');
+    expect(
+      matches
+        .getByRole('link', { name: 'ZVC Goldgetters' })
+        .getAttribute('href'),
+    ).toBe('/team');
+    expect(
+      screen
+        .getByRole('link', {
+          name: 'Wedstrijd Hocus Focus tegen ZVC Goldgetters, 8-2',
+        })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/42');
+  });
+});
 
 describe('StatisticsPage', () => {
   it('renders editorial header, season select, scorers table tabs, results, and minute chart', () => {

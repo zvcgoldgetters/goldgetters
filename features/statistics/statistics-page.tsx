@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { StatisticsLoadingSkeleton } from './statistics-skeleton';
-import { findPublicStatistics } from './data';
+import { findPublicOpponentStatistics, findPublicStatistics } from './data';
 import { StatisticsContent, StatisticsPageLayout } from './statistics-view';
 
 type StatisticsPageProps = {
@@ -19,5 +19,9 @@ export function StatisticsPage({ seasonId }: StatisticsPageProps) {
 
 async function StatisticsData({ seasonId }: StatisticsPageProps) {
   const data = await findPublicStatistics(seasonId);
-  return <StatisticsContent data={data} />;
+  const opponents =
+    data.selectedSeasonId === null
+      ? await findPublicOpponentStatistics()
+      : undefined;
+  return <StatisticsContent data={data} opponents={opponents} />;
 }

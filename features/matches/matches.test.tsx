@@ -711,4 +711,57 @@ describe('MatchDetail', () => {
     expect(screen.getByText('Gepland')).toBeTruthy();
     expect(screen.queryByText('Geen uitslag')).toBeNull();
   });
+
+  it('links opponent name in head-to-head section when opponentId is present', () => {
+    const baseMatch = {
+      id: 101,
+      title: 'ZVC Goldgetters - FC Test',
+      date: '2026-10-10T20:00:00.000Z',
+      status: 'played' as const,
+      homeTeamName: 'ZVC Goldgetters',
+      homeTeamImage: null,
+      awayTeamName: 'FC Test',
+      awayTeamImage: null,
+      homeScore: 4,
+      awayScore: 2,
+      seasonName: '2026-2027',
+      leagueName: null,
+      leagueLogo: null,
+      venue: null,
+      venueName: null,
+      venueAddress: null,
+      venueImage: null,
+      appearances: [],
+      events: [],
+      headToHead: [
+        {
+          id: 50,
+          date: '2025-10-10T20:00:00.000Z',
+          title: 'ZVC Goldgetters - FC Test',
+          homeTeamName: 'ZVC Goldgetters',
+          homeTeamImage: null,
+          awayTeamName: 'FC Test',
+          awayTeamImage: null,
+          homeScore: 3,
+          awayScore: 1,
+          status: 'played' as const,
+          seasonName: null,
+          leagueName: null,
+          venueName: null,
+        },
+      ],
+    };
+
+    const { rerender } = render(
+      <MatchDetail match={{ ...baseMatch, opponentId: '42' }} />,
+    );
+    const links = screen.getAllByRole('link', { name: 'FC Test' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/statistieken/tegenstanders/42',
+      '/statistieken/tegenstanders/42',
+    ]);
+
+    rerender(<MatchDetail match={{ ...baseMatch, opponentId: null }} />);
+    expect(screen.queryByRole('link', { name: 'FC Test' })).toBeNull();
+  });
 });

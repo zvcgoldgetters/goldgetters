@@ -346,10 +346,12 @@ function MatchHeadToHeadSection({
   headToHead,
   headToHeadStats,
   opponentName,
+  opponentHref,
 }: {
   headToHead: NonNullable<PublicMatchDetail['headToHead']>;
   headToHeadStats: ReturnType<typeof computeHeadToHeadStats>;
   opponentName: string;
+  opponentHref: string | null;
 }) {
   if (headToHead.length === 0 && headToHeadStats.played === 0) {
     return null;
@@ -368,7 +370,18 @@ function MatchHeadToHeadSection({
             </GoldgettersBadge>
           </GoldgettersToolbar>
           <BodyText size="detail" tone="muted">
-            Onderlinge confrontaties tussen ZVC Goldgetters en {opponentName}.
+            Onderlinge confrontaties tussen ZVC Goldgetters en{' '}
+            {opponentHref ? (
+              <Link
+                href={opponentHref}
+                className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {opponentName}
+              </Link>
+            ) : (
+              opponentName
+            )}
+            .
           </BodyText>
         </GoldgettersCardHeader>
         <GoldgettersCardContent spacing="compact">
@@ -771,6 +784,9 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
   const awayName = match.awayTeamName ?? 'Bezoekers';
   const isHomeGoldgetters = isGoldgettersTeam(homeName);
   const opponentName = isHomeGoldgetters ? awayName : homeName;
+  const opponentHref = match.opponentId
+    ? `/statistieken/tegenstanders/${encodeURIComponent(match.opponentId)}`
+    : null;
   const heading = formatMatchTeams(match);
   const outcome = computeOutcome(match);
   const formattedDate =
@@ -827,7 +843,18 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                         image={match.homeTeamImage}
                         fallbackLabel={getTeamInitials(homeName)}
                       />
-                      <DisplayTitle size="panel">{homeName}</DisplayTitle>
+                      {!isHomeGoldgetters && opponentHref ? (
+                        <DisplayTitle asChild size="panel">
+                          <Link
+                            href={opponentHref}
+                            className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {homeName}
+                          </Link>
+                        </DisplayTitle>
+                      ) : (
+                        <DisplayTitle size="panel">{homeName}</DisplayTitle>
+                      )}
                     </MatchScoreboardSide>
 
                     <MatchScoreboardCenter>
@@ -860,7 +887,18 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                         image={match.awayTeamImage}
                         fallbackLabel={getTeamInitials(awayName)}
                       />
-                      <DisplayTitle size="panel">{awayName}</DisplayTitle>
+                      {isHomeGoldgetters && opponentHref ? (
+                        <DisplayTitle asChild size="panel">
+                          <Link
+                            href={opponentHref}
+                            className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          >
+                            {awayName}
+                          </Link>
+                        </DisplayTitle>
+                      ) : (
+                        <DisplayTitle size="panel">{awayName}</DisplayTitle>
+                      )}
                     </MatchScoreboardSide>
                   </MatchScoreboard>
 
@@ -881,6 +919,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                 headToHead={headToHead}
                 headToHeadStats={headToHeadStats}
                 opponentName={opponentName}
+                opponentHref={opponentHref}
               />
             </GoldgettersStack>
 

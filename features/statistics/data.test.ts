@@ -1,6 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Payload } from 'payload';
-import { findPublicStatistics } from './data';
+import {
+  findPublicOpponentDetail,
+  findPublicOpponentSlugs,
+  findPublicOpponentStatistics,
+  findPublicStatistics,
+} from './data';
+import {
+  computeOpponentHeadToHead,
+  computeOpponentStats,
+} from './opponent-stats';
 
 vi.mock('@/payload.config', () => ({ default: {} }));
 
@@ -13,11 +22,34 @@ type CollectionDocsMap = {
   venues?: Record<string, unknown>[];
 };
 
-function createMockPayload(docsByCollection: CollectionDocsMap): Payload {
+function createMockPayload(
+  docsByCollection: CollectionDocsMap,
+  { filterPlayedMatches = false }: { filterPlayedMatches?: boolean } = {},
+): Payload {
   const find = vi.fn(
-    ({ collection }: { collection: keyof CollectionDocsMap }) =>
+    ({
+      collection,
+      where,
+    }: {
+      collection: keyof CollectionDocsMap;
+      where?: unknown;
+    }) =>
       Promise.resolve({
-        docs: docsByCollection[collection] ?? [],
+        docs: (docsByCollection[collection] ?? []).filter((doc) => {
+          if (
+            !filterPlayedMatches ||
+            collection !== 'matches' ||
+            where === undefined
+          ) {
+            return true;
+          }
+          return (
+            (where as { status?: { equals?: string } }).status?.equals ===
+              undefined ||
+            doc.status ===
+              (where as { status: { equals: string } }).status.equals
+          );
+        }),
       }),
   );
   return { find } as unknown as Payload;
@@ -487,5 +519,437 @@ describe('findPublicStatistics', () => {
         },
       }),
     );
+  });
+});
+
+describe('findPublicOpponentStatistics', () => {
+  it('counts completed results from either home or away while omitting incomplete and unrelated matches', async () => {
+    const payload = createMockPayload(
+      {
+        seasons: [],
+        leagues: [],
+        teams: [
+          { id: 1, name: 'Goldgetters A', slug: 'goldgetters' },
+          { id: 2, name: 'ZVC Goldgetters B', slug: 'zvc-goldgetters' },
+          { id: 10, name: 'Tegenstander FC', slug: 'tegenstander-fc' },
+          { id: 11, name: 'Andere club', slug: 'andere-club' },
+        ],
+        matches: [
+          {
+            status: 'played',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 3,
+            awayScore: 1,
+          },
+          {
+            status: 'played',
+            homeTeam: 10,
+            awayTeam: 2,
+            homeScore: 0,
+            awayScore: 0,
+          },
+          {
+            status: 'played',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: null,
+            awayScore: null,
+          },
+          {
+            status: 'played',
+            homeTeam: 10,
+            awayTeam: 11,
+            homeScore: 2,
+            awayScore: 1,
+          },
+          {
+            status: 'scheduled',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 5,
+            awayScore: 0,
+          },
+          {
+            status: 'postponed',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 4,
+            awayScore: 0,
+          },
+          {
+            status: 'cancelled',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 3,
+            awayScore: 0,
+          },
+        ],
+        players: [],
+      },
+      { filterPlayedMatches: true },
+    );
+
+    const result = await findPublicOpponentStatistics(payload);
+
+    expect(result).toEqual([
+      {
+        opponentId: '10',
+        opponentSlug: 'tegenstander-fc',
+        opponentName: 'Tegenstander FC',
+        opponentLogo: null,
+        matchCount: 2,
+        wins: 1,
+        draws: 1,
+        losses: 0,
+        goalsFor: 3,
+        goalsAgainst: 1,
+      },
+    ]);
+    expect(payload.find).toHaveBeenCalledTimes(2);
+    expect(payload.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'matches',
+        where: { status: { equals: 'played' } },
+      }),
+    );
+  });
+});
+
+describe('computeOpponentHeadToHead', () => {
+  it('computes home/away perspective, draws, missing scores, lastMatchDate, and goalDifference', () => {
+    const goldgettersTeamIds = new Set(['1', '2']);
+    const result = computeOpponentHeadToHead(
+      [
+        {
+          date: '2026-09-10',
+          homeTeamId: '1',
+          awayTeamId: '10',
+          homeScore: 4,
+          awayScore: 1,
+        },
+        {
+          date: '2026-10-05',
+          homeTeamId: '10',
+          awayTeamId: '2',
+          homeScore: 2,
+          awayScore: 2,
+        },
+        {
+          date: '2026-11-12',
+          homeTeamId: '10',
+          awayTeamId: '1',
+          homeScore: 5,
+          awayScore: 3,
+        },
+        {
+          date: '2026-12-01',
+          homeTeamId: '1',
+          awayTeamId: '10',
+          homeScore: null,
+          awayScore: null,
+        },
+      ],
+      goldgettersTeamIds,
+    );
+
+    expect(result).toEqual({
+      matchCount: 3,
+      wins: 1,
+      draws: 1,
+      losses: 1,
+      goalsFor: 9,
+      goalsAgainst: 8,
+      goalDifference: 1,
+      lastMatchDate: '2026-11-12',
+    });
+  });
+});
+
+describe('findPublicOpponentDetail', () => {
+  it('selects only public team fields, excludes Goldgetters teams, filters played matches, and falls back to ID', async () => {
+    const payload = createMockPayload(
+      {
+        seasons: [],
+        leagues: [],
+        teams: [
+          {
+            id: 1,
+            name: 'ZVC Goldgetters',
+            slug: 'goldgetters',
+            contactEmail: 'secret@example.com',
+          },
+          {
+            id: 10,
+            name: 'Hocus Focus',
+            slug: 'hocus-focus',
+            website: 'www.hocusfocus.be',
+            contactEmail: 'private@hocusfocus.be',
+            contactPhone: '+32 470 00 00 00',
+            image: {
+              mimeType: 'image/jpeg',
+              alt: 'Ploegfoto',
+              sizes: { w960: { filename: 'photo-960.webp' } },
+            },
+            logo: {
+              mimeType: 'image/gif',
+              sizes: { w480: { filename: 'logo leest d-480.webp' } },
+            },
+          },
+          {
+            id: 11,
+            name: 'No Slug FC',
+            slug: null,
+            website: 'javascript:alert(1)',
+          },
+        ],
+        matches: [
+          {
+            id: 101,
+            status: 'played',
+            date: '2026-10-12',
+            homeTeam: 1,
+            awayTeam: 10,
+            homeScore: 6,
+            awayScore: 2,
+            venue: { id: 5, name: 'Sporthal Kouter' },
+          },
+          {
+            id: 103,
+            status: 'played',
+            date: '2026-09-10',
+            homeTeam: 10,
+            awayTeam: 1,
+            homeScore: 4,
+            awayScore: 2,
+          },
+          {
+            id: 104,
+            status: 'played',
+            date: '2026-08-03',
+            homeTeam: 10,
+            awayTeam: 1,
+            homeScore: 3,
+            awayScore: 3,
+          },
+          {
+            id: 102,
+            status: 'scheduled',
+            date: '2026-12-20',
+            homeTeam: 10,
+            awayTeam: 1,
+            homeScore: 0,
+            awayScore: 0,
+            venue: { id: 5, name: 'Sporthal Kouter' },
+          },
+        ],
+        players: [],
+      },
+      { filterPlayedMatches: true },
+    );
+
+    const bySlug = await findPublicOpponentDetail('hocus-focus', payload);
+    expect(bySlug).toEqual({
+      id: '10',
+      slug: 'hocus-focus',
+      name: 'Hocus Focus',
+      website: 'https://www.hocusfocus.be/',
+      photo: {
+        src: '/api/media/file/photo-960.webp',
+        alt: 'Ploegfoto',
+      },
+      logo: {
+        src: '/api/media/file/logo%20leest%20d-480.webp',
+        alt: 'Logo Hocus Focus',
+      },
+      stats: {
+        matchCount: 3,
+        wins: 1,
+        draws: 1,
+        losses: 1,
+        goalsFor: 11,
+        goalsAgainst: 9,
+        goalDifference: 2,
+        lastMatchDate: '2026-10-12',
+      },
+      matches: [
+        {
+          id: '101',
+          date: '2026-10-12',
+          venueName: 'Sporthal Kouter',
+          homeTeamName: 'ZVC Goldgetters',
+          awayTeamName: 'Hocus Focus',
+          homeScore: 6,
+          awayScore: 2,
+          opponentAtHome: false,
+          outcome: 'W',
+        },
+        {
+          id: '103',
+          date: '2026-09-10',
+          venueName: null,
+          homeTeamName: 'Hocus Focus',
+          awayTeamName: 'ZVC Goldgetters',
+          homeScore: 4,
+          awayScore: 2,
+          opponentAtHome: true,
+          outcome: 'V',
+        },
+        {
+          id: '104',
+          date: '2026-08-03',
+          venueName: null,
+          homeTeamName: 'Hocus Focus',
+          awayTeamName: 'ZVC Goldgetters',
+          homeScore: 3,
+          awayScore: 3,
+          opponentAtHome: true,
+          outcome: 'G',
+        },
+      ],
+    });
+
+    expect(payload.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: 'teams',
+        select: {
+          name: true,
+          slug: true,
+          website: true,
+          image: true,
+          logo: true,
+        },
+      }),
+    );
+
+    expect(await findPublicOpponentDetail('goldgetters', payload)).toBeNull();
+
+    const byId = await findPublicOpponentDetail('11', payload);
+    expect(byId?.slug).toBe('11');
+    expect(byId?.website).toBeNull();
+  });
+
+  it('rejects non-http(s) URL schemes such as data: and javascript:', async () => {
+    const payload = createMockPayload({
+      seasons: [],
+      leagues: [],
+      teams: [
+        {
+          id: 20,
+          name: 'Data Scheme FC',
+          slug: 'data-scheme-fc',
+          website: 'data:text/html,<script>alert(1)</script>',
+        },
+      ],
+      matches: [],
+      players: [],
+    });
+
+    const result = await findPublicOpponentDetail('data-scheme-fc', payload);
+    expect(result?.website).toBeNull();
+  });
+});
+
+describe('opponent route edge cases', () => {
+  it('sorts dated fixtures first and omits unrelated and incomplete results', async () => {
+    const matches = [
+      { id: 1, homeTeam: 2, awayTeam: 1, homeScore: 0, awayScore: 1 },
+      {
+        id: 2,
+        homeTeam: 1,
+        awayTeam: 2,
+        homeScore: 2,
+        awayScore: 0,
+        date: '2026-09-10',
+        venue: 9,
+      },
+      {
+        id: 3,
+        homeTeam: 1,
+        awayTeam: 2,
+        homeScore: 1,
+        awayScore: 1,
+        date: '2026-09-12',
+        venue: { id: 7 },
+      },
+      { id: 4, homeTeam: 2, awayTeam: 1, homeScore: 1, awayScore: 3 },
+      { id: 5, homeTeam: 1, awayTeam: 2, homeScore: 4 },
+      { id: 6, homeTeam: 2, awayTeam: 3, homeScore: 4, awayScore: 0 },
+      { id: 7, homeTeam: 1, awayTeam: 3, homeScore: 3, awayScore: 1 },
+      { id: 8, homeTeam: 1, homeScore: 4, awayScore: 0 },
+    ];
+    const payload = createMockPayload({
+      seasons: [],
+      leagues: [],
+      players: [],
+      teams: [
+        { id: 1, name: 'ZVC Goldgetters' },
+        { id: 2, name: 'Visitors', website: 'https://[' },
+        { id: 3, name: '   ' },
+      ],
+      matches,
+    });
+
+    expect(await findPublicOpponentDetail(' ', payload)).toBeNull();
+    expect(payload.find).not.toHaveBeenCalled();
+    expect(await findPublicOpponentDetail('3', payload)).toBeNull();
+
+    const detail = await findPublicOpponentDetail('2', payload);
+    expect(detail?.matches.map(({ id }) => id)).toEqual(['3', '2', '1', '4']);
+    expect(detail?.matches.every(({ venueName }) => venueName === null)).toBe(
+      true,
+    );
+    expect(detail?.stats).toMatchObject({
+      matchCount: 4,
+      wins: 3,
+      draws: 1,
+      losses: 0,
+      lastMatchDate: '2026-09-12',
+    });
+    expect(detail?.website).toBeNull();
+    expect(await findPublicOpponentSlugs(payload)).toEqual(['2']);
+
+    vi.mocked(payload.find).mockRejectedValue(new Error('Unavailable'));
+    expect(await findPublicOpponentSlugs(payload)).toEqual([]);
+  });
+
+  it('breaks ranking ties by wins, goal difference, and name', () => {
+    const club = '1';
+    const match = (opponent: string, homeScore: number, awayScore: number) => ({
+      homeTeamId: club,
+      awayTeamId: opponent,
+      homeScore,
+      awayScore,
+    });
+    const logos = new Map([['2', { src: '/crest.webp', alt: 'Crest' }]]);
+    const rows = computeOpponentStats(
+      [
+        match('2', 4, 0),
+        match('3', 1, 0),
+        match('4', 1, 0),
+        match('5', 0, 0),
+        { ...match('5', 1, 0), awayTeamId: null },
+      ],
+      new Set([club]),
+      new Map([
+        ['2', 'Zebra'],
+        ['3', 'Beta'],
+        ['4', 'Alpha'],
+        ['5', 'Draw'],
+      ]),
+      new Map([['2', 'zebra']]),
+      logos,
+    );
+
+    expect(rows.map(({ opponentName }) => opponentName)).toEqual([
+      'Zebra',
+      'Alpha',
+      'Beta',
+      'Draw',
+    ]);
+    expect(rows[0]).toMatchObject({
+      opponentSlug: 'zebra',
+      opponentLogo: logos.get('2'),
+    });
   });
 });

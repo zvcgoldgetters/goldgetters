@@ -1,4 +1,5 @@
 import { unstable_cache } from 'next/cache';
+import { normalizePublicImage } from '@/lib/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import {
   computeGoalMinuteBuckets,
@@ -26,6 +27,47 @@ import {
   mapVenueMetaById,
   toNonEmptyStringOrNull,
 } from './mappers';
+import {
+  computeOpponentHeadToHead,
+  computeOpponentStats,
+  type OpponentHeadToHeadStats,
+  type PublicOpponentStatsRow,
+} from './opponent-stats';
+
+export type {
+  OpponentHeadToHeadStats,
+  PublicOpponentStatsRow,
+} from './opponent-stats';
+
+export type OpponentMediaImage = {
+  src: string;
+  alt: string;
+  focalX?: number | null;
+  focalY?: number | null;
+};
+
+export type PublicOpponentMatchRow = {
+  id: string;
+  date: string | null;
+  venueName: string | null;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+  opponentAtHome: boolean;
+  outcome: 'W' | 'G' | 'V';
+};
+
+export type PublicOpponentDetail = {
+  id: string;
+  slug: string;
+  name: string;
+  website: string | null;
+  photo: OpponentMediaImage | null;
+  logo: OpponentMediaImage | null;
+  stats: OpponentHeadToHeadStats;
+  matches: PublicOpponentMatchRow[];
+};
 
 export type {
   GoalMinuteBucket,
@@ -70,6 +112,316 @@ const getCachedPublicStatistics = unstable_cache(
     revalidate: 3600,
   },
 );
+
+const getCachedPublicOpponentStats = unstable_cache(
+  async (): Promise<PublicOpponentStatsRow[]> =>
+    findPublicOpponentStatisticsDirect(),
+  ['public-opponent-statistics'],
+  {
+    tags: [STATISTICS_CACHE_TAG],
+    revalidate: 3600,
+  },
+);
+
+export async function findPublicOpponentStatistics(
+  payload?: Payload,
+): Promise<PublicOpponentStatsRow[]> {
+  if (payload !== undefined) {
+    return findPublicOpponentStatisticsDirect(payload);
+  }
+  return getCachedPublicOpponentStats();
+}
+
+async function findPublicOpponentStatisticsDirect(
+  payload?: Payload,
+): Promise<PublicOpponentStatsRow[]> {
+  const client = payload ?? (await getPayload({ config }));
+  const [teamsResult, matchesResult] = await Promise.all([
+    withTransientRetry(() =>
+      client.find({
+        collection: 'teams',
+        select: { name: true, slug: true, logo: true },
+        depth: 1,
+        pagination: false,
+        overrideAccess: true,
+      }),
+    ),
+    withTransientRetry(() =>
+      client.find({
+        collection: 'matches',
+        where: { status: { equals: 'played' } },
+        select: {
+          homeTeam: true,
+          awayTeam: true,
+          homeScore: true,
+          awayScore: true,
+        },
+        depth: 0,
+        pagination: false,
+        overrideAccess: true,
+      }),
+    ),
+  ]);
+
+  const teamNamesById = new Map(
+    teamsResult.docs.flatMap((team) => {
+      const name = toNonEmptyStringOrNull(team.name);
+      return name === null ? [] : [[String(team.id), name] as const];
+    }),
+  );
+  const teamSlugsById = new Map(
+    teamsResult.docs.map((team) => [
+      String(team.id),
+      toNonEmptyStringOrNull(team.slug),
+    ]),
+  );
+  const teamLogosById = new Map(
+    teamsResult.docs.map((team) => {
+      const name = toNonEmptyStringOrNull(team.name) ?? 'Onbekend';
+      return [
+        String(team.id),
+        normalizePublicImage(
+          team.logo as Parameters<typeof normalizePublicImage>[0],
+          `Logo ${name}`,
+        ),
+      ] as const;
+    }),
+  );
+
+  return computeOpponentStats(
+    mapEnrichedMatches(matchesResult.docs, new Map()),
+    mapGoldgettersTeamIds(teamsResult.docs),
+    teamNamesById,
+    teamSlugsById,
+    teamLogosById,
+  );
+}
+
+function normalizeWebsiteUrl(value: unknown): string | null {
+  const raw = toNonEmptyStringOrNull(value);
+  if (raw === null) {
+    return null;
+  }
+  const hasScheme = /^[a-z][a-z\d+.-]*:/i.test(raw);
+  if (hasScheme && !/^https?:\/\//i.test(raw)) {
+    return null;
+  }
+  try {
+    const parsed = new URL(hasScheme ? raw : `https://${raw}`);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+      ? parsed.toString()
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function findPublicOpponentSlugs(
+  payload?: Payload,
+): Promise<string[]> {
+  try {
+    const opponents = await findPublicOpponentStatistics(payload);
+    return opponents.map(
+      (opponent) => opponent.opponentSlug || opponent.opponentId,
+    );
+  } catch {
+    return [];
+  }
+}
+
+const getCachedPublicOpponentDetail = unstable_cache(
+  async (slugOrId: string): Promise<PublicOpponentDetail | null> =>
+    findPublicOpponentDetailDirect(slugOrId),
+  ['public-opponent-detail-with-results'],
+  {
+    tags: [STATISTICS_CACHE_TAG],
+    revalidate: 3600,
+  },
+);
+
+export async function findPublicOpponentDetail(
+  slugOrId: string,
+  payload?: Payload,
+): Promise<PublicOpponentDetail | null> {
+  if (payload !== undefined) {
+    return findPublicOpponentDetailDirect(slugOrId, payload);
+  }
+  return getCachedPublicOpponentDetail(slugOrId);
+}
+
+async function findPublicOpponentDetailDirect(
+  slugOrId: string,
+  payload?: Payload,
+): Promise<PublicOpponentDetail | null> {
+  const normalized = slugOrId.trim();
+  if (normalized === '') {
+    return null;
+  }
+
+  const client = payload ?? (await getPayload({ config }));
+  const [teamsResult, matchesResult] = await Promise.all([
+    withTransientRetry(() =>
+      client.find({
+        collection: 'teams',
+        select: {
+          name: true,
+          slug: true,
+          website: true,
+          image: true,
+          logo: true,
+        },
+        depth: 1,
+        pagination: false,
+        overrideAccess: true,
+      }),
+    ),
+    withTransientRetry(() =>
+      client.find({
+        collection: 'matches',
+        where: { status: { equals: 'played' } },
+        select: {
+          date: true,
+          homeTeam: true,
+          awayTeam: true,
+          homeScore: true,
+          awayScore: true,
+          venue: true,
+        },
+        depth: 1,
+        pagination: false,
+        sort: '-date',
+        overrideAccess: true,
+      }),
+    ),
+  ]);
+
+  const goldgettersTeamIds = mapGoldgettersTeamIds(teamsResult.docs);
+  const teamNamesById = new Map(
+    teamsResult.docs.flatMap((team) => {
+      const name = toNonEmptyStringOrNull(team.name);
+      return name === null ? [] : [[String(team.id), name] as const];
+    }),
+  );
+
+  const teamDoc = teamsResult.docs.find((team) => {
+    const teamId = String(team.id);
+    const teamSlug = toNonEmptyStringOrNull(team.slug);
+    return (
+      !goldgettersTeamIds.has(teamId) &&
+      (teamSlug === normalized || teamId === normalized)
+    );
+  });
+
+  if (!teamDoc) {
+    return null;
+  }
+
+  const opponentId = String(teamDoc.id);
+  const opponentName = toNonEmptyStringOrNull(teamDoc.name);
+  if (opponentName === null) {
+    return null;
+  }
+
+  const opponentSlug = toNonEmptyStringOrNull(teamDoc.slug) ?? opponentId;
+  const enrichedMatches = mapEnrichedMatches(matchesResult.docs, new Map());
+  const headToHeadMatches = enrichedMatches.filter((match) => {
+    const { homeTeamId, awayTeamId } = match;
+    if (homeTeamId === null || awayTeamId === null) {
+      return false;
+    }
+    const involvesOpponent =
+      homeTeamId === opponentId || awayTeamId === opponentId;
+    const involvesGoldgetters =
+      goldgettersTeamIds.has(homeTeamId) || goldgettersTeamIds.has(awayTeamId);
+    return involvesOpponent && involvesGoldgetters;
+  });
+
+  const stats = computeOpponentHeadToHead(
+    headToHeadMatches.map((match) => ({
+      date: match.date,
+      homeTeamId: match.homeTeamId,
+      awayTeamId: match.awayTeamId,
+      homeScore: match.homeScore,
+      awayScore: match.awayScore,
+    })),
+    goldgettersTeamIds,
+  );
+
+  const venueNamesById = new Map(
+    matchesResult.docs.flatMap((doc) => {
+      if (typeof doc.venue !== 'object' || doc.venue === null) {
+        return [];
+      }
+      const id = extractRelationId(doc.venue);
+      const name = toNonEmptyStringOrNull(
+        (doc.venue as { name?: unknown }).name,
+      );
+      return id !== null && name !== null ? [[String(id), name] as const] : [];
+    }),
+  );
+
+  const matches: PublicOpponentMatchRow[] = headToHeadMatches
+    .flatMap<PublicOpponentMatchRow>((match) => {
+      if (
+        match.homeTeamId === null ||
+        match.awayTeamId === null ||
+        match.homeScore === null ||
+        match.awayScore === null
+      ) {
+        return [];
+      }
+      const opponentAtHome = match.homeTeamId === opponentId;
+      const goalDifference = opponentAtHome
+        ? match.awayScore - match.homeScore
+        : match.homeScore - match.awayScore;
+      const decisiveOutcome = goalDifference > 0 ? 'W' : 'V';
+      return [
+        {
+          id: String(match.id),
+          date: match.date,
+          venueName:
+            match.venueId !== null
+              ? (venueNamesById.get(match.venueId) ?? null)
+              : null,
+          homeTeamName: teamNamesById.get(match.homeTeamId) ?? 'Onbekend',
+          awayTeamName: teamNamesById.get(match.awayTeamId) ?? 'Onbekend',
+          homeScore: match.homeScore,
+          awayScore: match.awayScore,
+          opponentAtHome,
+          outcome: goalDifference === 0 ? 'G' : decisiveOutcome,
+        },
+      ];
+    })
+    .toSorted((first, second) => {
+      if (first.date === null && second.date === null) {
+        return 0;
+      }
+      if (first.date === null) {
+        return 1;
+      }
+      if (second.date === null) {
+        return -1;
+      }
+      return second.date.localeCompare(first.date);
+    });
+
+  return {
+    id: opponentId,
+    slug: opponentSlug,
+    name: opponentName,
+    website: normalizeWebsiteUrl(teamDoc.website),
+    photo: normalizePublicImage(
+      teamDoc.image as Parameters<typeof normalizePublicImage>[0],
+      `Ploegfoto ${opponentName}`,
+    ),
+    logo: normalizePublicImage(
+      teamDoc.logo as Parameters<typeof normalizePublicImage>[0],
+      `Logo ${opponentName}`,
+    ),
+    stats,
+    matches,
+  };
+}
 
 export async function findPublicStatistics(
   seasonId?: string,
@@ -129,8 +481,8 @@ async function findPublicStatisticsDirect(
     withTransientRetry(() =>
       client.find({
         collection: 'teams',
-        select: { name: true, slug: true },
-        depth: 0,
+        select: { name: true, slug: true, logo: true },
+        depth: 1,
         pagination: false,
         overrideAccess: true,
       }),
