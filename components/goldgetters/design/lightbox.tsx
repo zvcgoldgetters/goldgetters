@@ -77,11 +77,12 @@ export function AlbumLightbox({
       {current ? (
         <DialogContent
           showCloseButton={false}
+          overlayClassName="motion-reduce:animate-none!"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             returnFocusTarget?.focus();
           }}
-          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-[20px] border-brand-border bg-brand-surface p-0 shadow-lg"
+          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-4xl flex-col gap-0 overflow-hidden rounded-[20px] border-brand-border bg-brand-surface p-0 shadow-lg motion-safe:data-[state=open]:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:duration-200 motion-safe:ease-out"
         >
           <DialogTitle className="sr-only">{albumTitle}</DialogTitle>
           <DialogDescription className="sr-only">

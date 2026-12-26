@@ -19,12 +19,16 @@ const heroOverlayGridClass = cva(
   'pointer-events-none absolute inset-0 opacity-20 [background-image:var(--brand-hero-grid)] [background-size:72px_72px] [mask-image:linear-gradient(180deg,black,transparent_92%)]',
 );
 
+const heroGlowClass = cva(
+  'pointer-events-none absolute inset-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 motion-safe:ease-out',
+);
+
 const heroBeamLeftClass = cva(
-  'pointer-events-none absolute inset-y-[-12%] left-[-9rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-left)] opacity-50 blur-[14px] hero-glow-motion [animation:beam-sway_10s_ease-in-out_infinite]',
+  'pointer-events-none absolute inset-y-[-12%] left-[-9rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-left)] rotate-[18deg] opacity-50 blur-[14px]',
 );
 
 const heroBeamRightClass = cva(
-  'pointer-events-none absolute inset-y-[-12%] right-[-11rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-right)] opacity-50 blur-[14px] hero-glow-motion [animation:beam-sway_10s_ease-in-out_infinite] [animation-delay:-5s]',
+  'pointer-events-none absolute inset-y-[-12%] right-[-11rem] w-[34rem] rounded-full bg-[image:var(--brand-hero-beam-right)] rotate-[18deg] opacity-50 blur-[14px]',
 );
 
 const heroContainerLayoutClass = cva('', {
@@ -171,8 +175,10 @@ export function GoldgettersHero({
   return (
     <GoldgettersHeroStage>
       <GoldgettersHeroOverlayGrid />
-      <GoldgettersHeroBeamLeft aria-hidden="true" />
-      <GoldgettersHeroBeamRight aria-hidden="true" />
+      <div aria-hidden="true" className={heroGlowClass()}>
+        <GoldgettersHeroBeamLeft />
+        <GoldgettersHeroBeamRight />
+      </div>
 
       <GoldgettersHeroContainer variant={variant}>
         <GoldgettersHeroContent>

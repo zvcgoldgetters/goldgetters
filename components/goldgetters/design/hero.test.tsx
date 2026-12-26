@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { GoldgettersHero } from './hero';
 
 describe('GoldgettersHero motion', () => {
-  it('renders animated gold beams and disables their motion for reduced-motion users', () => {
+  it('reveals only the decorative glow when motion is allowed', () => {
     const { container } = render(
       <GoldgettersHero
         eyebrow="Club"
@@ -13,19 +13,30 @@ describe('GoldgettersHero motion', () => {
         ctaHref="/club"
       />,
     );
-    const beams = container.querySelectorAll(
-      '.hero-glow-motion[class*="beam-sway"]',
+    const glow = container.querySelector<HTMLElement>(
+      '[aria-hidden="true"][class*="motion-safe:animate-in"]',
     );
+    if (!glow) {
+      throw new Error('Missing hero glow');
+    }
+    const beams = glow.children;
+
+    expect(glow.className).toContain('motion-safe:fade-in-0');
+    expect(glow.className).toContain('motion-safe:duration-300');
+    expect(within(glow).queryByRole('heading', { hidden: true })).toBeNull();
+    expect(
+      glow.contains(screen.getByRole('link', { name: 'Ontdek de club' })),
+    ).toBe(false);
 
     expect(beams).toHaveLength(2);
-    expect(beams[0]?.getAttribute('class')).toContain(
+    expect(beams[0].getAttribute('class')).toContain(
       'bg-[image:var(--brand-hero-beam-left)]',
     );
-    expect(beams[1]?.getAttribute('class')).toContain(
+    expect(beams[1].getAttribute('class')).toContain(
       'bg-[image:var(--brand-hero-beam-right)]',
     );
-    expect(beams[0]?.getAttribute('class')).toContain('w-[34rem]');
-    expect(beams[1]?.getAttribute('class')).toContain('w-[34rem]');
+    expect(beams[0].getAttribute('class')).toContain('w-[34rem]');
+    expect(beams[1].getAttribute('class')).toContain('w-[34rem]');
 
     const css = readFileSync('app/(frontend)/globals.css', 'utf8');
     expect(css).toContain('rgb(244 197 104 / 0.3)');
@@ -37,9 +48,6 @@ describe('GoldgettersHero motion', () => {
     expect(css).toContain(
       'linear-gradient(135deg, #060606 0%, #0e0d0a 48%, #040404 100%)',
     );
-    expect(css).toContain('transform: rotate(14deg) translateY(1.25rem)');
-    expect(css).toMatch(
-      /@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.hero-glow-motion\s*\{\s*animation:\s*none\s*!important;/,
-    );
+    expect(css).not.toContain('@keyframes beam-sway');
   });
 });
