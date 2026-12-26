@@ -127,9 +127,9 @@ describe('TeamRoster', () => {
     ).toBe('48% 72%');
 
     expect(
-      screen.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+      screen.getByRole('heading', { name: 'Team', level: 1 }),
     ).toBeTruthy();
-    expect(screen.getByText('Uitrusting & Schild')).toBeTruthy();
+    expect(screen.getByText('Uitrusting & Logo')).toBeTruthy();
     expect(screen.queryByText('Kernoverzicht')).toBeNull();
     expect(
       screen.getByText('7 kernspelers · 2 aansluitende kern'),
@@ -300,7 +300,7 @@ describe('TeamRoster', () => {
     );
 
     expect(
-      screen.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+      screen.getByRole('heading', { name: 'Team', level: 1 }),
     ).toBeTruthy();
     expect(
       screen.getByText('Er zijn momenteel geen spelers beschikbaar.'),

@@ -109,6 +109,15 @@ async function findPublicTeamRosterDirect(
         findGlobal({
           slug: 'club-settings',
           depth: 2,
+          populate: {
+            teams: {
+              name: true,
+              league: true,
+              image: true,
+              logo: true,
+              kitImage: true,
+            },
+          },
           overrideAccess: true,
         }),
       )
@@ -183,7 +192,7 @@ async function findPublicTeamRosterDirect(
           ? normalizePublicImage(primaryTeam.image, primaryTeamName)
           : null,
         logo: primaryTeam
-          ? normalizePublicImage(primaryTeam.logo, `${primaryTeamName} schild`)
+          ? normalizePublicImage(primaryTeam.logo, `${primaryTeamName} logo`)
           : null,
         kitImage: primaryTeam
           ? normalizePublicImage(

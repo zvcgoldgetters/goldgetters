@@ -97,7 +97,7 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
       <GoldgettersCard>
         <GoldgettersCardHeader>
           <DisplayTitle asChild size="detail">
-            <h2>Uitrusting &amp; Schild</h2>
+            <h2>Uitrusting &amp; Logo</h2>
           </DisplayTitle>
         </GoldgettersCardHeader>
         <GoldgettersCardContent spacing="compact">
@@ -110,7 +110,7 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
                 variant="square"
               />
               <BodyText size="detail" tone="muted">
-                Schild
+                Logo
               </BodyText>
             </GoldgettersStack>
             <GoldgettersStack gap="sm">
@@ -219,7 +219,7 @@ export function TeamIntro({ leagueName }: { leagueName?: string | null }) {
         ) : null}
       </GoldgettersToolbarGroup>
       <DisplayTitle asChild size="intro">
-        <h1>Selectie &amp; Ploeg.</h1>
+        <h1>Team</h1>
       </DisplayTitle>
       <BodyText tone="muted">
         Maak kennis met de spelerskern en aanvullende selectie van ZVC

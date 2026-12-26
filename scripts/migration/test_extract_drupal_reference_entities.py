@@ -138,6 +138,17 @@ CREATE TABLE `field_data_field_ploeg_logo` (
   `field_ploeg_logo_fid` int(10) unsigned DEFAULT NULL
 ) ENGINE=InnoDB;
 
+CREATE TABLE `field_data_field_ploeg_image` (
+  `entity_type` varchar(128) NOT NULL,
+  `bundle` varchar(128) NOT NULL,
+  `deleted` tinyint(4) NOT NULL,
+  `entity_id` int(10) unsigned NOT NULL,
+  `revision_id` int(10) unsigned DEFAULT NULL,
+  `language` varchar(32) NOT NULL,
+  `delta` int(10) unsigned NOT NULL,
+  `field_ploeg_image_fid` int(10) unsigned DEFAULT NULL
+) ENGINE=InnoDB;
+
 CREATE TABLE `field_data_field_zaal_image` (
   `entity_type` varchar(128) NOT NULL,
   `bundle` varchar(128) NOT NULL,
@@ -168,6 +179,7 @@ INSERT INTO `field_data_field_seizoen_klassement_url` VALUES ('node','seizoen',0
 INSERT INTO `field_data_field_seizoen_ploegen` VALUES ('node','seizoen',0,30,30,'und',0,40);
 INSERT INTO `field_data_field_ploeg_website` VALUES ('node','ploeg',0,40,40,'und',0,'https://team.example.invalid');
 INSERT INTO `field_data_field_ploeg_logo` VALUES ('node','ploeg',0,40,40,'und',0,400);
+INSERT INTO `field_data_field_ploeg_image` VALUES ('node','ploeg',0,40,40,'und',0,401);
 INSERT INTO `field_data_field_zaal_image` VALUES ('node','zaal',0,20,20,'und',0,200);
 """
 
@@ -225,7 +237,10 @@ class ExtractDrupalReferenceEntitiesTests(unittest.TestCase):
                     "source_type": "team",
                     "source_id": "40",
                     "data": {"name": "Example Team", "website": "https://team.example.invalid"},
-                    "references": [{"field": "logo", "source_type": "file", "source_id": "400", "target_collection": "media"}],
+                    "references": [
+                        {"field": "logo", "source_type": "file", "source_id": "400", "target_collection": "media"},
+                        {"field": "image", "source_type": "file", "source_id": "401", "target_collection": "media"},
+                    ],
                     "updated_at": "2023-11-14T22:20:00+00:00",
                 }
             ],

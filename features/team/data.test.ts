@@ -67,7 +67,22 @@ describe('findPublicTeamRoster unit behavior', () => {
     const roster = await findPublicTeamRoster({ find, findGlobal });
 
     expect(find).toHaveBeenCalledTimes(EXPECTED_FIND_CALLS_WITH_RETRY);
-    expect(findGlobal).toHaveBeenCalledTimes(1);
+    expect(findGlobal).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: 'club-settings',
+        depth: 2,
+        populate: {
+          teams: {
+            name: true,
+            league: true,
+            image: true,
+            logo: true,
+            kitImage: true,
+          },
+        },
+        overrideAccess: true,
+      }),
+    );
     expect(roster.corePlayers.map((player) => player.name)).toEqual([
       'Arne',
       'Bram',
