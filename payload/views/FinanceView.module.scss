@@ -29,7 +29,7 @@
 
 .eyebrow {
   margin: 0 0 calc(var(--base) * 0.25);
-  color: var(--theme-elevation-500);
+  color: var(--theme-elevation-600);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -70,8 +70,8 @@
   background: var(--theme-elevation-50);
 }
 
-.stat[data-finance-stat='net-paid'],
-.stat[data-finance-stat='projected'] {
+.stat[data-finance-stat='paid-balance'],
+.stat[data-finance-stat='projected-balance'] {
   border-color: var(--theme-elevation-300);
   background: var(--theme-elevation-100);
 }
@@ -126,7 +126,6 @@
 .tableScroll :global(.cell-income),
 .tableScroll :global(.cell-open-payable),
 .tableScroll :global(.cell-open-receivable),
-.tableScroll :global(.cell-projected),
 .tableScroll :global(.cell-season) {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -188,4 +187,20 @@
 .recordLink {
   text-decoration: underline;
   text-underline-offset: 0.15em;
+}
+
+.disclaimer {
+  margin: 0;
+  color: var(--theme-elevation-600);
+  font-size: 0.875rem;
+}
+
+.notice {
+  margin: 0;
+  padding: calc(var(--base) * 0.6) calc(var(--base) * 0.8);
+  border: 1px solid var(--theme-border-color);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-elevation-100);
+  color: var(--theme-text);
+  font-size: 0.875rem;
 }

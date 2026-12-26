@@ -62,6 +62,41 @@ export function CategoryTooltip({ active, payload }: CategoryTooltipProps) {
   );
 }
 
+type BalanceTooltipProps = {
+  active?: boolean;
+  label?: number | string;
+  payload?: readonly {
+    payload?: FinanceBalancePoint;
+    value?: number;
+  }[];
+};
+
+export function BalanceTooltip({
+  active,
+  label,
+  payload,
+}: BalanceTooltipProps) {
+  const point = payload?.[0]?.payload;
+  const rawDay =
+    point?.day ?? (label === undefined ? undefined : Number(label));
+  const value = payload?.[0]?.value ?? point?.balance;
+  if (
+    !active ||
+    rawDay === undefined ||
+    !Number.isFinite(rawDay) ||
+    typeof value !== 'number'
+  ) {
+    return null;
+  }
+
+  return (
+    <div className={styles.tooltip}>
+      <p className={styles.tooltipTitle}>{fullDate.format(rawDay)}</p>
+      <p className={styles.tooltipValue}>{formatEuroAmount(value)}</p>
+    </div>
+  );
+}
+
 function CategoryChartCard({
   chart,
   emptyText,
@@ -105,7 +140,8 @@ function CategoryChartCard({
                   nameKey="category"
                   outerRadius="88%"
                   paddingAngle={2}
-                  stroke="none"
+                  stroke="var(--theme-elevation-50)"
+                  strokeWidth={2}
                 />
                 <Tooltip content={<CategoryTooltip />} />
               </PieChart>
@@ -178,11 +214,11 @@ const shortDate = new Intl.DateTimeFormat('nl-BE', {
   day: 'numeric',
   month: 'short',
   year: '2-digit',
-  timeZone: 'UTC',
+  timeZone: 'Europe/Brussels',
 });
 const fullDate = new Intl.DateTimeFormat('nl-BE', {
   dateStyle: 'medium',
-  timeZone: 'UTC',
+  timeZone: 'Europe/Brussels',
 });
 const euroTick = new Intl.NumberFormat('nl-BE', { maximumFractionDigits: 2 });
 
@@ -206,73 +242,86 @@ export function FinanceBalanceChart({
             Beginsaldo {formatEuroAmount(first.balance)} · Eindsaldo{' '}
             {formatEuroAmount(last.balance)}
           </p>
-          <ResponsiveContainer width="100%" height={280} minWidth={0}>
-            <LineChart data={points} title="Stand van de rekening">
-              <CartesianGrid
-                vertical={false}
-                stroke="var(--theme-border-color)"
-              />
-              <XAxis
-                dataKey="day"
-                type="number"
-                domain={['dataMin', 'dataMax']}
-                ticks={
-                  points.length <= 5 ? points.map(({ day }) => day) : undefined
-                }
-                tickFormatter={(value: number) => shortDate.format(value)}
-                tick={{ fill: 'var(--theme-text)', fontSize: 12 }}
-                minTickGap={20}
-              />
-              <YAxis
-                unit=" €"
-                width={76}
-                domain={['auto', 'auto']}
-                tickFormatter={(value: number) => euroTick.format(value)}
-                tick={{ fill: 'var(--theme-text)', fontSize: 12 }}
-              />
-              <ReferenceLine y={0} stroke="var(--theme-elevation-500)" />
-              <Tooltip
-                labelFormatter={(value) => fullDate.format(Number(value))}
-                formatter={(value) =>
-                  typeof value === 'number' ? formatEuroAmount(value) : ''
-                }
-                contentStyle={{
-                  background: 'var(--theme-elevation-0)',
-                  borderColor: 'var(--theme-border-color)',
-                }}
-                itemStyle={{ color: 'var(--theme-text)' }}
-              />
-              <Line
-                name="Saldo"
-                type="stepAfter"
-                dataKey="balance"
-                stroke="var(--theme-text)"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-          <details>
+          <div
+            aria-label={`Stand van de rekening: beginsaldo ${formatEuroAmount(first.balance)}, eindsaldo ${formatEuroAmount(last.balance)}.`}
+            role="img"
+          >
+            <ResponsiveContainer width="100%" height={280} minWidth={0}>
+              <LineChart data={points} title="Stand van de rekening">
+                <CartesianGrid
+                  vertical={false}
+                  stroke="var(--theme-border-color)"
+                />
+                <XAxis
+                  dataKey="day"
+                  type="number"
+                  domain={['dataMin', 'dataMax']}
+                  ticks={
+                    points.length <= 5
+                      ? points.map(({ day }) => day)
+                      : undefined
+                  }
+                  tickFormatter={(value: number) => shortDate.format(value)}
+                  tick={{ fill: 'var(--theme-text)', fontSize: 12 }}
+                  minTickGap={20}
+                />
+                <YAxis
+                  unit=" €"
+                  width={88}
+                  domain={['auto', 'auto']}
+                  tickFormatter={(value: number) => euroTick.format(value)}
+                  tick={{ fill: 'var(--theme-text)', fontSize: 12 }}
+                />
+                <ReferenceLine y={0} stroke="var(--theme-elevation-500)" />
+                <Tooltip content={<BalanceTooltip />} />
+                <Line
+                  name="Saldo"
+                  type="stepAfter"
+                  dataKey="balance"
+                  stroke="var(--theme-text)"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+          <details className={styles.balanceDetails}>
             <summary>Dagsaldi als tabel</summary>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Datum</th>
-                  <th scope="col">Saldo</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map(({ day, balance }) => (
-                  <tr key={day}>
-                    <th scope="row">
-                      {day === first.day ? 'Beginsaldo' : fullDate.format(day)}
-                    </th>
-                    <td>{formatEuroAmount(balance)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div
+              aria-label="Dagsaldi, scrolbare tabel"
+              className={viewStyles.tableScroll}
+              data-finance-table-scroll
+              role="region"
+              tabIndex={0}
+            >
+              <div className="table">
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">Datum</th>
+                      <th className={styles.balanceAmount} scope="col">
+                        Saldo
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {points.map(({ day, balance }) => (
+                      <tr key={day}>
+                        <th className={styles.balanceDate} scope="row">
+                          {day === first.day
+                            ? 'Beginsaldo'
+                            : fullDate.format(day)}
+                        </th>
+                        <td className={styles.balanceAmount}>
+                          {formatEuroAmount(balance)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </details>
         </>
       ) : (

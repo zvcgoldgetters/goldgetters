@@ -18,6 +18,7 @@ import {
   type FinanceOverviewData,
   type FinanceOverviewResult,
 } from '../finance/loadFinanceOverview';
+import { BalanceTooltip } from './FinanceCharts';
 import { FinanceOverviewView, FinanceView } from './FinanceView';
 
 vi.mock('@payloadcms/next/templates', () => ({
@@ -211,6 +212,7 @@ const okData: FinanceOverviewData = {
   selectedSeasonId: '11',
   overview: {
     balance: { opening: 231.74, paid: 224.59, projected: 230 },
+    balanceOmissions: { unassignedCount: 0, unparsedSeasonCount: 0 },
     totals: baseTotals,
     categories: [
       categoryTotal('Lidgeld', {
@@ -323,6 +325,7 @@ const emptyData: FinanceOverviewData = {
   selectedSeasonId: null,
   overview: {
     balance: { opening: 0, paid: 0, projected: 0 },
+    balanceOmissions: { unassignedCount: 0, unparsedSeasonCount: 0 },
     totals: {
       bookingCount: 0,
       cancelledCount: 0,
@@ -446,6 +449,14 @@ describe('FinanceView', () => {
     expect(screen.queryByRole('button', { name: 'Toepassen' })).toBeNull();
 
     const seasonForm = seasonSelect.closest('form') as HTMLFormElement;
+    expect(new FormData(seasonForm).has('season-select')).toBe(false);
+    expect(new FormData(seasonForm).getAll('season')).toEqual(['11']);
+    const hiddenSeasonInput = seasonForm.querySelector(
+      'input[name="season"]',
+    ) as HTMLInputElement;
+    // Simulate a diverged DOM value before change so flushSync proves .value updates synchronously.
+    Reflect.set(hiddenSeasonInput, 'value', 'stale');
+    expect(hiddenSeasonInput.value).toBe('stale');
     const submitSpy = vi.fn((event: Event) => {
       event.preventDefault();
       return new FormData(seasonForm).get('season');
@@ -456,6 +467,14 @@ describe('FinanceView', () => {
     expect(submitSpy).toHaveBeenCalledTimes(1);
     expect(submitSpy).toHaveReturnedWith('all');
     expect(screen.getByRole('status').textContent).toBe('Laden…');
+    expect(seasonForm.getAttribute('aria-busy')).toBe('true');
+
+    const bfcacheEvent = Object.assign(new Event('pageshow'), {
+      persisted: true,
+    });
+    fireEvent(window, bfcacheEvent);
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(seasonForm.getAttribute('aria-busy')).toBe('false');
     seasonForm.removeEventListener('submit', submitSpy);
 
     const statValue = (key: string): string =>
@@ -475,6 +494,19 @@ describe('FinanceView', () => {
       screen.getByRole('heading', { name: 'Stand van de rekening' }),
     ).toBeTruthy();
     expect(screen.getByText('Dagsaldi als tabel')).toBeTruthy();
+    const balanceRegion = screen.getByRole('region', {
+      name: 'Dagsaldi, scrolbare tabel',
+    });
+    expect(balanceRegion.getAttribute('tabindex')).toBe('0');
+    expect(balanceRegion.querySelector('.table table')).not.toBeNull();
+    const balanceChart = container.querySelector(
+      '[data-finance-chart="balance"]',
+    ) as HTMLElement;
+    expect(
+      normalized(
+        within(balanceChart).getByRole('img').getAttribute('aria-label'),
+      ),
+    ).toContain('Stand van de rekening:');
     expect(statValue('opening-balance')).toBe(
       normalized(formatEuroAmount(231.74)),
     );
@@ -863,6 +895,7 @@ describe('FinanceView', () => {
     const banner = screen.getByRole('alert');
     expect(banner.getAttribute('data-banner-type')).toBe('error');
     expect(banner.textContent).toContain('geen toegang');
+    expect(banner.textContent).toContain('actieve gekoppelde spelers');
     expect(screen.queryByRole('link', { name: 'Bekijk boekingen' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Nieuwe boeking' })).toBeNull();
     expect(screen.queryAllByRole('table')).toHaveLength(0);
@@ -877,7 +910,9 @@ describe('FinanceView', () => {
       />,
     );
 
-    expect(screen.getByRole('alert').textContent).toContain('Meld je aan');
+    const banner = screen.getByRole('alert');
+    expect(banner.textContent).toContain('Meld je aan');
+    expect(banner.textContent).toContain('actieve gekoppelde speler');
     expect(screen.queryAllByRole('table')).toHaveLength(0);
   });
 
@@ -895,5 +930,49 @@ describe('FinanceView', () => {
       seasonParam: '11',
     });
     expect(screen.getByRole('alert').textContent).toContain('geen toegang');
+  });
+
+  it('shows a visible notice when single-season balances omit unassigned or unparseable-season bookings', () => {
+    const omittedResult: FinanceOverviewResult = {
+      status: 'ok',
+      data: {
+        ...okData,
+        overview: {
+          ...okData.overview,
+          balanceOmissions: {
+            unassignedCount: 1,
+            unparsedSeasonCount: 2,
+          },
+        },
+      },
+    };
+
+    render(<FinanceOverviewView result={omittedResult} template={template} />);
+
+    const notice = screen.getByRole('note');
+    expect(notice.textContent).toContain('1 boeking zonder seizoen');
+    expect(notice.textContent).toContain(
+      '2 boekingen uit een seizoen zonder herkenbaar startjaar',
+    );
+    expect(notice.textContent).toContain('Alle seizoenen');
+  });
+
+  it('renders BalanceTooltip with Europe/Brussels date formatting and euro amount', () => {
+    render(
+      <BalanceTooltip
+        active
+        payload={[
+          {
+            payload: { day: Date.parse('2026-07-01'), balance: 123.45 },
+            value: 123.45,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('1 jul 2026')).toBeTruthy();
+    expect(normalized(screen.getByText(/123,45/).textContent)).toBe(
+      normalized(formatEuroAmount(123.45)),
+    );
   });
 });

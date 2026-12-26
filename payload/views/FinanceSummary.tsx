@@ -1,17 +1,45 @@
 import {
   formatEuroAmount,
   type FinanceBalance,
+  type FinanceBalanceOmissions,
   type FinanceTotals,
 } from '../../lib/finance';
 import styles from './FinanceView.module.scss';
 
+const formatBookingCount = (count: number): string =>
+  count === 1 ? '1 boeking' : `${count} boekingen`;
+
+function formatOmissionsNotice({
+  unassignedCount,
+  unparsedSeasonCount,
+}: FinanceBalanceOmissions): string | null {
+  const parts = [
+    ...(unassignedCount > 0
+      ? [`${formatBookingCount(unassignedCount)} zonder seizoen`]
+      : []),
+    ...(unparsedSeasonCount > 0
+      ? [
+          `${formatBookingCount(unparsedSeasonCount)} uit een seizoen zonder herkenbaar startjaar`,
+        ]
+      : []),
+  ];
+  if (parts.length === 0) {
+    return null;
+  }
+  return `Let op: dit seizoenssaldo bevat geen ${parts.join(' en ')}. Kies "Alle seizoenen" om alle boekingen mee te tellen.`;
+}
+
 export function FinanceSummary({
   balance,
+  balanceOmissions,
   totals,
 }: {
   balance: FinanceBalance | null;
+  balanceOmissions: FinanceBalanceOmissions;
   totals: FinanceTotals;
 }) {
+  const omissionsNotice =
+    balance === null ? null : formatOmissionsNotice(balanceOmissions);
   const stats = [
     ...(balance === null
       ? []
@@ -61,13 +89,18 @@ export function FinanceSummary({
       data-finance-section
     >
       <h2 id="finance-summary-heading">Samenvatting</h2>
-      <p>
+      <p className={styles.disclaimer}>
         Bedragen volgen de boekingsstatus en geplande datums, niet bevestigde
         banktransacties.
       </p>
       {balance === null ? (
-        <p>
+        <p className={styles.disclaimer}>
           Saldo niet beschikbaar voor een seizoen zonder herkenbaar startjaar.
+        </p>
+      ) : null}
+      {omissionsNotice ? (
+        <p className={styles.notice} data-finance-balance-notice role="note">
+          {omissionsNotice}
         </p>
       ) : null}
       <dl className={styles.summary} data-finance-summary>

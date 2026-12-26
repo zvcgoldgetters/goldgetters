@@ -85,8 +85,8 @@ function FinanceAccessDenied({
           </header>
           <Banner type="error">
             {status === 'unauthenticated'
-              ? 'Meld je aan als penningmeester of beheerder om de financiën te bekijken.'
-              : 'Je hebt geen toegang tot de financiële administratie. Alleen penningmeesters en beheerders kunnen dit overzicht bekijken.'}
+              ? 'Meld je aan als penningmeester, beheerder of actieve gekoppelde speler om de financiën te bekijken.'
+              : 'Je hebt geen toegang tot de financiële administratie. Alleen penningmeesters, beheerders en actieve gekoppelde spelers kunnen dit overzicht bekijken.'}
           </Banner>
         </div>
       </Gutter>
@@ -115,7 +115,11 @@ function FinanceOverviewContent({
           selectedSeasonId={selectedSeasonId}
         />
       ) : null}
-      <FinanceSummary balance={overview.balance} totals={overview.totals} />
+      <FinanceSummary
+        balance={overview.balance}
+        balanceOmissions={overview.balanceOmissions}
+        totals={overview.totals}
+      />
       <FinanceBalanceChart
         points={
           overview.balance === null

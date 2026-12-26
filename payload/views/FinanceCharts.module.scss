@@ -14,19 +14,20 @@
   border-radius: var(--style-radius-m);
   background: var(--theme-elevation-50);
 
-  --finance-chart-1: var(--theme-success-500);
-  --finance-chart-2: var(--theme-success-400);
-  --finance-chart-3: var(--theme-success-300);
-  --finance-chart-4: var(--theme-success-450);
-  --finance-chart-5: var(--theme-success-350);
+  // Stops 450-700 all stay >= 3.1:1 against --theme-elevation-50 in both themes.
+  --finance-chart-1: var(--theme-success-700);
+  --finance-chart-2: var(--theme-success-450);
+  --finance-chart-3: var(--theme-success-600);
+  --finance-chart-4: var(--theme-success-500);
+  --finance-chart-5: var(--theme-success-550);
 }
 
 .chartCard[data-finance-chart='expenses'] {
-  --finance-chart-1: var(--theme-error-500);
-  --finance-chart-2: var(--theme-error-400);
-  --finance-chart-3: var(--theme-error-300);
-  --finance-chart-4: var(--theme-error-450);
-  --finance-chart-5: var(--theme-error-350);
+  --finance-chart-1: var(--theme-error-700);
+  --finance-chart-2: var(--theme-error-450);
+  --finance-chart-3: var(--theme-error-600);
+  --finance-chart-4: var(--theme-error-500);
+  --finance-chart-5: var(--theme-error-550);
 }
 
 .chartHeader {
@@ -168,4 +169,27 @@
 
 .tooltipMeta {
   color: var(--theme-elevation-600);
+}
+
+.balanceDetails {
+  margin-top: calc(var(--base) * 0.25);
+}
+
+.balanceDetails summary {
+  cursor: pointer;
+}
+
+.balanceDetails[open] summary {
+  margin-bottom: calc(var(--base) * 0.5);
+}
+
+.balanceDetails tbody th {
+  font-weight: 500;
+  text-align: left;
+}
+
+.balanceDate,
+.balanceAmount {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }

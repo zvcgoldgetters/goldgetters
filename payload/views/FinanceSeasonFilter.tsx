@@ -2,7 +2,8 @@
 
 import { SelectInput } from '@payloadcms/ui';
 import type { OptionObject } from 'payload';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { FinanceSeasonOption } from '../finance/loadFinanceOverview';
 import styles from './FinanceView.module.scss';
 
@@ -14,11 +15,22 @@ export function FinanceSeasonFilter({
   selectedSeasonId: string | null;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const resolvedValue = selectedSeasonId ?? 'all';
   const [pendingValue, setPendingValue] = useState<string | null>(null);
   const value = pendingValue ?? resolvedValue;
   const isSubmitting = pendingValue !== null && pendingValue !== resolvedValue;
+
+  useEffect(() => {
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setPendingValue(null);
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+    };
+  }, []);
 
   const options: OptionObject[] = [
     { label: 'Alle seizoenen', value: 'all' },
@@ -31,10 +43,9 @@ export function FinanceSeasonFilter({
     const nextOption = Array.isArray(selected) ? selected[0] : selected;
     const nextValue =
       typeof nextOption?.value === 'string' ? nextOption.value : 'all';
-    if (inputRef.current) {
-      inputRef.current.setAttribute('value', nextValue);
-    }
-    setPendingValue(nextValue);
+    flushSync(() => {
+      setPendingValue(nextValue);
+    });
 
     const form = formRef.current;
     if (!form) {
@@ -55,13 +66,14 @@ export function FinanceSeasonFilter({
       method="get"
       ref={formRef}
     >
-      <input name="season" ref={inputRef} type="hidden" value={value} />
+      <input name="season" type="hidden" value={value} />
+      {/* SelectInputProps requires name; keep it empty so GET forms only emit the hidden season input even if Payload forwards name. */}
       <SelectInput
         className={styles.seasonSelect}
         id="finance-season"
         isClearable={false}
         label="Seizoen"
-        name="season-select"
+        name=""
         onChange={handleChange}
         options={options}
         path="season"
@@ -70,9 +82,6 @@ export function FinanceSeasonFilter({
       <span aria-live="polite" className={styles.seasonStatus} role="status">
         {isSubmitting ? 'Laden…' : ''}
       </span>
-      <noscript>
-        <button type="submit">Toepassen</button>
-      </noscript>
     </form>
   );
 }

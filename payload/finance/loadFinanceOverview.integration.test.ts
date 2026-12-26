@@ -244,6 +244,10 @@ describe('loadFinanceOverview', () => {
       paidCount: 1,
       undatedCount: 0,
     });
+    expect(treasurerResult.data.overview.balanceOmissions).toEqual({
+      unassignedCount: 1,
+      unparsedSeasonCount: 0,
+    });
     expect(treasurerResult.data.overview.categories).toHaveLength(2);
     expect(
       treasurerResult.data.overview.categories.map(
@@ -332,6 +336,10 @@ describe('loadFinanceOverview', () => {
     }
 
     expect(adminResult.data.selectedSeasonId).toBeNull();
+    expect(adminResult.data.overview.balanceOmissions).toEqual({
+      unassignedCount: 0,
+      unparsedSeasonCount: 0,
+    });
     expect(adminResult.data.overview.totals).toMatchObject({
       bookingCount: 4,
       cancelledCount: 1,

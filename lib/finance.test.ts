@@ -369,6 +369,7 @@ describe('computeFinanceOverview', () => {
     const unknownSeason = computeFinanceOverview(bookings, { seasonId: 99 });
     expect(unknownSeason).toEqual({
       balance: null,
+      balanceOmissions: { unassignedCount: 0, unparsedSeasonCount: 0 },
       categories: [],
       charts: {
         expenses: { items: [], total: 0 },
@@ -427,6 +428,70 @@ describe('computeFinanceOverview', () => {
     ]);
     expect(history.at(-1)?.balance).toBe(balance?.paid);
     expect(computeFinanceBalanceHistory([], 20)).toEqual([]);
+  });
+
+  it('buckets DST-midnight timestamps by Europe/Brussels calendar day', () => {
+    const { ledger } = computeFinanceOverview([
+      booking({ id: 1, amount: 10, date: '2026-06-30T21:59:59Z' }),
+      booking({ id: 2, amount: 25, date: '2026-06-30T22:00:00Z' }),
+      booking({ id: 3, amount: 5, date: '2026-03-01T23:00:00Z' }),
+      booking({ id: 4, amount: 100, date: '2026-07-01T00:00:00+02:00' }),
+    ]);
+
+    expect(computeFinanceBalanceHistory(ledger, 0)).toEqual([
+      { day: Date.parse('2026-03-01'), balance: 0 },
+      { day: Date.parse('2026-03-02'), balance: 5 },
+      { day: Date.parse('2026-06-30'), balance: 15 },
+      { day: Date.parse('2026-07-01'), balance: 140 },
+    ]);
+  });
+
+  it('reports omitted unassigned and unparseable-season bookings for single-season balances', () => {
+    const seasons = [
+      { id: '10', label: '2025-2026', period: '2025-2026' },
+      { id: '11', label: '2026-2027', period: '2026-2027' },
+      { id: '12', label: '2027-2028', period: '2027-2028' },
+      { id: '99', label: 'Oud archief', period: null },
+    ];
+    const bookings = [
+      booking({ id: 1, season: 10, amount: 50 }),
+      booking({ id: 2, season: 11, amount: 100 }),
+      booking({ id: 3, season: 12, amount: 200 }),
+      booking({ id: 4, season: null, amount: -20, status: 'confirmed' }),
+      booking({ id: 5, season: null, amount: -10, status: 'cancelled' }),
+      booking({ id: 6, season: 99, amount: 30, status: 'paid' }),
+      booking({ id: 7, season: 888, amount: 15, status: 'planned' }),
+    ];
+
+    const singleSeason = computeFinanceOverview(bookings, {
+      seasonId: '11',
+      seasons,
+    });
+    expect(singleSeason.balance).toEqual({
+      opening: 50,
+      paid: 150,
+      projected: 150,
+    });
+    expect(singleSeason.balanceOmissions).toEqual({
+      unassignedCount: 1,
+      unparsedSeasonCount: 2,
+    });
+
+    const allSeasons = computeFinanceOverview(bookings, { seasons });
+    expect(allSeasons.balanceOmissions).toEqual({
+      unassignedCount: 0,
+      unparsedSeasonCount: 0,
+    });
+
+    const unparsedSelected = computeFinanceOverview(bookings, {
+      seasonId: '99',
+      seasons,
+    });
+    expect(unparsedSelected.balance).toBeNull();
+    expect(unparsedSelected.balanceOmissions).toEqual({
+      unassignedCount: 0,
+      unparsedSeasonCount: 0,
+    });
   });
 
   it('includes every booking status in the ledger and sorts dated entries newest first', () => {

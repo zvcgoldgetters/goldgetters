@@ -117,8 +117,16 @@ export type FinanceBalance = {
   projected: number;
 };
 
+export type FinanceBalanceOmissions = {
+  /** Non-cancelled bookings without a season, excluded from single-season balances. */
+  unassignedCount: number;
+  /** Non-cancelled bookings linked to a season without a recognizable start year. */
+  unparsedSeasonCount: number;
+};
+
 export type FinanceOverview = {
   balance: FinanceBalance | null;
+  balanceOmissions: FinanceBalanceOmissions;
   categories: FinanceCategoryTotal[];
   charts: FinanceCharts;
   ledger: FinanceLedgerEntry[];
@@ -478,6 +486,43 @@ function computeFinanceBalance(
   };
 }
 
+function computeFinanceBalanceOmissions(
+  bookings: readonly FinanceBookingInput[],
+  selectedSeasonId: string,
+  seasons: readonly FinanceSeason[],
+  balance: FinanceBalance | null,
+): FinanceBalanceOmissions {
+  if (selectedSeasonId === '' || balance === null) {
+    return { unassignedCount: 0, unparsedSeasonCount: 0 };
+  }
+
+  const seasonsById = new Map(seasons.map((season) => [season.id, season]));
+  return bookings.reduce<FinanceBalanceOmissions>(
+    (counts, booking) => {
+      if (normalizeStatus(booking.status) === 'cancelled') {
+        return counts;
+      }
+      const relationId = resolveRelationId(booking.season);
+      if (relationId === null) {
+        return { ...counts, unassignedCount: counts.unassignedCount + 1 };
+      }
+      const id = String(relationId);
+      if (id === selectedSeasonId) {
+        return counts;
+      }
+      const season = seasonsById.get(id);
+      if (season === undefined || seasonStartYear(season) === null) {
+        return {
+          ...counts,
+          unparsedSeasonCount: counts.unparsedSeasonCount + 1,
+        };
+      }
+      return counts;
+    },
+    { unassignedCount: 0, unparsedSeasonCount: 0 },
+  );
+}
+
 export function computeFinanceOverview(
   bookings: readonly FinanceBookingInput[],
   options: {
@@ -489,6 +534,7 @@ export function computeFinanceOverview(
     options.seasonId === null || options.seasonId === undefined
       ? ''
       : String(options.seasonId).trim();
+  const seasons = options.seasons ?? [];
   const filteredBookings = filterBookingsBySeason(bookings, normalizedSeasonId);
   const activeBookings = filteredBookings.filter(
     (booking) => normalizeStatus(booking.status) !== 'cancelled',
@@ -518,12 +564,19 @@ export function computeFinanceOverview(
     .sort(compareOpenPayments);
 
   const totals = computeFinanceTotals(filteredBookings);
+  const balance = computeFinanceBalance(
+    bookings,
+    totals,
+    normalizedSeasonId,
+    seasons,
+  );
   return {
-    balance: computeFinanceBalance(
+    balance,
+    balanceOmissions: computeFinanceBalanceOmissions(
       bookings,
-      totals,
       normalizedSeasonId,
-      options.seasons ?? [],
+      seasons,
+      balance,
     ),
     totals,
     categories,
@@ -542,14 +595,34 @@ export type FinanceBalancePoint = {
 };
 
 const MILLISECONDS_PER_DAY = 86_400_000;
+const FINANCE_TIME_ZONE = 'Europe/Brussels';
+
+const brusselsDayFormatter = new Intl.DateTimeFormat('en-CA', {
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: FINANCE_TIME_ZONE,
+  year: 'numeric',
+});
+
+// Bucket paid bookings by Europe/Brussels calendar day so chart and table dates match across DST boundaries.
+const getBrusselsDayKey = (timestamp: number): number => {
+  const parts = brusselsDayFormatter.formatToParts(timestamp);
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  return Math.floor(Date.UTC(year, month - 1, day) / MILLISECONDS_PER_DAY);
+};
 
 export function computeFinanceBalanceHistory(
   ledger: readonly FinanceLedgerEntry[],
   openingBalance: number,
 ): FinanceBalancePoint[] {
   const paidByDay = Object.groupBy(
-    ledger.filter(({ status, date }) => status === 'paid' && date !== null),
-    ({ date }) => Math.floor(Date.parse(date ?? '') / MILLISECONDS_PER_DAY),
+    ledger.filter(
+      ({ status, date }) =>
+        status === 'paid' && date !== null && Number.isFinite(Date.parse(date)),
+    ),
+    ({ date }) => getBrusselsDayKey(Date.parse(date ?? '')),
   );
   const days = Object.keys(paidByDay)
     .map(Number)
