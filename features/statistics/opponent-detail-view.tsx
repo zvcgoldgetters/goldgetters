@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -6,6 +7,7 @@ import {
 } from '@/components/goldgetters/design/card';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
+  BackLink,
   BodyText,
   DisplayTitle,
   EditorialLink,
@@ -15,7 +17,6 @@ import { GoldgettersContainer } from '@/components/goldgetters/layout/container'
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import { Button } from '@/components/ui/button';
 import { MatchHistoryTable } from '@/features/matches/match-history-table';
 import { formatDate } from '@/lib/date-formatting';
 import type { PublicOpponentDetail } from './data';
@@ -60,16 +61,19 @@ export function OpponentDetailView({
         <GoldgettersStack gap="xl">
           <GoldgettersStack gap="md">
             <div>
-              <Button variant="outline" size="sm" asChild>
+              <BackLink asChild>
                 <Link href="/statistieken#tegenstanders">
+                  <ArrowLeft size={16} aria-hidden="true" />
                   Terug naar tegenstanders
                 </Link>
-              </Button>
+              </BackLink>
             </div>
-            <SectionLabel>Tegenstander</SectionLabel>
-            <DisplayTitle asChild size="intro">
-              <h1>{opponent.name}</h1>
-            </DisplayTitle>
+            <GoldgettersStack gap="sm">
+              <SectionLabel>Tegenstander</SectionLabel>
+              <DisplayTitle asChild size="intro">
+                <h1>{opponent.name}</h1>
+              </DisplayTitle>
+            </GoldgettersStack>
           </GoldgettersStack>
 
           <GoldgettersGrid columns="contentAside" gap="xl">
@@ -88,29 +92,29 @@ export function OpponentDetailView({
                     <h2 id="opponent-matches-heading">Wedstrijden</h2>
                   </DisplayTitle>
 
-                  <GoldgettersCard density="compact">
-                    <GoldgettersCardContent spacing="compact">
-                      {opponent.matches.length === 0 ? (
+                  {opponent.matches.length === 0 ? (
+                    <GoldgettersCard density="compact">
+                      <GoldgettersCardContent spacing="compact">
                         <BodyText size="base" tone="muted">
                           Er zijn nog geen gespeelde wedstrijden tegen{' '}
                           {opponent.name}.
                         </BodyText>
-                      ) : (
-                        <MatchHistoryTable
-                          label={`Wedstrijden tegen ${opponent.name}`}
-                          matches={opponent.matches.map((match) => ({
-                            ...match,
-                            homeTeamHref: match.opponentAtHome
-                              ? opponentHref
-                              : '/team',
-                            awayTeamHref: match.opponentAtHome
-                              ? '/team'
-                              : opponentHref,
-                          }))}
-                        />
-                      )}
-                    </GoldgettersCardContent>
-                  </GoldgettersCard>
+                      </GoldgettersCardContent>
+                    </GoldgettersCard>
+                  ) : (
+                    <MatchHistoryTable
+                      label={`Wedstrijden tegen ${opponent.name}`}
+                      matches={opponent.matches.map((match) => ({
+                        ...match,
+                        homeTeamHref: match.opponentAtHome
+                          ? opponentHref
+                          : '/team',
+                        awayTeamHref: match.opponentAtHome
+                          ? '/team'
+                          : opponentHref,
+                      }))}
+                    />
+                  )}
                 </GoldgettersStack>
               </section>
             </GoldgettersStack>

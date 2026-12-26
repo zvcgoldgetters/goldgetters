@@ -7,6 +7,7 @@ import {
   TableCaption,
   TableCell,
   TableHead,
+  TableRow,
 } from '@/components/ui/table';
 import {
   clampRatio,
@@ -400,4 +401,218 @@ export function TableFixtureLink({
 
 export function TableCellMeta({ children }: { children: React.ReactNode }) {
   return <span className="text-xs text-muted-foreground">{children}</span>;
+}
+
+export function CompactTableFrame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-lg border border-brand-border bg-card">
+      {children}
+    </div>
+  );
+}
+
+export function MatchHistoryHeaderRow({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <TableRow className="border-b border-brand-border bg-brand-surface-subtle hover:bg-brand-surface-subtle">
+      {children}
+    </TableRow>
+  );
+}
+
+export function MatchHistoryHead({
+  children,
+  align = 'left',
+}: {
+  children: React.ReactNode;
+  align?: 'left' | 'right';
+}) {
+  return (
+    <TableHead
+      scope="col"
+      className={cn(
+        'h-auto px-4 py-2.5 text-xs font-medium tracking-[0.02em] text-brand-muted sm:px-5',
+        align === 'right' ? 'text-right' : 'text-left',
+      )}
+    >
+      {children}
+    </TableHead>
+  );
+}
+
+export function MatchHistoryRow({ children }: { children: React.ReactNode }) {
+  return (
+    <TableRow className="border-b border-brand-border transition-colors duration-150 ease-out last:border-b-0 hover:bg-brand-surface-subtle/60">
+      {children}
+    </TableRow>
+  );
+}
+
+export function MatchHistoryCell({
+  children,
+  align = 'left',
+}: {
+  children: React.ReactNode;
+  align?: 'left' | 'right';
+}) {
+  return (
+    <TableCell
+      className={cn(
+        'px-4 py-3.5 align-middle sm:px-5',
+        align === 'right'
+          ? 'text-right whitespace-nowrap'
+          : 'wrap-anywhere whitespace-normal',
+      )}
+    >
+      {children}
+    </TableCell>
+  );
+}
+
+export function MatchHistoryTeams({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="font-display text-sm font-semibold leading-5 sm:text-[0.9375rem]">
+      {children}
+    </div>
+  );
+}
+
+export function MatchHistoryTeamText({
+  children,
+  isGoldgetters = false,
+}: {
+  children: React.ReactNode;
+  isGoldgetters?: boolean;
+}) {
+  return (
+    <span
+      className={cn(
+        'inline-block max-w-full',
+        isGoldgetters ? 'text-brand-gold-ink' : 'text-brand-ink',
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+export function MatchHistoryTeamLink({
+  href,
+  children,
+  isGoldgetters = false,
+}: {
+  href: string;
+  children: React.ReactNode;
+  isGoldgetters?: boolean;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'inline-block max-w-full underline-offset-4 transition-colors duration-150 ease-out hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        isGoldgetters
+          ? 'text-brand-gold-ink hover:opacity-85'
+          : 'text-brand-ink hover:text-brand-gold-ink',
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function MatchHistoryMatchLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="text-brand-ink underline-offset-4 transition-colors duration-150 ease-out hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function MatchHistoryTeamSeparator() {
+  return <span className="font-normal text-brand-muted"> – </span>;
+}
+
+export function MatchHistoryMeta({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="mt-1 flex flex-col gap-y-0.5 text-xs leading-4 text-brand-muted sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-1.5">
+      {children}
+    </div>
+  );
+}
+
+export function MatchHistoryMetaSeparator() {
+  return (
+    <span aria-hidden="true" className="hidden sm:inline">
+      ·
+    </span>
+  );
+}
+
+export function MatchHistoryDate({
+  children,
+  dateTime,
+}: {
+  children: React.ReactNode;
+  dateTime?: string | null;
+}) {
+  if (dateTime) {
+    return (
+      <time dateTime={dateTime} className="font-mono tabular-nums">
+        {children}
+      </time>
+    );
+  }
+  return <span className="font-mono tabular-nums">{children}</span>;
+}
+
+export function MatchHistoryScore({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex min-w-12 items-center justify-end font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink">
+      {children}
+    </span>
+  );
+}
+
+export function MatchHistoryScoreLink({
+  href,
+  ariaLabel,
+  children,
+}: {
+  href: string;
+  ariaLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={ariaLabel}
+      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function MatchHistoryResultGroup({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-end gap-2.5 sm:gap-3">
+      {children}
+    </div>
+  );
 }
