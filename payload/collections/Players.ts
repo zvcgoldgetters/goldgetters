@@ -19,7 +19,11 @@ export const Players: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'status'],
-    hidden: hideFromAdminUnlessRoles(['administrator', 'director']),
+    hidden: hideFromAdminUnlessRoles([
+      'administrator',
+      'director',
+      'treasurer',
+    ]),
   },
   access: createCollectionAccess({
     read: allowRolesOrActivePlayer([

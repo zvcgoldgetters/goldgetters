@@ -86,7 +86,11 @@ export const Matches: CollectionConfig = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'date', 'status'],
-    hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
+    hidden: hideFromAdminUnlessRoles([
+      'administrator',
+      'team-manager',
+      'treasurer',
+    ]),
   },
   access: createCollectionAccess({
     read: hasAnyAssignedRole,
