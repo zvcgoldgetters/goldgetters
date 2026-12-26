@@ -67,7 +67,7 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
 - Opponent summary statistics are shown directly on `/statistieken` when all
   seasons are selected (`#tegenstanders`), derived only from played matches with
   published team names and scores. `/statistieken/tegenstanders` permanently
-  redirects to `/statistieken#tegenstanders`.
+  redirects to `/statistieken/all#tegenstanders`.
 - Each adversary team has a public detail page at
   `/statistieken/tegenstanders/[slug]` (falling back to team ID when no slug is
   set), showing team name, photo, logo, website (when present), head-to-head

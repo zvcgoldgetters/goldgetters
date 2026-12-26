@@ -38,10 +38,11 @@ afterEach(() => {
 
 function renderStatisticsPage(
   data: Parameters<typeof StatisticsContent>[0]['data'],
+  opponents?: Parameters<typeof StatisticsContent>[0]['opponents'],
 ) {
   return render(
     <StatisticsPageLayout>
-      <StatisticsContent data={data} />
+      <StatisticsContent data={data} opponents={opponents} />
     </StatisticsPageLayout>,
   );
 }
@@ -83,18 +84,35 @@ describe('OpponentsTable', () => {
     expect(
       region.querySelector('[data-slot="table-container"]')?.className,
     ).toContain('overflow-visible');
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((heading) => heading.textContent)).toEqual([
+      'Tegenstander',
+      'Wed.',
+      'W',
+      'G',
+      'V',
+      'D+',
+      'D-',
+      'W%',
+      'D+/w',
+      'D-/w',
+      '±/w',
+    ]);
     expect(
-      screen.getAllByRole('columnheader').map((heading) => heading.textContent),
-    ).toEqual(
-      expect.arrayContaining([
-        'Gespeeld',
-        'Gewonnen',
-        'Gelijk',
-        'Verloren',
-        'Doelpunten voor',
-        'Doelpunten tegen',
-      ]),
-    );
+      headers.slice(1).map((heading) => heading.getAttribute('aria-label')),
+    ).toEqual([
+      'Gespeeld',
+      'Gewonnen',
+      'Gelijk',
+      'Verloren',
+      'Doelpunten voor',
+      'Doelpunten tegen',
+      'Winstpercentage',
+      'Doelpunten voor per wedstrijd',
+      'Doelpunten tegen per wedstrijd',
+      'Doelpuntensaldo per wedstrijd',
+    ]);
+    expect(screen.getByText(/Wed\. = gespeeld/)).toBeTruthy();
     expect(
       screen
         .getByRole('link', { name: 'Tegenstander FC' })
@@ -217,14 +235,12 @@ describe('OpponentDetailView', () => {
       screen.getByRole('table', { name: 'Wedstrijden tegen Hocus Focus' }),
     );
     expect(matches.getByText('Verlies')).toBeTruthy();
-    expect(
-      matches.getByRole('link', { name: 'Hocus Focus' }).getAttribute('href'),
-    ).toBe('/statistieken/tegenstanders/hocus-focus');
+    expect(matches.queryByRole('link', { name: 'Hocus Focus' })).toBeNull();
     expect(
       matches
         .getByRole('link', { name: 'ZVC Goldgetters' })
         .getAttribute('href'),
-    ).toBe('/team');
+    ).toBe('/ploeg');
     expect(
       screen
         .getByRole('link', {
@@ -900,50 +916,60 @@ describe('StatisticsPage', () => {
   });
 
   it('renders empty state when no match statistics exist', () => {
-    renderStatisticsPage({
-      seasons: [],
-      selectedSeasonId: null,
-      divisionName: null,
-      matchCount: 0,
-      team: emptyTeam,
-      players: [],
-      playersByCategory: {
-        competition: [],
-        friendly: [],
-      },
-      results: {
-        competition: {
-          matchCount: 0,
-          wins: 0,
-          draws: 0,
-          losses: 0,
-          goalsFor: 0,
-          goalsAgainst: 0,
+    renderStatisticsPage(
+      {
+        seasons: [],
+        selectedSeasonId: null,
+        divisionName: null,
+        matchCount: 0,
+        team: emptyTeam,
+        players: [],
+        playersByCategory: {
+          competition: [],
+          friendly: [],
         },
-        friendly: {
-          matchCount: 0,
-          wins: 0,
-          draws: 0,
-          losses: 0,
-          goalsFor: 0,
-          goalsAgainst: 0,
+        results: {
+          competition: {
+            matchCount: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: 0,
+            goalsAgainst: 0,
+          },
+          friendly: {
+            matchCount: 0,
+            wins: 0,
+            draws: 0,
+            losses: 0,
+            goalsFor: 0,
+            goalsAgainst: 0,
+          },
+        },
+        goalMinutes: [],
+        goalMinutesByCategory: {
+          competition: [],
+          friendly: [],
+        },
+        venues: [],
+        venuesByCategory: {
+          competition: [],
+          friendly: [],
         },
       },
-      goalMinutes: [],
-      goalMinutesByCategory: {
-        competition: [],
-        friendly: [],
-      },
-      venues: [],
-      venuesByCategory: {
-        competition: [],
-        friendly: [],
-      },
-    });
+      [],
+    );
 
     expect(
       screen.getByText(
         'Er zijn momenteel geen wedstrijdstatistieken beschikbaar.',
+      ),
+    ).toBeTruthy();
+    const opponents = screen.getByRole('region', { name: 'Tegenstanders' });
+    expect(opponents.id).toBe('tegenstanders');
+    expect(
+      within(opponents).getByText(
+        'Er zijn nog geen uitslagen per tegenstander beschikbaar.',
       ),
     ).toBeTruthy();
   });

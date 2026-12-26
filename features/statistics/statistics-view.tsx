@@ -427,27 +427,27 @@ export function StatisticsContent({
               </GoldgettersCard>
             </GoldgettersStack>
           </section>
-
-          {showOpponents ? (
-            <section id="tegenstanders" aria-labelledby="tegenstanders-heading">
-              <GoldgettersStack gap="md">
-                <GoldgettersStack gap="sm">
-                  <SectionLabel>Onderlinge balans</SectionLabel>
-                  <DisplayTitle asChild size="panel">
-                    <h2 id="tegenstanders-heading">Tegenstanders</h2>
-                  </DisplayTitle>
-                </GoldgettersStack>
-
-                <GoldgettersCard>
-                  <GoldgettersCardContent spacing="compact">
-                    <OpponentsTable opponents={opponents} />
-                  </GoldgettersCardContent>
-                </GoldgettersCard>
-              </GoldgettersStack>
-            </section>
-          ) : null}
         </GoldgettersStack>
       )}
+
+      {showOpponents ? (
+        <section id="tegenstanders" aria-labelledby="tegenstanders-heading">
+          <GoldgettersStack gap="md">
+            <GoldgettersStack gap="sm">
+              <SectionLabel>Onderlinge balans</SectionLabel>
+              <DisplayTitle asChild size="panel">
+                <h2 id="tegenstanders-heading">Tegenstanders</h2>
+              </DisplayTitle>
+            </GoldgettersStack>
+
+            <GoldgettersCard>
+              <GoldgettersCardContent spacing="compact">
+                <OpponentsTable opponents={opponents} />
+              </GoldgettersCardContent>
+            </GoldgettersCard>
+          </GoldgettersStack>
+        </section>
+      ) : null}
     </GoldgettersStack>
   );
 }
