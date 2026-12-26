@@ -1,0 +1,30 @@
+.navLink {
+  width: 100%;
+  margin-top: calc(var(--base) * 0.5);
+  padding-top: calc(var(--base) * 0.5);
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.navLink a {
+  display: flex;
+  position: relative;
+  align-items: center;
+  padding-block: calc(var(--base) * 0.25);
+  padding-inline-end: 30px;
+  color: var(--theme-text);
+  font-size: 13px;
+  line-height: 1.5;
+  text-decoration: none;
+  opacity: 0.85;
+}
+
+.navLink a:hover,
+.navLink a:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.navLink a:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: var(--accessibility-outline-offset);
+}
