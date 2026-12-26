@@ -1,0 +1,47 @@
+.navLink {
+  width: 100%;
+  margin-top: calc(var(--base) * 0.5);
+  padding-top: calc(var(--base) * 0.5);
+  border-top: 1px solid var(--theme-elevation-150);
+}
+
+.navLink a {
+  display: flex;
+  position: relative;
+  align-items: center;
+  padding-block: 2.5px;
+  padding-inline-start: 0;
+  padding-inline-end: 30px;
+  color: var(--theme-text);
+  font-size: 17.5px;
+  line-height: 30px;
+  text-decoration: none;
+  opacity: 0.85;
+}
+
+.navLink a.active {
+  font-weight: 600;
+  opacity: 1;
+}
+
+.indicator {
+  display: block;
+  position: absolute;
+  inset-inline-start: -20px;
+  width: 2px;
+  height: 16px;
+  border-start-end-radius: 2px;
+  border-end-end-radius: 2px;
+  background: var(--theme-text);
+}
+
+.navLink a:hover,
+.navLink a:focus-visible {
+  opacity: 1;
+  text-decoration: underline;
+}
+
+.navLink a:focus-visible {
+  outline: var(--accessibility-outline);
+  outline-offset: var(--accessibility-outline-offset);
+}

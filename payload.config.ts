@@ -43,6 +43,16 @@ export default buildConfig({
   sharp,
   admin: {
     user: 'users',
+    components: {
+      afterNavLinks: ['/payload/components/FinanceNavLink#FinanceNavLink'],
+      views: {
+        finance: {
+          ['Component']: '/payload/views/FinanceView#FinanceView',
+          path: '/finance',
+          exact: true,
+        },
+      },
+    },
     autoLogin:
       process.env.NODE_ENV === 'development' &&
       serverEnv.payloadAutoLoginEnabled &&

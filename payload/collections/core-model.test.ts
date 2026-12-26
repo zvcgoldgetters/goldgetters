@@ -382,14 +382,18 @@ describe('core Payload domain model', () => {
       expect(adminHiddenCheck(collection, 'director')).toBe(false);
       expect(adminHiddenCheck(collection, 'team-manager')).toBe(true);
       expect(adminHiddenCheck(collection, 'editor')).toBe(true);
-      expect(adminHiddenCheck(collection, 'treasurer')).toBe(true);
+      expect(adminHiddenCheck(collection, 'treasurer')).toBe(
+        collection !== Players,
+      );
     });
 
     [Matches, TeamEvents, Teams, Venues].forEach((collection) => {
       expect(adminHiddenCheck(collection, 'team-manager')).toBe(false);
       expect(adminHiddenCheck(collection, 'director')).toBe(true);
       expect(adminHiddenCheck(collection, 'editor')).toBe(true);
-      expect(adminHiddenCheck(collection, 'treasurer')).toBe(true);
+      expect(adminHiddenCheck(collection, 'treasurer')).toBe(
+        collection !== Matches,
+      );
     });
 
     expect(adminHiddenCheck(Users, 'director')).toBe(false);
