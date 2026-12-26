@@ -35,6 +35,14 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: '/admin/login',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+      {
+        source: '/api/auth/:path*',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
     ]);
   },
 };

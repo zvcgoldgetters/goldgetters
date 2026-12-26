@@ -5,6 +5,8 @@ import sharp from 'sharp';
 import { sqliteAdapter } from '@payloadcms/db-sqlite';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
 import { Albums } from './payload/collections/Albums';
+import { AuthOtps } from './payload/collections/AuthOtps';
+import { AuthLoginRequests } from './payload/collections/AuthLoginRequests';
 import { Bookings } from './payload/collections/Bookings';
 import { ImportRuns } from './payload/collections/ImportRuns';
 import { Leagues } from './payload/collections/Leagues';
@@ -46,14 +48,15 @@ export default buildConfig({
     autoLogin:
       process.env.NODE_ENV === 'development' &&
       serverEnv.payloadAutoLoginEnabled &&
-      serverEnv.payloadAdminEmail &&
-      serverEnv.payloadAdminPassword
+      serverEnv.payloadAdminEmail
         ? {
             email: serverEnv.payloadAdminEmail,
-            password: serverEnv.payloadAdminPassword,
             prefillOnly: false,
           }
         : false,
+    components: {
+      beforeLogin: ['/payload/components/PasswordlessLogin#PasswordlessLogin'],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
@@ -72,6 +75,8 @@ export default buildConfig({
     Previews,
     News,
     Albums,
+    AuthOtps,
+    AuthLoginRequests,
     Media,
     Bookings,
     SourceRecords,
@@ -98,6 +103,7 @@ export default buildConfig({
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
   db: sqliteAdapter({
+    wal: serverEnv.databaseUri.startsWith('file:'),
     // Import operations need target and source mapping writes to commit together.
     transactionOptions:
       process.env.PAYLOAD_IMPORT_TRANSACTIONS === 'true' ? {} : false,

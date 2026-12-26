@@ -36,6 +36,8 @@ describe('Payload schema setup', () => {
       '20261222_130100_league_logo_media',
       '20261222_150000_repair_teams_relations',
       '20261223_130000_remove_player_team_relationship',
+      '20261208_135625_passwordless_auth_otps',
+      '20261209_120000_auth_request_limits',
     ]);
     migrations.map((migration) => {
       expect(migration.up).toEqual(expect.any(Function));
@@ -47,6 +49,10 @@ describe('Payload schema setup', () => {
   it('defines the authenticated users collection and role validation', () => {
     expect(Users.slug).toBe('users');
     expect(Users.auth).toEqual({
+      cookies: { secure: process.env.NODE_ENV === 'production' },
+      disableLocalStrategy: {
+        enableFields: true,
+      },
       strategies: [expect.objectContaining({ name: 'grant-roles' })],
     });
 
@@ -139,6 +145,8 @@ describe('Payload schema setup', () => {
       'previews',
       'news',
       'albums',
+      'auth-otps',
+      'auth-login-requests',
       'media',
       'bookings',
       'source-records',
