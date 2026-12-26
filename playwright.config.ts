@@ -109,7 +109,7 @@ export default defineConfig({
   webServer: {
     // The seed initializes the schema before Next serves parallel requests.
     command:
-      'PAYLOAD_MIGRATING=false npm exec --offline -- payload run e2e/seed-statistics-seasons.ts && PAYLOAD_MIGRATING=true npm run dev',
+      'PAYLOAD_MIGRATING=false npm exec --offline -- payload run e2e/seed-statistics.ts && PAYLOAD_MIGRATING=true npm run dev',
     env: {
       DATABASE_URI: `file:${e2eDatabasePath}`,
       DATABASE_AUTH_TOKEN: '',

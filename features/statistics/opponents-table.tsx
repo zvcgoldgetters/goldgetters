@@ -2,8 +2,10 @@ import Link from 'next/link';
 import {
   NumericHeatCell,
   StickyTextCell,
+  StickyTextHead,
 } from '@/components/goldgetters/design/data-table';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
+import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { BodyText } from '@/components/goldgetters/design/typography';
 import {
   Table,
@@ -22,6 +24,19 @@ import {
   getMedalForValue,
 } from '@/lib/statistics-presentation';
 import type { PublicOpponentStatsRow } from './data';
+
+const numericColumns = [
+  ['Wed.', 'Gespeeld'],
+  ['W', 'Gewonnen'],
+  ['G', 'Gelijk'],
+  ['V', 'Verloren'],
+  ['D+', 'Doelpunten voor'],
+  ['D-', 'Doelpunten tegen'],
+  ['W%', 'Winstpercentage'],
+  ['D+/w', 'Doelpunten voor per wedstrijd'],
+  ['D-/w', 'Doelpunten tegen per wedstrijd'],
+  ['±/w', 'Doelpuntensaldo per wedstrijd'],
+] as const;
 
 export function buildOpponentHref(opponent: {
   opponentId: string;
@@ -112,182 +127,175 @@ export function OpponentsTable({
   const { maxValues, medalMaps } = computeOpponentTableMetrics(opponents);
 
   return (
-    <div
-      role="region"
-      aria-label="Statistieken per tegenstander"
-      tabIndex={0}
-      className="overflow-x-auto rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      <Table containerClassName="overflow-visible">
-        <TableHeader>
-          <TableRow>
-            <TableHead scope="col">Tegenstander</TableHead>
-            <TableHead scope="col" className="text-right">
-              Gespeeld
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Gewonnen
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Gelijk
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Verloren
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Doelpunten voor
-            </TableHead>
-            <TableHead scope="col" className="text-right">
-              Doelpunten tegen
-            </TableHead>
-            <TableHead scope="col" className="text-right" title="Winst %">
-              W%
-            </TableHead>
-            <TableHead scope="col" className="text-right" title="D+ gem.">
-              D+/w
-            </TableHead>
-            <TableHead scope="col" className="text-right" title="D- gem.">
-              D-/w
-            </TableHead>
-            <TableHead scope="col" className="text-right" title="Saldo gem.">
-              ±/w
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {opponents.map((opponent) => {
-            const goalDiff = opponent.goalsFor - opponent.goalsAgainst;
-            const winRate = getAverage(opponent.wins, opponent.matchCount);
-            const goalsForAvg = getAverage(
-              opponent.goalsFor,
-              opponent.matchCount,
-            );
-            const goalsAgainstAvg = getAverage(
-              opponent.goalsAgainst,
-              opponent.matchCount,
-            );
-            const goalDiffAvg = getAverage(goalDiff, opponent.matchCount);
+    <GoldgettersStack gap="sm">
+      <BodyText size="base" tone="muted" className="text-sm leading-6">
+        {numericColumns
+          .map(
+            ([abbreviation, label]) =>
+              `${abbreviation} = ${label.toLowerCase()}`,
+          )
+          .join(' · ')}
+      </BodyText>
+      <div
+        role="region"
+        aria-label="Statistieken per tegenstander"
+        tabIndex={0}
+        className="overflow-x-auto rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <Table containerClassName="overflow-visible">
+          <TableHeader>
+            <TableRow>
+              <StickyTextHead>Tegenstander</StickyTextHead>
+              {numericColumns.map(([abbreviation, label]) => (
+                <TableHead
+                  key={abbreviation}
+                  scope="col"
+                  aria-label={label}
+                  className="text-right"
+                >
+                  {abbreviation}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {opponents.map((opponent) => {
+              const goalDiff = opponent.goalsFor - opponent.goalsAgainst;
+              const winRate = getAverage(opponent.wins, opponent.matchCount);
+              const goalsForAvg = getAverage(
+                opponent.goalsFor,
+                opponent.matchCount,
+              );
+              const goalsAgainstAvg = getAverage(
+                opponent.goalsAgainst,
+                opponent.matchCount,
+              );
+              const goalDiffAvg = getAverage(goalDiff, opponent.matchCount);
 
-            return (
-              <TableRow key={opponent.opponentId}>
-                <StickyTextCell
-                  title={opponent.opponentName}
-                  className="max-w-none overflow-visible"
-                >
-                  <Link
-                    href={buildOpponentHref(opponent)}
-                    className="inline-flex items-center gap-2 font-medium underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              return (
+                <TableRow key={opponent.opponentId}>
+                  <StickyTextCell
+                    title={opponent.opponentName}
+                    className="max-w-none overflow-visible"
                   >
-                    <MediaFrame
-                      image={
-                        opponent.opponentLogo
-                          ? { ...opponent.opponentLogo, alt: '' }
-                          : null
-                      }
-                      fallbackLabel={getTeamInitials(opponent.opponentName)}
-                      variant="crestSmall"
-                    />
-                    <span>{opponent.opponentName}</span>
-                  </Link>
-                </StickyTextCell>
-                <NumericHeatCell
-                  ratio={computeRatio(
-                    opponent.matchCount,
-                    maxValues.matchCount,
-                  )}
-                  isZero={opponent.matchCount === 0}
-                  medal={getMedalForValue(
-                    opponent.matchCount,
-                    medalMaps.matchCount,
-                  )}
-                >
-                  {opponent.matchCount}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(opponent.wins, maxValues.wins)}
-                  isZero={opponent.wins === 0}
-                  medal={getMedalForValue(opponent.wins, medalMaps.wins)}
-                >
-                  {opponent.wins}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(opponent.draws, maxValues.draws)}
-                  isZero={opponent.draws === 0}
-                  medal={getMedalForValue(opponent.draws, medalMaps.draws)}
-                >
-                  {opponent.draws}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(opponent.losses, maxValues.losses)}
-                  tone="inverted"
-                  isZero={opponent.losses === 0}
-                >
-                  {opponent.losses}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(opponent.goalsFor, maxValues.goalsFor)}
-                  isZero={opponent.goalsFor === 0}
-                  medal={getMedalForValue(
-                    opponent.goalsFor,
-                    medalMaps.goalsFor,
-                  )}
-                >
-                  {opponent.goalsFor}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(
-                    opponent.goalsAgainst,
-                    maxValues.goalsAgainst,
-                  )}
-                  tone="inverted"
-                  isZero={opponent.goalsAgainst === 0}
-                >
-                  {opponent.goalsAgainst}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(winRate, maxValues.winRate)}
-                  isZero={winRate === 0}
-                  medal={getMedalForValue(winRate, medalMaps.winRate)}
-                >
-                  {formatWinPercentage(opponent.wins, opponent.matchCount)}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(goalsForAvg, maxValues.goalsForAvg)}
-                  isZero={goalsForAvg === 0}
-                  medal={getMedalForValue(goalsForAvg, medalMaps.goalsForAvg)}
-                >
-                  {formatAverage(opponent.goalsFor, opponent.matchCount)}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeRatio(
-                    goalsAgainstAvg,
-                    maxValues.goalsAgainstAvg,
-                  )}
-                  tone="inverted"
-                  isZero={goalsAgainstAvg === 0}
-                >
-                  {formatAverage(opponent.goalsAgainst, opponent.matchCount)}
-                </NumericHeatCell>
-                <NumericHeatCell
-                  ratio={computeGoalDiffRatio(
-                    goalDiffAvg,
-                    maxValues.positiveGoalDiffAvg,
-                    maxValues.negativeGoalDiffAvg,
-                  )}
-                  tone={goalDiffAvg < 0 ? 'negative' : 'performance'}
-                  isZero={goalDiffAvg === 0}
-                  medal={getMedalForValue(
-                    goalDiffAvg,
-                    medalMaps.goalDifferenceAvg,
-                  )}
-                >
-                  {formatAverage(goalDiff, opponent.matchCount)}
-                </NumericHeatCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+                    <Link
+                      href={buildOpponentHref(opponent)}
+                      className="inline-flex max-w-26 items-center gap-1 font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      <MediaFrame
+                        image={
+                          opponent.opponentLogo
+                            ? { ...opponent.opponentLogo, alt: '' }
+                            : null
+                        }
+                        fallbackLabel={getTeamInitials(opponent.opponentName)}
+                        variant="crestSmall"
+                        className="hidden min-[360px]:flex"
+                      />
+                      <span className="min-w-0 wrap-break-word whitespace-normal">
+                        {opponent.opponentName}
+                      </span>
+                    </Link>
+                  </StickyTextCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(
+                      opponent.matchCount,
+                      maxValues.matchCount,
+                    )}
+                    isZero={opponent.matchCount === 0}
+                    medal={getMedalForValue(
+                      opponent.matchCount,
+                      medalMaps.matchCount,
+                    )}
+                  >
+                    {opponent.matchCount}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(opponent.wins, maxValues.wins)}
+                    isZero={opponent.wins === 0}
+                    medal={getMedalForValue(opponent.wins, medalMaps.wins)}
+                  >
+                    {opponent.wins}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(opponent.draws, maxValues.draws)}
+                    isZero={opponent.draws === 0}
+                    medal={getMedalForValue(opponent.draws, medalMaps.draws)}
+                  >
+                    {opponent.draws}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(opponent.losses, maxValues.losses)}
+                    tone="inverted"
+                    isZero={opponent.losses === 0}
+                  >
+                    {opponent.losses}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(opponent.goalsFor, maxValues.goalsFor)}
+                    isZero={opponent.goalsFor === 0}
+                    medal={getMedalForValue(
+                      opponent.goalsFor,
+                      medalMaps.goalsFor,
+                    )}
+                  >
+                    {opponent.goalsFor}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(
+                      opponent.goalsAgainst,
+                      maxValues.goalsAgainst,
+                    )}
+                    tone="inverted"
+                    isZero={opponent.goalsAgainst === 0}
+                  >
+                    {opponent.goalsAgainst}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(winRate, maxValues.winRate)}
+                    isZero={winRate === 0}
+                    medal={getMedalForValue(winRate, medalMaps.winRate)}
+                  >
+                    {formatWinPercentage(opponent.wins, opponent.matchCount)}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(goalsForAvg, maxValues.goalsForAvg)}
+                    isZero={goalsForAvg === 0}
+                    medal={getMedalForValue(goalsForAvg, medalMaps.goalsForAvg)}
+                  >
+                    {formatAverage(opponent.goalsFor, opponent.matchCount)}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeRatio(
+                      goalsAgainstAvg,
+                      maxValues.goalsAgainstAvg,
+                    )}
+                    tone="inverted"
+                    isZero={goalsAgainstAvg === 0}
+                  >
+                    {formatAverage(opponent.goalsAgainst, opponent.matchCount)}
+                  </NumericHeatCell>
+                  <NumericHeatCell
+                    ratio={computeGoalDiffRatio(
+                      goalDiffAvg,
+                      maxValues.positiveGoalDiffAvg,
+                      maxValues.negativeGoalDiffAvg,
+                    )}
+                    tone={goalDiffAvg < 0 ? 'negative' : 'performance'}
+                    isZero={goalDiffAvg === 0}
+                    medal={getMedalForValue(
+                      goalDiffAvg,
+                      medalMaps.goalDifferenceAvg,
+                    )}
+                  >
+                    {formatAverage(goalDiff, opponent.matchCount)}
+                  </NumericHeatCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </GoldgettersStack>
   );
 }

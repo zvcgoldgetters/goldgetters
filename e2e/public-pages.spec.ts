@@ -33,7 +33,7 @@ publicPages.forEach(({ path, heading }) => {
       ).toBeVisible();
     }
     await expect(
-      page.getByRole('link', { name: 'ZVC Goldgetters' }),
+      page.getByRole('link', { name: 'ZVC Goldgetters', exact: true }),
     ).toHaveAttribute('href', '/');
     const attribution = page.getByRole('link', { name: 'Cotersus' });
     await expect(attribution).toHaveAttribute(
