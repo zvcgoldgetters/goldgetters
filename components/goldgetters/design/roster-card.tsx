@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { TableCell, TableHead } from '@/components/ui/table';
 import { MediaFrame, type MediaFrameVariant } from './media-frame';
 
 export function RosterPortraitFrame({
@@ -119,5 +120,49 @@ export function TeamHeroMediaItem({ children }: { children: ReactNode }) {
     <div className="flex w-full min-w-0 flex-col items-center gap-2">
       {children}
     </div>
+  );
+}
+
+export function ReservePlayerCell({ children }: { children: ReactNode }) {
+  return (
+    <TableCell className="whitespace-normal [overflow-wrap:anywhere]">
+      {children}
+    </TableCell>
+  );
+}
+
+export function ReserveMobilePosition({ children }: { children: ReactNode }) {
+  return (
+    <span className="block text-[0.98rem] leading-6 text-brand-muted sm:hidden">
+      {children}
+    </span>
+  );
+}
+
+export function ReserveDesktopPositionHead({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return <TableHead className="hidden sm:table-cell">{children}</TableHead>;
+}
+
+export function ReserveDesktopPositionCell({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <TableCell className="hidden whitespace-normal sm:table-cell">
+      {children}
+    </TableCell>
+  );
+}
+
+export function ReserveTenureCell({ children }: { children: ReactNode }) {
+  return (
+    <TableCell className="w-24 whitespace-normal sm:w-auto">
+      {children}
+    </TableCell>
   );
 }
