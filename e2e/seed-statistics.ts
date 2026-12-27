@@ -107,6 +107,49 @@ try {
       season: season.id,
     },
   });
+  await payload.create({
+    collection: 'albums',
+    data: {
+      title: 'Winteralbum',
+      eventDate: '2025-01-11',
+      _status: 'published',
+    },
+  });
+  await payload.create({
+    collection: 'albums',
+    data: {
+      title: 'Herfstalbum',
+      eventDate: '2025-10-11',
+      _status: 'published',
+    },
+  });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Keeper',
+      status: 'reserve',
+      position: 'goalkeeper',
+      joinedAt: '2020-01-01',
+    },
+  });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Outfield',
+      status: 'reserve',
+      position: 'outfield',
+      joinedAt: '2023-01-01',
+    },
+  });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Very Long Outfield Player',
+      status: 'reserve',
+      position: 'outfield',
+      joinedAt: '2019-01-01',
+    },
+  });
 } finally {
   await payload.destroy();
 }
