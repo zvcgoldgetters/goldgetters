@@ -419,7 +419,7 @@ export function MatchesContent({
                     image={venue.image}
                     fallbackLabel={getTeamInitials(venue.name)}
                   />
-                  <GoldgettersCardContent spacing="compact">
+                  <GoldgettersCardContent>
                     <GoldgettersStack gap="sm">
                       <GoldgettersToolbar>
                         <DisplayTitle asChild size="panel">

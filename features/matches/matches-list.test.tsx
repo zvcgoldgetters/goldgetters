@@ -613,6 +613,17 @@ describe('MatchesList', () => {
     expect(screen.getAllByText('Sporthal Noord').length).toBeGreaterThan(0);
     expect(screen.getByText('Thuisbasis')).toBeTruthy();
     expect(screen.getByText('Uitzaal')).toBeTruthy();
+    const venuesSection = screen.getByRole('region', {
+      name: 'Zalen & Sporthallen',
+    });
+    const venueCardContents = venuesSection.querySelectorAll(
+      '[data-slot="card-content"]',
+    );
+    expect(venueCardContents.length).toBe(responsiveCopies);
+    venueCardContents.forEach((content) => {
+      expect(content.className).toContain('pt-6');
+      expect(content.className).not.toContain('pt-0');
+    });
     expect(screen.getAllByText('G').length).toBeGreaterThanOrEqual(
       responsiveCopies,
     );
