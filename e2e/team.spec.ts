@@ -9,6 +9,10 @@ test('/team renders the team roster page cleanly', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: 'Team', level: 1 }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Uitrusting & Logo' }),
+  ).toHaveCount(0);
+  await expect(page.getByText('KIT', { exact: true })).toHaveCount(0);
 
   const hasOverflow = await page.evaluate(
     () =>
