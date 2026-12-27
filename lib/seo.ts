@@ -7,6 +7,24 @@ const LOCALE = 'nl_BE';
 const DEFAULT_PRIORITY = 0.8;
 const HOME_PRIORITY = 1;
 const ARTICLE_PRIORITY = 0.6;
+export const NEWS_RSS_FEED_TITLE = 'ZVC Goldgetters – Nieuws';
+export const NEWS_RSS_FEED_PATH = '/rss.xml';
+
+export function buildPageAlternates(
+  canonical: string,
+): NonNullable<Metadata['alternates']> {
+  return {
+    canonical,
+    types: {
+      ['application/rss+xml']: [
+        {
+          url: NEWS_RSS_FEED_PATH,
+          title: NEWS_RSS_FEED_TITLE,
+        },
+      ],
+    },
+  };
+}
 
 export const PUBLIC_STATIC_ROUTES = [
   '/',
@@ -38,9 +56,7 @@ export function buildDefaultMetadata(
       template: `%s | ${SITE_NAME}`,
     },
     description,
-    alternates: {
-      canonical: '/',
-    },
+    alternates: buildPageAlternates('/'),
     openGraph: {
       type: 'website',
       locale: LOCALE,
@@ -69,9 +85,7 @@ export function buildPageMetadata({
   return {
     title,
     description,
-    alternates: {
-      canonical: path,
-    },
+    alternates: buildPageAlternates(path),
     openGraph: {
       type: 'website',
       locale: LOCALE,

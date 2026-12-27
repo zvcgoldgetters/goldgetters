@@ -47,6 +47,9 @@ describe('NewsList', () => {
     expect(screen.getAllByText('2 min')).toHaveLength(3);
     expect(screen.getAllByText('ZVC')).toHaveLength(3);
     expect(
+      screen.getByRole('link', { name: 'RSS-feed' }).getAttribute('href'),
+    ).toBe('/rss.xml');
+    expect(
       screen.getByRole('link', { name: 'Lees verslag' }).getAttribute('href'),
     ).toBe('/nieuws/news-1');
     expect(
@@ -120,7 +123,10 @@ describe('NewsList', () => {
     expect(
       screen.getByText('Er zijn momenteel geen nieuwsberichten gepubliceerd.'),
     ).toBeTruthy();
-    expect(screen.queryByRole('link')).toBeNull();
+    const links = screen.getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0].textContent).toBe('RSS-feed');
+    expect(links[0].getAttribute('href')).toBe('/rss.xml');
   });
 
   it('omits invalid publication dates', () => {

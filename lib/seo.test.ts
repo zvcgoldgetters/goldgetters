@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   buildDefaultMetadata,
   buildManifestConfig,
+  buildPageAlternates,
   buildPageMetadata,
   buildRobotsConfig,
   buildSitemapEntries,
   getSiteUrl,
+  NEWS_RSS_FEED_PATH,
+  NEWS_RSS_FEED_TITLE,
   PUBLIC_STATIC_ROUTES,
 } from './seo';
 
@@ -30,6 +33,9 @@ describe('seo helpers', () => {
     });
     expect(defaults.metadataBase?.toString()).toBe('https://goldgetters.be/');
     expect(defaults.alternates?.canonical).toBe('/');
+    expect(defaults.alternates?.types?.['application/rss+xml']).toEqual([
+      { url: NEWS_RSS_FEED_PATH, title: NEWS_RSS_FEED_TITLE },
+    ]);
     expect(defaults.openGraph).toMatchObject({
       type: 'website',
       locale: 'nl_BE',
@@ -40,6 +46,17 @@ describe('seo helpers', () => {
     const page = buildPageMetadata({ title: 'Nieuws', path: '/nieuws' });
     expect(page.title).toBe('Nieuws');
     expect(page.alternates?.canonical).toBe('/nieuws');
+    expect(page.alternates?.types?.['application/rss+xml']).toEqual([
+      { url: NEWS_RSS_FEED_PATH, title: NEWS_RSS_FEED_TITLE },
+    ]);
+    expect(buildPageAlternates('/nieuws/test')).toEqual({
+      canonical: '/nieuws/test',
+      types: {
+        ['application/rss+xml']: [
+          { url: NEWS_RSS_FEED_PATH, title: NEWS_RSS_FEED_TITLE },
+        ],
+      },
+    });
     expect(page.openGraph).toMatchObject({
       title: 'Nieuws | ZVC Goldgetters',
       url: '/nieuws',
@@ -74,6 +91,7 @@ describe('seo helpers', () => {
       },
     );
     expect(entries).toHaveLength(PUBLIC_STATIC_ROUTES.length + 1);
+    expect(entries.some((entry) => entry.url.includes('/rss.xml'))).toBe(false);
     expect(entries[0]).toMatchObject({
       url: 'https://goldgetters.be/',
       priority: 1,
