@@ -276,12 +276,20 @@ describe('TeamRoster', () => {
     expect(screen.getByAltText('Uitrusting')).toBeTruthy();
     expect(screen.getByText('Logo')).toBeTruthy();
     expect(screen.getByText('Uitrusting')).toBeTruthy();
-    expect(
-      screen
-        .getByAltText('Clublogo')
-        .closest('.grid')
-        ?.classList.contains('sm:grid-cols-2'),
-    ).toBe(true);
+    const logoImage = screen.getByAltText('Clublogo');
+    const asideCard = logoImage.closest('[data-slot="card"]');
+    expect(asideCard?.className).toContain('bg-brand-surface');
+    expect(asideCard?.className).toContain('py-0');
+    expect(asideCard?.className).toContain('gap-0');
+    const teamPhotoCard = screen
+      .getByAltText('Ploegfoto')
+      .closest('[data-slot="card"]');
+    expect(teamPhotoCard?.className).toContain('bg-brand-surface');
+    expect(logoImage.parentElement?.className).not.toContain('border');
+    expect(logoImage.parentElement?.className).not.toContain('rounded-xl');
+    expect(logoImage.closest('.grid')?.classList.contains('grid-cols-2')).toBe(
+      true,
+    );
 
     const reserveRegion = screen.getByRole('region', {
       name: 'Aanvullende selectie',
@@ -337,8 +345,14 @@ describe('TeamRoster', () => {
       screen
         .getByAltText('Clublogo')
         .closest('.grid')
-        ?.classList.contains('sm:grid-cols-2'),
+        ?.classList.contains('grid-cols-2'),
     ).toBe(false);
+    expect(
+      screen
+        .getByAltText('Clublogo')
+        .closest('.grid')
+        ?.classList.contains('grid-cols-1'),
+    ).toBe(true);
     expect(screen.queryByText('Uitrusting')).toBeNull();
     expect(screen.queryByText('KIT')).toBeNull();
 
@@ -390,8 +404,14 @@ describe('TeamRoster', () => {
       screen
         .getByAltText('Uitrusting foto')
         .closest('.grid')
-        ?.classList.contains('sm:grid-cols-2'),
+        ?.classList.contains('grid-cols-2'),
     ).toBe(false);
+    expect(
+      screen
+        .getByAltText('Uitrusting foto')
+        .closest('[data-slot="card"]')
+        ?.parentElement?.classList.contains('max-w-sm'),
+    ).toBe(true);
     expect(screen.queryByText('Logo')).toBeNull();
     expect(screen.queryByText('ZVC')).toBeNull();
 

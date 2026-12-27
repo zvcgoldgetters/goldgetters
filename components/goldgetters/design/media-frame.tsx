@@ -46,8 +46,7 @@ const containerVariants: Record<MediaFrameVariant, string> = {
     'size-8 shrink-0 rounded-full border border-brand-border bg-brand-surface-subtle',
   thumbnail:
     'aspect-[4/3] w-full rounded-lg border border-brand-border bg-brand-surface-subtle',
-  square:
-    'aspect-square w-full rounded-xl border border-brand-border bg-brand-surface',
+  square: 'aspect-square w-full max-w-44 rounded-lg',
 };
 
 const imageVariants: Record<MediaFrameVariant, string> = {
@@ -62,7 +61,7 @@ const imageVariants: Record<MediaFrameVariant, string> = {
   crestAvatar: 'object-contain',
   avatar: 'object-cover object-top',
   thumbnail: 'object-cover',
-  square: 'object-contain p-3',
+  square: 'object-contain',
 };
 
 const fallbackVariants: Record<MediaFrameVariant, string> = {
@@ -111,6 +110,7 @@ export function MediaFrame({
         variant !== 'crest' &&
           variant !== 'crestSmall' &&
           variant !== 'crestAvatar' &&
+          variant !== 'square' &&
           'bg-brand-surface-subtle',
         containerVariants[variant],
         rounded === 'xl' && 'rounded-[20px] border border-brand-border',
