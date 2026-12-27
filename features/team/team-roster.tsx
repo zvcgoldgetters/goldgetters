@@ -70,64 +70,125 @@ function getTenureYears(
     : Math.max(0, currentYear - player.joinedYear);
 }
 
-function HeroBand({ hero }: { hero: TeamHeroData }) {
-  return (
-    <GoldgettersGrid columns="contentAside" gap="md">
-      <GoldgettersCard variant="flush">
-        <MediaFrame
-          fallbackLabel="ZVC"
-          image={hero.image}
-          preload
-          sizes="(max-width: 1024px) 100vw, 65vw"
-          variant="teamHero"
-        />
-        <GoldgettersCardContent spacing="compact">
-          <GoldgettersToolbar>
-            <BodyText size="detail" tone="muted">
-              {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende
-              kern
-            </BodyText>
-            {hero.leagueName ? (
-              <Badge variant="outline">{hero.leagueName}</Badge>
-            ) : null}
-          </GoldgettersToolbar>
-        </GoldgettersCardContent>
-      </GoldgettersCard>
+function getAsideTitle(hasLogo: boolean, hasKitImage: boolean): string {
+  if (hasLogo && hasKitImage) {
+    return 'Uitrusting & Logo';
+  }
+  return hasLogo ? 'Logo' : 'Uitrusting';
+}
 
-      <GoldgettersCard>
-        <GoldgettersCardHeader>
-          <DisplayTitle asChild size="detail">
-            <h2>Uitrusting &amp; Logo</h2>
-          </DisplayTitle>
-        </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
-          <GoldgettersGrid columns="twoSm" gap="sm">
+function SquadSummary({ hero }: { hero: TeamHeroData }) {
+  return (
+    <GoldgettersToolbarGroup>
+      <BodyText size="detail" tone="muted">
+        {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende kern
+      </BodyText>
+      {hero.leagueName ? (
+        <Badge variant="outline">{hero.leagueName}</Badge>
+      ) : null}
+    </GoldgettersToolbarGroup>
+  );
+}
+
+function HeroAsideCard({
+  hasKitImage,
+  hasLogo,
+  hero,
+}: {
+  hasKitImage: boolean;
+  hasLogo: boolean;
+  hero: TeamHeroData;
+}) {
+  const isSingle = hasLogo !== hasKitImage;
+
+  return (
+    <GoldgettersCard>
+      <GoldgettersCardHeader>
+        <DisplayTitle asChild size="detail">
+          <h2>{getAsideTitle(hasLogo, hasKitImage)}</h2>
+        </DisplayTitle>
+      </GoldgettersCardHeader>
+      <GoldgettersCardContent spacing="compact">
+        <GoldgettersGrid columns={isSingle ? 'one' : 'twoSm'} gap="sm">
+          {hasLogo ? (
             <GoldgettersStack gap="sm">
-              <MediaFrame
-                fallbackLabel="ZVC"
-                image={hero.logo}
-                sizes="140px"
-                variant="square"
-              />
-              <BodyText size="detail" tone="muted">
-                Logo
-              </BodyText>
+              <MediaFrame image={hero.logo} sizes="140px" variant="square" />
+              {!isSingle ? (
+                <BodyText size="detail" tone="muted">
+                  Logo
+                </BodyText>
+              ) : null}
             </GoldgettersStack>
+          ) : null}
+          {hasKitImage ? (
             <GoldgettersStack gap="sm">
               <MediaFrame
-                fallbackLabel="KIT"
                 image={hero.kitImage}
                 sizes="140px"
                 variant="square"
               />
-              <BodyText size="detail" tone="muted">
-                Uitrusting
-              </BodyText>
+              {!isSingle ? (
+                <BodyText size="detail" tone="muted">
+                  Uitrusting
+                </BodyText>
+              ) : null}
             </GoldgettersStack>
-          </GoldgettersGrid>
-        </GoldgettersCardContent>
-      </GoldgettersCard>
-    </GoldgettersGrid>
+          ) : null}
+        </GoldgettersGrid>
+      </GoldgettersCardContent>
+    </GoldgettersCard>
+  );
+}
+
+function HeroBand({ hero }: { hero: TeamHeroData }) {
+  const hasImage = hero.image !== null;
+  const hasLogo = hero.logo !== null;
+  const hasKitImage = hero.kitImage !== null;
+  const hasAsideMedia = hasLogo || hasKitImage;
+
+  const imageCard = hasImage ? (
+    <GoldgettersCard variant="flush">
+      <MediaFrame
+        image={hero.image}
+        preload
+        sizes={hasAsideMedia ? '(max-width: 1024px) 100vw, 65vw' : '100vw'}
+        variant="teamHero"
+      />
+      <GoldgettersCardContent>
+        <GoldgettersToolbar>
+          <BodyText size="detail" tone="muted">
+            {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende kern
+          </BodyText>
+          {hero.leagueName ? (
+            <Badge variant="outline">{hero.leagueName}</Badge>
+          ) : null}
+        </GoldgettersToolbar>
+      </GoldgettersCardContent>
+    </GoldgettersCard>
+  ) : null;
+
+  const asideCard = hasAsideMedia ? (
+    <HeroAsideCard hasKitImage={hasKitImage} hasLogo={hasLogo} hero={hero} />
+  ) : null;
+
+  if (imageCard && asideCard) {
+    return (
+      <GoldgettersGrid columns="contentAside" gap="md">
+        {imageCard}
+        {asideCard}
+      </GoldgettersGrid>
+    );
+  }
+
+  if (imageCard) {
+    return imageCard;
+  }
+
+  return (
+    <GoldgettersStack gap="md">
+      <SquadSummary hero={hero} />
+      {asideCard}
+    </GoldgettersStack>
   );
 }
 
@@ -229,6 +290,16 @@ export function TeamIntro({ leagueName }: { leagueName?: string | null }) {
   );
 }
 
+function renderHero(hero: TeamHeroData | null | undefined) {
+  if (!hero) {
+    return null;
+  }
+  if (hero.image || hero.logo || hero.kitImage) {
+    return <HeroBand hero={hero} />;
+  }
+  return <SquadSummary hero={hero} />;
+}
+
 export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
   const isEmpty =
     roster.corePlayers.length === 0 && roster.reservePlayers.length === 0;
@@ -247,7 +318,7 @@ export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
         </BodyText>
       ) : (
         <GoldgettersStack gap="lg">
-          {roster.hero ? <HeroBand hero={roster.hero} /> : null}
+          {renderHero(roster.hero)}
 
           <section aria-labelledby="team-core-heading">
             <GoldgettersStack gap="md">

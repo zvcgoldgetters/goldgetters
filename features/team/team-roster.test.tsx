@@ -129,7 +129,11 @@ describe('TeamRoster', () => {
     expect(
       screen.getByRole('heading', { name: 'Team', level: 1 }),
     ).toBeTruthy();
-    expect(screen.getByText('Uitrusting & Logo')).toBeTruthy();
+    expect(screen.queryByText('Uitrusting & Logo')).toBeNull();
+    expect(screen.queryByText('Uitrusting')).toBeNull();
+    expect(screen.queryByText('Logo')).toBeNull();
+    expect(screen.queryByText('ZVC')).toBeNull();
+    expect(screen.queryByText('KIT')).toBeNull();
     expect(screen.queryByText('Kernoverzicht')).toBeNull();
     expect(
       screen.getByText('7 kernspelers · 2 aansluitende kern'),
@@ -266,9 +270,18 @@ describe('TeamRoster', () => {
     expect(screen.getByText('Voorzitter')).toBeTruthy();
     expect(screen.getByText('Secretaris')).toBeTruthy();
     expect(screen.getByText('Webmaster')).toBeTruthy();
+    expect(screen.getByText('Uitrusting & Logo')).toBeTruthy();
     expect(screen.getByAltText('Ploegfoto')).toBeTruthy();
     expect(screen.getByAltText('Clublogo')).toBeTruthy();
     expect(screen.getByAltText('Uitrusting')).toBeTruthy();
+    expect(screen.getByText('Logo')).toBeTruthy();
+    expect(screen.getByText('Uitrusting')).toBeTruthy();
+    expect(
+      screen
+        .getByAltText('Clublogo')
+        .closest('.grid')
+        ?.classList.contains('sm:grid-cols-2'),
+    ).toBe(true);
 
     const reserveRegion = screen.getByRole('region', {
       name: 'Aanvullende selectie',
@@ -286,6 +299,125 @@ describe('TeamRoster', () => {
     fireEvent.click(allTab);
     expect(within(reserveRegion).getByText('Reserve Onbekend')).toBeTruthy();
     expect(within(reserveRegion).getByText('Reserve Doelman')).toBeTruthy();
+  });
+
+  it('renders only present hero media slots without placeholder boxes', () => {
+    const corePlayers = [makePlayer({ id: 1, name: 'Kern Speler 1' })];
+    const baseHero = {
+      teamName: 'ZVC Goldgetters',
+      leagueName: 'JM Silver Liga',
+      image: null,
+      logo: null,
+      kitImage: null,
+      coreCount: 1,
+      reserveCount: 0,
+    };
+
+    const { rerender } = render(
+      <TeamRoster
+        roster={{
+          hero: {
+            ...baseHero,
+            image: { src: '/api/media/file/team.jpg', alt: 'Ploegfoto' },
+            logo: { src: '/api/media/file/logo.png', alt: 'Clublogo' },
+          },
+          corePlayers,
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByAltText('Ploegfoto')).toBeTruthy();
+    expect(screen.getByAltText('Clublogo')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Logo', level: 2 }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Logo')).toHaveLength(1);
+    expect(
+      screen
+        .getByAltText('Clublogo')
+        .closest('.grid')
+        ?.classList.contains('sm:grid-cols-2'),
+    ).toBe(false);
+    expect(screen.queryByText('Uitrusting')).toBeNull();
+    expect(screen.queryByText('KIT')).toBeNull();
+
+    rerender(
+      <TeamRoster
+        roster={{
+          hero: {
+            ...baseHero,
+            image: { src: '/api/media/file/team.jpg', alt: 'Ploegfoto' },
+          },
+          corePlayers,
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByAltText('Ploegfoto')).toBeTruthy();
+    expect(screen.queryByText('Uitrusting & Logo')).toBeNull();
+    expect(screen.queryByText('Logo')).toBeNull();
+    expect(screen.queryByText('Uitrusting')).toBeNull();
+    expect(screen.queryByText('ZVC')).toBeNull();
+    expect(screen.queryByText('KIT')).toBeNull();
+
+    rerender(
+      <TeamRoster
+        roster={{
+          hero: {
+            ...baseHero,
+            kitImage: {
+              src: '/api/media/file/kit.jpg',
+              alt: 'Uitrusting foto',
+            },
+          },
+          corePlayers,
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('1 kernspelers · 0 aansluitende kern'),
+    ).toBeTruthy();
+    expect(screen.getByAltText('Uitrusting foto')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Uitrusting', level: 2 }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Uitrusting')).toHaveLength(1);
+    expect(
+      screen
+        .getByAltText('Uitrusting foto')
+        .closest('.grid')
+        ?.classList.contains('sm:grid-cols-2'),
+    ).toBe(false);
+    expect(screen.queryByText('Logo')).toBeNull();
+    expect(screen.queryByText('ZVC')).toBeNull();
+
+    rerender(
+      <TeamRoster
+        roster={{
+          hero: {
+            ...baseHero,
+            logo: { src: '/api/media/file/logo.png', alt: 'Clublogo' },
+          },
+          corePlayers,
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByText('1 kernspelers · 0 aansluitende kern'),
+    ).toBeTruthy();
+    expect(screen.getByAltText('Clublogo')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Logo', level: 2 }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Uitrusting')).toBeNull();
+    expect(screen.queryByText('ZVC')).toBeNull();
+    expect(screen.queryByText('KIT')).toBeNull();
   });
 
   it('renders an empty state when no core or reserve players exist', () => {
