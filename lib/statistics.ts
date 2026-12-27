@@ -555,6 +555,30 @@ export function isGoldgettersTeam(
   return normalizedName.includes('goldgetters');
 }
 
+export function buildOpponentStatsHref(opponent: {
+  id: string;
+  slug?: string | null;
+}): string {
+  const segment = opponent.slug?.trim() || opponent.id;
+  return `/statistieken/tegenstanders/${encodeURIComponent(segment)}`;
+}
+
+export function buildPublicTeamHref(team: {
+  name: string | null;
+  id?: string | null;
+  slug?: string | null;
+}): string | null {
+  const slug = team.slug?.trim() || null;
+  if (isGoldgettersTeam(team.name, slug)) {
+    return '/team';
+  }
+  const id = team.id?.trim() || null;
+  if (slug || id) {
+    return buildOpponentStatsHref({ id: id ?? '', slug });
+  }
+  return null;
+}
+
 export function mapSummaryPlayers(
   summaryPlayers: ReturnType<typeof deriveStatisticsFromMatches>['players'],
   playerMetaById: Map<string, { name: string; shirtNumber: number | null }>,

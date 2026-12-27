@@ -214,6 +214,87 @@ test('opens the roster and match from a populated opponent', async ({
   }
   await page.waitForURL(matchHref);
   await expect(page).toHaveTitle(new RegExp(opponentFixtureName));
+
+  // Verify the opponent links back to its team statistics page from the match scoreboard and H2H table.
+  const minMatchOpponentLinks = 3;
+  const matchOpponentLinks = page.getByRole('link', {
+    name: opponentFixtureName,
+    exact: true,
+  });
+  await expect(matchOpponentLinks.first()).toBeVisible();
+  expect(await matchOpponentLinks.count()).toBeGreaterThanOrEqual(
+    minMatchOpponentLinks,
+  );
+  await matchOpponentLinks.first().click();
+  await page.waitForURL(opponentPath);
+  await expect(heading).toBeVisible();
+
+  // Verify /wedstrijden links teams directly to their team pages while scores open match detail.
+  await page.goto('/wedstrijden');
+  const matchesOpponentLinks = page.getByRole('link', {
+    name: opponentFixtureName,
+    exact: true,
+  });
+  await expect(matchesOpponentLinks.first()).toBeVisible();
+  expect(await matchesOpponentLinks.count()).toBeGreaterThanOrEqual(1);
+  await matchesOpponentLinks.first().click();
+  await page.waitForURL(opponentPath);
+  await expect(heading).toBeVisible();
+});
+
+const primaryOutlineColors = [
+  ['light', 'rgb(17, 17, 17)'],
+  ['dark', 'rgb(212, 175, 55)'],
+] as const;
+primaryOutlineColors.forEach(([colorScheme, outlineColor]) => {
+  test(`team links show a primary keyboard outline in ${colorScheme} mode`, async ({
+    page,
+    isMobile,
+  }, testInfo) => {
+    test.skip(isMobile, 'Uses the desktop keyboard focus order');
+    test.setTimeout(COLD_ROUTE_TIMEOUT_MS);
+    await page.emulateMedia({ colorScheme });
+    await page.goto(`/statistieken/tegenstanders/${opponentFixtureSlug}`);
+
+    const history = page.getByRole('table', {
+      name: `Wedstrijden tegen ${opponentFixtureName}`,
+    });
+    const score = history.getByRole('link', {
+      name: `Wedstrijd ZVC Goldgetters tegen ${opponentFixtureName}, 2-0`,
+    });
+    const clubLink = score.locator('xpath=ancestor::tr').getByRole('link', {
+      name: 'ZVC Goldgetters',
+      exact: true,
+    });
+    await score.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(clubLink).toBeFocused();
+    await expect(clubLink).toHaveCSS('outline-style', 'solid');
+    await expect(clubLink).toHaveCSS('outline-color', outlineColor);
+    await page.screenshot({
+      path: testInfo.outputPath(`history-focus-${colorScheme}.png`),
+      animations: 'disabled',
+    });
+
+    const matchHref = (await score.getAttribute('href')) ?? '';
+    expect(matchHref).toMatch(/^\/wedstrijden\/\d+$/);
+    await page.goto(matchHref);
+    const opponent = page
+      .getByRole('link', { name: opponentFixtureName, exact: true })
+      .first();
+    await expect(opponent).toBeVisible();
+    await opponent.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(opponent).not.toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(opponent).toBeFocused();
+    await expect(opponent).toHaveCSS('outline-style', 'solid');
+    await expect(opponent).toHaveCSS('outline-color', outlineColor);
+    await page.screenshot({
+      path: testInfo.outputPath(`match-focus-${colorScheme}.png`),
+      animations: 'disabled',
+    });
+  });
 });
 
 async function assertOpponentsTableLayout({

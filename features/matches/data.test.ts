@@ -34,8 +34,13 @@ describe('matches data unit behavior', () => {
       if (collection === 'teams') {
         return {
           docs: [
-            { id: 1, name: 'ZVC Goldgetters', logo: sharedImage },
-            { id: 2, name: 'FC Bezoekers', logo: null },
+            {
+              id: 1,
+              name: 'ZVC Goldgetters',
+              slug: 'zvc-goldgetters',
+              logo: sharedImage,
+            },
+            { id: 2, name: 'FC Bezoekers', slug: 'fc-bezoekers', logo: null },
           ],
         };
       }
@@ -60,6 +65,10 @@ describe('matches data unit behavior', () => {
       'find'
     >);
 
+    expect(match?.homeTeamId).toBe('1');
+    expect(match?.homeTeamSlug).toBe('zvc-goldgetters');
+    expect(match?.awayTeamId).toBe('2');
+    expect(match?.awayTeamSlug).toBe('fc-bezoekers');
     expect(match?.homeTeamImage).toEqual({
       src: '/api/media/file/goldgetters-logo.webp',
       alt: 'Logo van Goldgetters',

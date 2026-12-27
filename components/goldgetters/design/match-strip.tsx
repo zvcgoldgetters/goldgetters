@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import {
   Select,
   SelectContent,
@@ -54,11 +55,76 @@ export function MatchFixtureCell({
   return (
     <div
       className={cn(
-        'grid min-w-[18rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 overflow-hidden',
+        'grid min-w-[18rem] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 whitespace-normal',
         className,
       )}
       {...props}
     />
+  );
+}
+
+function getMatchTeamLinkLayoutClass(
+  layout: 'inline' | 'side' | 'scoreboard',
+  align: 'left' | 'right',
+): string {
+  if (layout === 'scoreboard') {
+    return align === 'right'
+      ? 'flex min-w-0 items-center justify-start gap-4 text-left md:flex-row-reverse md:text-right'
+      : 'flex min-w-0 items-center justify-start gap-4 text-left';
+  }
+  if (layout === 'side') {
+    return align === 'right'
+      ? 'flex min-w-0 items-center justify-end gap-2 text-right'
+      : 'flex min-w-0 items-center justify-start gap-2 text-left';
+  }
+  return 'inline-block max-w-full';
+}
+
+export function MatchTeamLink({
+  href,
+  align = 'left',
+  layout = 'inline',
+  className,
+  ...props
+}: React.ComponentProps<typeof Link> & {
+  align?: 'left' | 'right';
+  layout?: 'inline' | 'side' | 'scoreboard';
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'group rounded-sm text-brand-ink transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        getMatchTeamLinkLayoutClass(layout, align),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatchTeamLinkLabel({
+  isGoldgetters = false,
+  truncate = false,
+  className,
+  children,
+}: {
+  isGoldgetters?: boolean;
+  truncate?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        'min-w-0 underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:decoration-current motion-reduce:transition-none',
+        className,
+        truncate ? 'truncate' : 'wrap-break-word whitespace-normal',
+        isGoldgetters && 'text-brand-gold-ink',
+      )}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -483,6 +549,8 @@ export function MatchCenteredTimeline({
   rightLabel,
   leftIcon,
   rightIcon,
+  leftHref,
+  rightHref,
   className,
   children,
   ...props
@@ -491,23 +559,55 @@ export function MatchCenteredTimeline({
   rightLabel: string;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
+  leftHref?: string | null;
+  rightHref?: string | null;
 }) {
+  const leftContent = leftHref ? (
+    <MatchTeamLink
+      href={leftHref}
+      layout="side"
+      align="left"
+      title={leftLabel}
+      className="text-brand-muted hover:text-brand-gold-ink"
+    >
+      {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
+      <MatchTeamLinkLabel truncate>{leftLabel}</MatchTeamLinkLabel>
+    </MatchTeamLink>
+  ) : (
+    <div className="flex min-w-0 items-center justify-start gap-2">
+      {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
+      <span className="truncate text-left" title={leftLabel}>
+        {leftLabel}
+      </span>
+    </div>
+  );
+
+  const rightContent = rightHref ? (
+    <MatchTeamLink
+      href={rightHref}
+      layout="side"
+      align="right"
+      title={rightLabel}
+      className="text-brand-muted hover:text-brand-gold-ink"
+    >
+      <MatchTeamLinkLabel truncate>{rightLabel}</MatchTeamLinkLabel>
+      {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
+    </MatchTeamLink>
+  ) : (
+    <div className="flex min-w-0 items-center justify-end gap-2">
+      <span className="truncate text-right" title={rightLabel}>
+        {rightLabel}
+      </span>
+      {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
+    </div>
+  );
+
   return (
     <div className={cn('space-y-3', className)} {...props}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-brand-border pb-2 text-sm font-medium text-brand-muted">
-        <div className="flex min-w-0 items-center justify-start gap-2">
-          {leftIcon ? <span className="shrink-0">{leftIcon}</span> : null}
-          <span className="truncate text-left" title={leftLabel}>
-            {leftLabel}
-          </span>
-        </div>
+        {leftContent}
         <span aria-hidden="true" className="w-9" />
-        <div className="flex min-w-0 items-center justify-end gap-2">
-          <span className="truncate text-right" title={rightLabel}>
-            {rightLabel}
-          </span>
-          {rightIcon ? <span className="shrink-0">{rightIcon}</span> : null}
-        </div>
+        {rightContent}
       </div>
       <ol className="relative space-y-2.5 before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-brand-border">
         {children}

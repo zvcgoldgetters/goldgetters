@@ -14,6 +14,8 @@ import {
 import {
   DesktopTableFrame,
   HiddenTableCaption,
+  MatchHistoryScoreLink,
+  MatchHistoryTeamSeparator,
   MobileCardList,
   RightAlignedCell,
   RightAlignedHead,
@@ -28,6 +30,8 @@ import {
   MatchListLoadingPlaceholder,
   MatchOutcomeBar,
   MatchScoreCell,
+  MatchTeamLink,
+  MatchTeamLinkLabel,
   MatchTeamSide,
   MatchTypeAvatarFrame,
   VisuallyHidden,
@@ -54,6 +58,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { formatDate } from '@/lib/date-formatting';
+import { buildPublicTeamHref } from '@/lib/statistics';
 import { AgendaSubscribeMenu } from './agenda-subscribe-menu';
 import type { PublicMatchSummary } from './data';
 import {
@@ -154,6 +159,71 @@ function getMatchHref(id: string | number, seasonFilter?: string) {
     : `/wedstrijden/${id}`;
 }
 
+function TeamSideContent({
+  name,
+  image,
+  href,
+  align,
+}: {
+  name: string;
+  image: { src: string; alt: string } | null;
+  href: string | null;
+  align: 'left' | 'right';
+}) {
+  const isGoldgetters = isGoldgettersTeam(name);
+  const label = href ? (
+    <GoldgettersTeamText isGoldgetters={isGoldgetters}>
+      <MatchTeamLinkLabel isGoldgetters={isGoldgetters}>
+        {name}
+      </MatchTeamLinkLabel>
+    </GoldgettersTeamText>
+  ) : (
+    <GoldgettersTeamText isGoldgetters={isGoldgetters}>
+      {name}
+    </GoldgettersTeamText>
+  );
+  const crest = (
+    <TeamCrest
+      name={name}
+      image={image ? { ...image, alt: href ? '' : image.alt } : null}
+    />
+  );
+
+  if (href) {
+    return (
+      <MatchTeamLink href={href} layout="side" align={align}>
+        {align === 'right' ? (
+          <>
+            {label}
+            {crest}
+          </>
+        ) : (
+          <>
+            {crest}
+            {label}
+          </>
+        )}
+      </MatchTeamLink>
+    );
+  }
+
+  return (
+    <MatchTeamSide align={align}>
+      {align === 'right' ? (
+        <>
+          {label}
+          {crest}
+        </>
+      ) : (
+        <>
+          {crest}
+          {label}
+        </>
+      )}
+    </MatchTeamSide>
+  );
+}
+
 export function NextMatchBanner({
   match,
   seasonFilter,
@@ -164,6 +234,20 @@ export function NextMatchBanner({
   const isHome = isGoldgettersTeam(match.homeTeamName);
   const homeName = match.homeTeamName ?? 'Thuisploeg';
   const awayName = match.awayTeamName ?? 'Uitploeg';
+  const homeHref = match.homeTeamName
+    ? buildPublicTeamHref({
+        name: match.homeTeamName,
+        id: match.homeTeamId,
+        slug: match.homeTeamSlug,
+      })
+    : null;
+  const awayHref = match.awayTeamName
+    ? buildPublicTeamHref({
+        name: match.awayTeamName,
+        id: match.awayTeamId,
+        slug: match.awayTeamSlug,
+      })
+    : null;
 
   return (
     <section aria-label="Volgende wedstrijd">
@@ -186,19 +270,19 @@ export function NextMatchBanner({
         </GoldgettersStack>
 
         <MatchHeroVersus>
-          <MatchTeamSide align="right">
-            <GoldgettersTeamText isGoldgetters={isGoldgettersTeam(homeName)}>
-              {homeName}
-            </GoldgettersTeamText>
-            <TeamCrest name={homeName} image={match.homeTeamImage} />
-          </MatchTeamSide>
+          <TeamSideContent
+            name={homeName}
+            image={match.homeTeamImage}
+            href={homeHref}
+            align="right"
+          />
           <MonoText>vs</MonoText>
-          <MatchTeamSide align="left">
-            <TeamCrest name={awayName} image={match.awayTeamImage} />
-            <GoldgettersTeamText isGoldgetters={isGoldgettersTeam(awayName)}>
-              {awayName}
-            </GoldgettersTeamText>
-          </MatchTeamSide>
+          <TeamSideContent
+            name={awayName}
+            image={match.awayTeamImage}
+            href={awayHref}
+            align="left"
+          />
         </MatchHeroVersus>
 
         <GoldgettersToolbarGroup>
@@ -206,7 +290,10 @@ export function NextMatchBanner({
             {isHome ? 'Thuiswedstrijd' : 'Uitwedstrijd'}
           </GoldgettersBadge>
           <InlineActionLink asChild>
-            <Link href={getMatchHref(match.id, seasonFilter)}>
+            <Link
+              href={getMatchHref(match.id, seasonFilter)}
+              aria-label={`Details: ${formatMatchTeams(match)}`}
+            >
               Details
               <ArrowRight size={14} aria-hidden="true" />
             </Link>
@@ -307,13 +394,30 @@ export function ArchivedSeasonBanner({
   );
 }
 
-function MatchScoreOnly({ match }: { match: PublicMatchSummary }) {
+function MatchScoreOnly({
+  match,
+  href,
+}: {
+  match: PublicMatchSummary;
+  href?: string;
+}) {
   if (match.homeScore !== null && match.awayScore !== null) {
+    const score = `${match.homeScore} - ${match.awayScore}`;
+    if (href) {
+      return (
+        <MatchScoreCell>
+          <MatchHistoryScoreLink
+            href={href}
+            ariaLabel={`Wedstrijd ${formatMatchTeams(match)}, ${match.homeScore}-${match.awayScore}`}
+          >
+            {score}
+          </MatchHistoryScoreLink>
+        </MatchScoreCell>
+      );
+    }
     return (
       <MatchScoreCell>
-        <MonoText>
-          {match.homeScore} - {match.awayScore}
-        </MonoText>
+        <MonoText>{score}</MonoText>
       </MatchScoreCell>
     );
   }
@@ -335,14 +439,28 @@ function MatchStatusOnly({ match }: { match: PublicMatchSummary }) {
   return null;
 }
 
-function MatchOutcome({ match }: { match: PublicMatchSummary }) {
+function MatchOutcome({
+  match,
+  href,
+}: {
+  match: PublicMatchSummary;
+  href?: string;
+}) {
   if (match.homeScore !== null && match.awayScore !== null) {
     const outcome = computeOutcome(match);
+    const score = `${match.homeScore} - ${match.awayScore}`;
     return (
       <MatchScoreCell>
-        <MonoText>
-          {match.homeScore} - {match.awayScore}
-        </MonoText>
+        {href ? (
+          <MatchHistoryScoreLink
+            href={href}
+            ariaLabel={`Wedstrijd ${formatMatchTeams(match)}, ${match.homeScore}-${match.awayScore}`}
+          >
+            {score}
+          </MatchHistoryScoreLink>
+        ) : (
+          <MonoText>{score}</MonoText>
+        )}
         {outcome ? <MatchResultBadge outcome={outcome} /> : null}
       </MatchScoreCell>
     );
@@ -357,6 +475,30 @@ function MatchOutcome({ match }: { match: PublicMatchSummary }) {
   return null;
 }
 
+function MatchInlineTeamName({
+  name,
+  href,
+}: {
+  name: string;
+  href: string | null;
+}) {
+  const isGoldgetters = isGoldgettersTeam(name);
+  if (href) {
+    return (
+      <MatchTeamLink href={href}>
+        <MatchTeamLinkLabel isGoldgetters={isGoldgetters}>
+          {name}
+        </MatchTeamLinkLabel>
+      </MatchTeamLink>
+    );
+  }
+  return (
+    <GoldgettersTeamText isGoldgetters={isGoldgetters}>
+      {name}
+    </GoldgettersTeamText>
+  );
+}
+
 function MatchRowCard({
   match,
   showMatchOutcome,
@@ -367,6 +509,26 @@ function MatchRowCard({
   seasonFilter?: string;
 }) {
   const matchType = classifyMatchType(match);
+  const matchHref = getMatchHref(match.id, seasonFilter);
+  const homeHref = match.homeTeamName
+    ? buildPublicTeamHref({
+        name: match.homeTeamName,
+        id: match.homeTeamId,
+        slug: match.homeTeamSlug,
+      })
+    : null;
+  const awayHref = match.awayTeamName
+    ? buildPublicTeamHref({
+        name: match.awayTeamName,
+        id: match.awayTeamId,
+        slug: match.awayTeamSlug,
+      })
+    : null;
+  const hasTeamLinks = Boolean(
+    match.homeTeamName && match.awayTeamName && (homeHref || awayHref),
+  );
+  const hasScore =
+    showMatchOutcome && match.homeScore !== null && match.awayScore !== null;
 
   return (
     <GoldgettersCard variant="outlined">
@@ -383,22 +545,117 @@ function MatchRowCard({
               </time>
             </BodyText>
           </GoldgettersToolbarGroup>
-          <DisplayTitle asChild size="detail" tone="link">
-            <h3>
-              <Link href={getMatchHref(match.id, seasonFilter)}>
-                {formatMatchTeams(match)}
-              </Link>
-            </h3>
-          </DisplayTitle>
+          {hasTeamLinks && match.homeTeamName && match.awayTeamName ? (
+            <DisplayTitle asChild size="detail">
+              <h3>
+                <MatchInlineTeamName
+                  name={match.homeTeamName}
+                  href={homeHref}
+                />
+                <MatchHistoryTeamSeparator />
+                <MatchInlineTeamName
+                  name={match.awayTeamName}
+                  href={awayHref}
+                />
+              </h3>
+            </DisplayTitle>
+          ) : (
+            <DisplayTitle asChild size="detail" tone="link">
+              <h3>
+                <Link href={matchHref}>{formatMatchTeams(match)}</Link>
+              </h3>
+            </DisplayTitle>
+          )}
           <GoldgettersToolbar>
             <BodyText size="detail" tone="muted">
               {match.venueName ?? 'Locatie nog te bepalen'}
             </BodyText>
-            {showMatchOutcome ? <MatchOutcome match={match} /> : null}
+            {hasScore ? (
+              <MatchOutcome match={match} href={matchHref} />
+            ) : (
+              <GoldgettersToolbarGroup>
+                {showMatchOutcome ? <MatchOutcome match={match} /> : null}
+                {hasTeamLinks ? (
+                  <InlineActionLink asChild>
+                    <Link
+                      href={matchHref}
+                      aria-label={`Details: ${formatMatchTeams(match)}`}
+                    >
+                      Details
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  </InlineActionLink>
+                ) : null}
+              </GoldgettersToolbarGroup>
+            )}
           </GoldgettersToolbar>
         </GoldgettersStack>
       </GoldgettersCardContent>
     </GoldgettersCard>
+  );
+}
+
+function FixtureCellContent({
+  match,
+  homeName,
+  awayName,
+  homeHref,
+  awayHref,
+  matchHref,
+  hasTeamLinks,
+}: {
+  match: PublicMatchSummary;
+  homeName: string;
+  awayName: string | null;
+  homeHref: string | null;
+  awayHref: string | null;
+  matchHref: string;
+  hasTeamLinks: boolean;
+}) {
+  if (!awayName) {
+    return (
+      <TablePrimaryLink href={matchHref}>
+        {formatMatchTeams(match)}
+      </TablePrimaryLink>
+    );
+  }
+  if (hasTeamLinks) {
+    return (
+      <MatchFixtureCell>
+        <TeamSideContent
+          name={homeName}
+          image={match.homeTeamImage}
+          href={homeHref}
+          align="right"
+        />
+        <MonoText>-</MonoText>
+        <TeamSideContent
+          name={awayName}
+          image={match.awayTeamImage}
+          href={awayHref}
+          align="left"
+        />
+      </MatchFixtureCell>
+    );
+  }
+  return (
+    <TableFixtureLink href={matchHref}>
+      <MatchFixtureCell>
+        <MatchTeamSide align="right">
+          <GoldgettersTeamText isGoldgetters={isGoldgettersTeam(homeName)}>
+            {homeName}
+          </GoldgettersTeamText>
+          <TeamCrest name={homeName} image={match.homeTeamImage} />
+        </MatchTeamSide>
+        <MonoText>-</MonoText>
+        <MatchTeamSide align="left">
+          <TeamCrest name={awayName} image={match.awayTeamImage} />
+          <GoldgettersTeamText isGoldgetters={isGoldgettersTeam(awayName)}>
+            {awayName}
+          </GoldgettersTeamText>
+        </MatchTeamSide>
+      </MatchFixtureCell>
+    </TableFixtureLink>
   );
 }
 
@@ -468,6 +725,33 @@ export function MatchGroup({
                   {matches.map((match) => {
                     const homeName = match.homeTeamName ?? match.title;
                     const awayName = match.awayTeamName;
+                    const matchHref = getMatchHref(match.id, seasonFilter);
+                    const formattedDate =
+                      formatDate(match.date, {
+                        dateStyle: 'medium',
+                        timeStyle: 'short',
+                      }) ?? match.date;
+                    const homeHref = match.homeTeamName
+                      ? buildPublicTeamHref({
+                          name: match.homeTeamName,
+                          id: match.homeTeamId,
+                          slug: match.homeTeamSlug,
+                        })
+                      : null;
+                    const awayHref = awayName
+                      ? buildPublicTeamHref({
+                          name: awayName,
+                          id: match.awayTeamId,
+                          slug: match.awayTeamSlug,
+                        })
+                      : null;
+                    const hasTeamLinks = Boolean(
+                      awayName && (homeHref || awayHref),
+                    );
+                    const hasScore =
+                      showMatchOutcome &&
+                      match.homeScore !== null &&
+                      match.awayScore !== null;
 
                     return (
                       <TableRow key={String(match.id)}>
@@ -478,53 +762,30 @@ export function MatchGroup({
                           />
                         </TableCell>
                         <TableCell>
-                          <BodyText size="detail" tone="muted">
-                            <time dateTime={match.date}>
-                              {formatDate(match.date, {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                              }) ?? match.date}
-                            </time>
-                          </BodyText>
+                          {hasTeamLinks && !hasScore ? (
+                            <TablePrimaryLink
+                              className="underline"
+                              href={matchHref}
+                              aria-label={`Wedstrijd ${formatMatchTeams(match)} op ${formattedDate}`}
+                            >
+                              <time dateTime={match.date}>{formattedDate}</time>
+                            </TablePrimaryLink>
+                          ) : (
+                            <BodyText size="detail" tone="muted">
+                              <time dateTime={match.date}>{formattedDate}</time>
+                            </BodyText>
+                          )}
                         </TableCell>
                         <TableCell>
-                          {awayName ? (
-                            <TableFixtureLink
-                              href={getMatchHref(match.id, seasonFilter)}
-                            >
-                              <MatchFixtureCell>
-                                <MatchTeamSide align="right">
-                                  <GoldgettersTeamText
-                                    isGoldgetters={isGoldgettersTeam(homeName)}
-                                  >
-                                    {homeName}
-                                  </GoldgettersTeamText>
-                                  <TeamCrest
-                                    name={homeName}
-                                    image={match.homeTeamImage}
-                                  />
-                                </MatchTeamSide>
-                                <MonoText>-</MonoText>
-                                <MatchTeamSide align="left">
-                                  <TeamCrest
-                                    name={awayName}
-                                    image={match.awayTeamImage}
-                                  />
-                                  <GoldgettersTeamText
-                                    isGoldgetters={isGoldgettersTeam(awayName)}
-                                  >
-                                    {awayName}
-                                  </GoldgettersTeamText>
-                                </MatchTeamSide>
-                              </MatchFixtureCell>
-                            </TableFixtureLink>
-                          ) : (
-                            <TablePrimaryLink
-                              href={getMatchHref(match.id, seasonFilter)}
-                            >
-                              {formatMatchTeams(match)}
-                            </TablePrimaryLink>
-                          )}
+                          <FixtureCellContent
+                            match={match}
+                            homeName={homeName}
+                            awayName={awayName}
+                            homeHref={homeHref}
+                            awayHref={awayHref}
+                            matchHref={matchHref}
+                            hasTeamLinks={hasTeamLinks}
+                          />
                         </TableCell>
                         <TableCell>
                           {match.venueName ?? 'Nog te bepalen'}
@@ -532,7 +793,10 @@ export function MatchGroup({
                         {showMatchOutcome ? (
                           <>
                             <RightAlignedCell>
-                              <MatchScoreOnly match={match} />
+                              <MatchScoreOnly
+                                match={match}
+                                href={hasScore ? matchHref : undefined}
+                              />
                             </RightAlignedCell>
                             <TableCell>
                               <MatchStatusOnly match={match} />

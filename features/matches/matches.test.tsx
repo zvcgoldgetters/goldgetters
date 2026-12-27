@@ -712,13 +712,14 @@ describe('MatchDetail', () => {
     expect(screen.queryByText('Geen uitslag')).toBeNull();
   });
 
-  it('links opponent name in head-to-head section when opponentId is present', () => {
+  it('links both teams across scoreboard, timeline, and head-to-head using canonical slugs', () => {
     const baseMatch = {
       id: 101,
-      title: 'ZVC Goldgetters - FC Test',
+      title: 'ZVC Clubfixture - FC Test',
       date: '2026-10-10T20:00:00.000Z',
       status: 'played' as const,
-      homeTeamName: 'ZVC Goldgetters',
+      homeTeamName: 'ZVC Clubfixture',
+      homeTeamSlug: 'zvc-goldgetters',
       homeTeamImage: null,
       awayTeamName: 'FC Test',
       awayTeamImage: null,
@@ -732,13 +733,23 @@ describe('MatchDetail', () => {
       venueAddress: null,
       venueImage: null,
       appearances: [],
-      events: [],
+      events: [
+        {
+          id: 'ev-goal',
+          eventType: 'goal' as const,
+          ownGoal: 'none' as const,
+          minute: 10,
+          playerName: 'Jan Janssens',
+          assistPlayerName: null,
+        },
+      ],
       headToHead: [
         {
           id: 50,
           date: '2025-10-10T20:00:00.000Z',
-          title: 'ZVC Goldgetters - FC Test',
-          homeTeamName: 'ZVC Goldgetters',
+          title: 'ZVC Clubfixture - FC Test',
+          homeTeamName: 'ZVC Clubfixture',
+          homeTeamSlug: 'zvc-goldgetters',
           homeTeamImage: null,
           awayTeamName: 'FC Test',
           awayTeamImage: null,
@@ -753,13 +764,65 @@ describe('MatchDetail', () => {
     };
 
     const { rerender } = render(
-      <MatchDetail match={{ ...baseMatch, opponentId: '42' }} />,
+      <MatchDetail
+        match={{ ...baseMatch, opponentId: '42', opponentSlug: 'fc-test' }}
+      />,
     );
-    const links = screen.getAllByRole('link', { name: 'FC Test' });
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/statistieken/tegenstanders/42',
-      '/statistieken/tegenstanders/42',
+    const opponentLinks = screen.getAllByRole('link', { name: 'FC Test' });
+    expect(opponentLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/statistieken/tegenstanders/fc-test',
+      '/statistieken/tegenstanders/fc-test',
+      '/statistieken/tegenstanders/fc-test',
+      '/statistieken/tegenstanders/fc-test',
     ]);
+    const clubLinks = screen.getAllByRole('link', { name: 'ZVC Clubfixture' });
+    expect(clubLinks.map((link) => link.getAttribute('href'))).toEqual([
+      '/team',
+      '/team',
+      '/team',
+    ]);
+    expect(
+      screen
+        .getByRole('link', {
+          name: 'Wedstrijd ZVC Clubfixture tegen FC Test, 3-1',
+        })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/50');
+
+    const headToHeadSection = screen.getByRole('region', {
+      name: 'Onderlinge uitslagen',
+    });
+    const opponentSubtitle = within(headToHeadSection).getByText(
+      /Onderlinge confrontaties tussen/,
+    );
+    expect(
+      within(opponentSubtitle)
+        .getByRole('link', { name: 'FC Test' })
+        .getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/fc-test');
+
+    const historicalMatch = baseMatch.headToHead[0];
+    rerender(
+      <MatchDetail
+        match={{
+          ...baseMatch,
+          opponentId: '42',
+          opponentSlug: 'fc-test',
+          headToHead: [
+            { ...historicalMatch, homeTeamName: null, homeTeamSlug: null },
+            { ...historicalMatch, id: 51, awayTeamName: null },
+          ],
+        }}
+      />,
+    );
+    const history = within(
+      screen.getByRole('table', { name: 'Onderlinge uitslagen' }),
+    );
+    expect(history.getByText('Thuis').closest('a')).toBeNull();
+    expect(history.getByText('Uit').closest('a')).toBeNull();
+    expect(
+      history.getByRole('link', { name: 'FC Test' }).getAttribute('href'),
+    ).toBe('/statistieken/tegenstanders/fc-test');
 
     rerender(<MatchDetail match={{ ...baseMatch, opponentId: null }} />);
     expect(screen.queryByRole('link', { name: 'FC Test' })).toBeNull();
