@@ -107,9 +107,9 @@ export function OpponentDetailView({
                         ...match,
                         homeTeamHref: match.opponentAtHome
                           ? undefined
-                          : '/ploeg',
+                          : '/team',
                         awayTeamHref: match.opponentAtHome
-                          ? '/ploeg'
+                          ? '/team'
                           : undefined,
                       }))}
                     />
