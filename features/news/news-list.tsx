@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Rss } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
@@ -161,23 +161,35 @@ export function NewsList({
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
-          <GoldgettersStack gap="md" maxWidth="intro">
-            <GoldgettersToolbarGroup>
-              <GoldgettersBadge tone="gold">
-                Clubnieuws &amp; Verslagen
-              </GoldgettersBadge>
-              {totalArticles > 0 ? (
-                <MonoText>{formatArticleCount(totalArticles)}</MonoText>
-              ) : null}
-            </GoldgettersToolbarGroup>
-            <DisplayTitle asChild size="intro">
-              <h1>Nieuws &amp; Verslagen.</h1>
-            </DisplayTitle>
-            <BodyText tone="muted">
-              Wedstrijdverslagen, clubaankondigingen en updates uit de
-              kleedkamer van ZVC Goldgetters.
-            </BodyText>
-          </GoldgettersStack>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <GoldgettersStack gap="md" maxWidth="intro">
+              <GoldgettersToolbarGroup>
+                <GoldgettersBadge tone="gold">
+                  Clubnieuws &amp; Verslagen
+                </GoldgettersBadge>
+                {totalArticles > 0 ? (
+                  <MonoText>{formatArticleCount(totalArticles)}</MonoText>
+                ) : null}
+              </GoldgettersToolbarGroup>
+              <DisplayTitle asChild size="intro">
+                <h1>Nieuws &amp; Verslagen.</h1>
+              </DisplayTitle>
+              <BodyText tone="muted">
+                Wedstrijdverslagen, clubaankondigingen en updates uit de
+                kleedkamer van ZVC Goldgetters.
+              </BodyText>
+            </GoldgettersStack>
+            <GoldgettersButton
+              asChild
+              className="shrink-0 self-start sm:self-center"
+              tone="control"
+            >
+              <a href="/rss.xml">
+                <Rss aria-hidden="true" size={16} />
+                RSS-feed
+              </a>
+            </GoldgettersButton>
+          </div>
 
           {articles.length === 0 ? (
             <GoldgettersCard>

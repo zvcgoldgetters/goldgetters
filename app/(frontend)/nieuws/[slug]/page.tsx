@@ -6,6 +6,7 @@ import {
   listPublishedNewsSlugs,
 } from '@/features/news/data';
 import { NewsArticle } from '@/features/news/news-article';
+import { buildPageAlternates } from '@/lib/seo';
 
 export const revalidate = 3600;
 export const dynamicParams = true;
@@ -32,9 +33,7 @@ export async function generateMetadata({
   const canonicalPath = `/nieuws/${encodeURIComponent(article.slug)}`;
   return {
     title: article.title,
-    alternates: {
-      canonical: canonicalPath,
-    },
+    alternates: buildPageAlternates(canonicalPath),
     openGraph: {
       type: 'article',
       locale: 'nl_BE',
