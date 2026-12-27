@@ -33,7 +33,6 @@ describe('TeamPage loading state', () => {
           },
           position: 'outfield',
           clubRole: 'player',
-          licenseStatus: 'player',
           joinedYear: 2020,
         },
       ],
