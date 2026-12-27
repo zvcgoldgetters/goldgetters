@@ -23,16 +23,23 @@ const collections = [
 ] as const;
 
 test.describe('Payload domain API', () => {
-  test('serves the forgot-password endpoint without exposing account existence', async ({
+  test('disables forgot-password and serves OTP request without exposing account existence', async ({
     request,
   }) => {
-    const response = await request.post('/api/users/forgot-password', {
+    const forgotResponse = await request.post('/api/users/forgot-password', {
+      data: { email: 'missing-user@example.test' },
+    });
+    expect(forgotResponse.status()).toBe(FORBIDDEN_STATUS);
+
+    const otpResponse = await request.post('/api/auth/otp/request', {
       data: { email: 'missing-user@example.test' },
     });
 
-    expect(response.status()).toBe(OK_STATUS);
-    await expect(response).toBeOK();
-    expect(await response.json()).toMatchObject({
+    expect(otpResponse.status()).toBe(OK_STATUS);
+    await expect(otpResponse).toBeOK();
+    expect(otpResponse.headers()['referrer-policy']).toBe('no-referrer');
+    expect(await otpResponse.json()).toMatchObject({
+      ok: true,
       message: expect.any(String),
     });
   });

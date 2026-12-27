@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { Migration } from 'payload';
 import { describe, expect, it, vi } from 'vitest';
 import { migrations } from '../../migrations';
+import { requestOtpLogin, verifyOtpLogin } from '../auth/otp';
 
 describe('role grant upgrade', () => {
   it('backfills and reconciles existing roles and deletes grants with their user', async () => {
@@ -134,14 +135,21 @@ describe('role grant upgrade', () => {
           })
         ).totalDocs,
       ).toBe(1);
-      const login = await payload.login({
-        collection: 'users',
-        data: {
-          email: 'legacy-staff@example.test',
-          password: 'TestPassword123!',
-        },
+      const otpRequest = await requestOtpLogin({
+        email: 'legacy-staff@example.test',
+        payload,
+        sendEmail: false,
       });
-      expect(login.user?.roles).toEqual(second.roles);
+      expect(otpRequest.ok).toBe(true);
+      const login = await verifyOtpLogin({
+        code: otpRequest.issuedCode ?? '',
+        email: 'legacy-staff@example.test',
+        payload,
+      });
+      expect(login.ok).toBe(true);
+      if (login.ok) {
+        expect(login.user.roles).toEqual(second.roles);
+      }
       await payload.db.drizzle.run(sql.raw('DROP TRIGGER reject_user_delete'));
       await payload.delete({
         collection: 'users',

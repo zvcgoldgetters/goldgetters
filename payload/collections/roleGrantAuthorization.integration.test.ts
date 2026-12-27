@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createLocalReq, getPayload } from 'payload';
 import { sql } from '@payloadcms/db-sqlite';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { issueSessionForUser } from '../auth/otp';
 import { reconcileRoleGrants } from '../roleGrants/reconcile';
 
 const directory = mkdtempSync(join(tmpdir(), 'goldgetters-role-auth-'));
@@ -73,17 +74,11 @@ describe('grant-based authorization', () => {
       },
     });
 
-    const targetLogin = await payload.login({
-      collection: 'users',
-      data: {
-        email: 'grant-target@example.test',
-        password: 'TestPassword123!',
-      },
+    const targetLogin = await issueSessionForUser({
+      payload,
+      user: target,
     });
     const targetToken = targetLogin.token;
-    if (!targetToken) {
-      throw new Error('Missing login token');
-    }
 
     expect((await authWithToken(targetToken)).user?.roles).toEqual(['member']);
     await expect(
@@ -258,16 +253,10 @@ describe('grant-based authorization', () => {
         roles: ['administrator'],
       },
     });
-    const secondLogin = await payload.login({
-      collection: 'users',
-      data: {
-        email: 'grant-admin-two@example.test',
-        password: 'TestPassword123!',
-      },
+    const secondLogin = await issueSessionForUser({
+      payload,
+      user: secondAdmin,
     });
-    if (!secondLogin.token) {
-      throw new Error('Missing second token');
-    }
     await payload.delete({
       collection: 'role-grants',
       where: { user: { equals: secondAdmin.id } },

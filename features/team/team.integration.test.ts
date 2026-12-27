@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { REST_GET } from '@payloadcms/next/routes';
 import { getPayload } from 'payload';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { requestOtpLogin, verifyOtpLogin } from '@/payload/auth/otp';
 
 const TEST_TIMEOUT_MS = 120_000;
 const directory = mkdtempSync(join(tmpdir(), 'team-roster-'));
@@ -39,7 +40,6 @@ describe('team roster and birthDate field-level access', () => {
   it(
     'returns sorted active and reserve players without private fields and restricts birthDate reads to administrator and director',
     async () => {
-      const password = 'TestPassword123!';
       const createUser = (
         email: string,
         roles: (
@@ -48,7 +48,7 @@ describe('team roster and birthDate field-level access', () => {
       ) =>
         payload.create({
           collection: 'users',
-          data: { email, password, roles },
+          data: { email, roles },
           overrideAccess: true,
         });
 
@@ -258,7 +258,27 @@ describe('team roster and birthDate field-level access', () => {
         expect(singleResult.birthDate).toBeUndefined();
       });
 
-      // REST API checks via JWT login
+      const getSessionToken = async (email: string) => {
+        const request = await requestOtpLogin({
+          email,
+          payload,
+          sendEmail: false,
+        });
+        if (!request.ok || !request.issuedCode) {
+          throw new Error('Expected a login code for the test user');
+        }
+        const login = await verifyOtpLogin({
+          email,
+          code: request.issuedCode,
+          payload,
+        });
+        if (!login.ok) {
+          throw new Error('Expected a session for the test user');
+        }
+        return login.token;
+      };
+
+      // REST API checks using the session returned by passwordless login
       const requestPlayers = async (token?: string) => {
         const headers = new Headers();
         if (token) {
@@ -272,11 +292,8 @@ describe('team roster and birthDate field-level access', () => {
 
       expect((await requestPlayers()).status).toBe(403);
 
-      const memberLogin = await payload.login({
-        collection: 'users',
-        data: { email: 'private-player@example.test', password },
-      });
-      const memberResponse = await requestPlayers(memberLogin.token);
+      const memberToken = await getSessionToken('private-player@example.test');
+      const memberResponse = await requestPlayers(memberToken);
       expect(memberResponse.status).toBe(200);
       const memberBody = (await memberResponse.json()) as {
         docs: Record<string, unknown>[];
@@ -286,11 +303,8 @@ describe('team roster and birthDate field-level access', () => {
         expect(doc).not.toHaveProperty('birthDate');
       });
 
-      const directorLogin = await payload.login({
-        collection: 'users',
-        data: { email: 'director@example.test', password },
-      });
-      const directorResponse = await requestPlayers(directorLogin.token);
+      const directorToken = await getSessionToken('director@example.test');
+      const directorResponse = await requestPlayers(directorToken);
       expect(directorResponse.status).toBe(200);
       const directorBody = (await directorResponse.json()) as {
         docs: Record<string, unknown>[];

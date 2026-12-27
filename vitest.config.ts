@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Integration tests spawn database clients and CLI subprocesses.
+    maxWorkers: process.env.CI ? 2 : undefined,
     exclude: ['**/node_modules/**', '**/e2e/**', '**/.git/**'],
     reporters: process.env.CI ? ['default', 'junit'] : 'default',
     outputFile: {

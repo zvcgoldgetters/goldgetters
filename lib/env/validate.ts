@@ -171,6 +171,14 @@ export function validateProductionEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): EnvValidationResult {
   const smtpErrors = checkRequiredGroup(env, SMTP_KEYS, 'SMTP');
+  const smtpPort = readEnvValue(env, 'SMTP_PORT');
+  const smtpPortErrors =
+    smtpPort &&
+    (!/^\d+$/.test(smtpPort) ||
+      Number(smtpPort) < 1 ||
+      Number(smtpPort) > 65535)
+      ? ['SMTP_PORT must be a valid TCP port.']
+      : [];
   const turnstileCheck = checkOptionalGroup(env, TURNSTILE_KEYS, 'Turnstile');
 
   const errors = [
@@ -179,6 +187,7 @@ export function validateProductionEnv(
     ...checkServerUrlErrors(env),
     ...checkDatabaseErrors(env),
     ...smtpErrors,
+    ...smtpPortErrors,
     ...turnstileCheck.errors,
   ];
 
