@@ -15,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { buildOpponentStatsHref } from '@/lib/statistics';
 import {
   buildTopThreeMedalMap,
   computeGoalDiffRatio,
@@ -43,8 +44,10 @@ export function buildOpponentHref(opponent: {
   opponentId: string;
   opponentSlug?: string | null;
 }): string {
-  const segment = opponent.opponentSlug || opponent.opponentId;
-  return `/statistieken/tegenstanders/${encodeURIComponent(segment)}`;
+  return buildOpponentStatsHref({
+    id: opponent.opponentId,
+    slug: opponent.opponentSlug,
+  });
 }
 
 function getTeamInitials(name: string): string {
@@ -183,7 +186,7 @@ export function OpponentsTable({
                   >
                     <Link
                       href={buildOpponentHref(opponent)}
-                      className="inline-flex max-w-26 items-center gap-1 font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="group inline-flex max-w-26 items-center gap-1 rounded-sm font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       <MediaFrame
                         image={
@@ -195,7 +198,7 @@ export function OpponentsTable({
                         variant="crestSmall"
                         className="hidden sm:flex"
                       />
-                      <span className="min-w-0 wrap-break-word whitespace-normal">
+                      <span className="min-w-0 wrap-break-word whitespace-normal underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink group-hover:decoration-current motion-reduce:transition-none">
                         {opponent.opponentName}
                       </span>
                     </Link>

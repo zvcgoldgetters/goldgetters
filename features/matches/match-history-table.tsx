@@ -38,7 +38,7 @@ type MatchHistoryRowData = Pick<
 };
 
 function TeamName({ name, href }: { name: string; href?: string }) {
-  const isGoldgetters = isGoldgettersTeam(name);
+  const isGoldgetters = href === '/team' || isGoldgettersTeam(name);
   return href ? (
     <MatchHistoryTeamLink href={href} isGoldgetters={isGoldgetters}>
       {name}
@@ -71,8 +71,17 @@ export function MatchHistoryTable({
             const home = match.homeTeamName ?? 'Thuis';
             const away = match.awayTeamName ?? 'Uit';
             const matchHref = `/wedstrijden/${encodeURIComponent(match.id)}`;
-            const hasTeamLinks = Boolean(
-              match.homeTeamHref || match.awayTeamHref,
+            const homeTeamHref = match.homeTeamName
+              ? match.homeTeamHref
+              : undefined;
+            const awayTeamHref = match.awayTeamName
+              ? match.awayTeamHref
+              : undefined;
+            const linkScore = Boolean(
+              homeTeamHref ||
+              awayTeamHref ||
+              !match.homeTeamName ||
+              !match.awayTeamName,
             );
             const date =
               formatDate(match.date, { dateStyle: 'short' }) ??
@@ -87,11 +96,11 @@ export function MatchHistoryTable({
               <MatchHistoryRow key={match.id}>
                 <MatchHistoryCell>
                   <MatchHistoryTeams>
-                    {hasTeamLinks ? (
+                    {linkScore ? (
                       <>
-                        <TeamName name={home} href={match.homeTeamHref} />
+                        <TeamName name={home} href={homeTeamHref} />
                         <MatchHistoryTeamSeparator />
-                        <TeamName name={away} href={match.awayTeamHref} />
+                        <TeamName name={away} href={awayTeamHref} />
                       </>
                     ) : (
                       <MatchHistoryMatchLink href={matchHref}>
@@ -115,7 +124,7 @@ export function MatchHistoryTable({
                 </MatchHistoryCell>
                 <MatchHistoryCell align="right">
                   <MatchHistoryResultGroup>
-                    {hasTeamLinks ? (
+                    {linkScore ? (
                       <MatchHistoryScoreLink
                         href={matchHref}
                         ariaLabel={`Wedstrijd ${home} tegen ${away}, ${score.replace(' – ', '-')}`}

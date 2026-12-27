@@ -28,6 +28,8 @@ import {
   MatchScoreboardScore,
   MatchScoreboardSide,
   MatchScoreboardValue,
+  MatchTeamLink,
+  MatchTeamLinkLabel,
   MatchTimeline,
   MatchTimelineItem,
   MatchTopScorersTable,
@@ -57,6 +59,11 @@ import {
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
+import {
+  buildOpponentStatsHref,
+  buildPublicTeamHref,
+  isGoldgettersTeam,
+} from '@/lib/statistics';
 import type { PublicMatchDetail, PublicMatchEvent } from './data';
 import { HeadToHeadTable } from './head-to-head-collapsible';
 import { MatchesBackLink } from './matches-back-link';
@@ -65,7 +72,6 @@ import {
   getNoScoreStatusLabel,
   getTeamInitials,
   getVenueMapUrl,
-  isGoldgettersTeam,
 } from './matches-list-utils';
 
 const EVENT_TYPE_LABELS: Record<PublicMatchEvent['eventType'], string> = {
@@ -108,8 +114,14 @@ function computeOutcome(match: PublicMatchDetail): 'W' | 'G' | 'V' | null {
   if (match.homeScore === match.awayScore) {
     return 'G';
   }
-  const goldHome = isGoldgettersTeam(match.homeTeamName);
-  const goldAway = isGoldgettersTeam(match.awayTeamName);
+  const goldHome = isGoldgettersTeam(
+    match.homeTeamName,
+    match.homeTeamSlug ?? null,
+  );
+  const goldAway = isGoldgettersTeam(
+    match.awayTeamName,
+    match.awayTeamSlug ?? null,
+  );
   if (!goldHome && !goldAway) {
     return null;
   }
@@ -374,7 +386,7 @@ function MatchHeadToHeadSection({
             {opponentHref ? (
               <Link
                 href={opponentHref}
-                className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className="rounded-sm underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:decoration-current motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 {opponentName}
               </Link>
@@ -417,7 +429,11 @@ function MatchHeadToHeadSection({
               </GoldgettersStack>
             ) : null}
             {headToHead.length > 0 ? (
-              <HeadToHeadTable matches={headToHead} />
+              <HeadToHeadTable
+                matches={headToHead}
+                opponentName={opponentName}
+                opponentHref={opponentHref}
+              />
             ) : null}
           </GoldgettersStack>
         </GoldgettersCardContent>
@@ -557,8 +573,10 @@ function MatchTimelineSection({
   timelineEntries,
   homeName,
   homeImage,
+  homeHref,
   awayName,
   awayImage,
+  awayHref,
   playerImageByName,
   homeScore,
   awayScore,
@@ -566,8 +584,10 @@ function MatchTimelineSection({
   timelineEntries: TimelineEntry[];
   homeName: string;
   homeImage: PublicMatchDetail['homeTeamImage'];
+  homeHref: string | null;
   awayName: string;
   awayImage: PublicMatchDetail['awayTeamImage'];
+  awayHref: string | null;
   playerImageByName: Map<
     string,
     PublicMatchDetail['appearances'][number]['image']
@@ -644,18 +664,28 @@ function MatchTimelineSection({
     return (
       <MatchCenteredTimeline
         leftLabel={homeName}
+        leftHref={homeHref}
         leftIcon={
           <MediaFrame
             variant="crestSmall"
-            image={homeImage}
+            image={
+              homeImage
+                ? { ...homeImage, alt: homeHref ? '' : homeImage.alt }
+                : null
+            }
             fallbackLabel={getTeamInitials(homeName)}
           />
         }
         rightLabel={awayName}
+        rightHref={awayHref}
         rightIcon={
           <MediaFrame
             variant="crestSmall"
-            image={awayImage}
+            image={
+              awayImage
+                ? { ...awayImage, alt: awayHref ? '' : awayImage.alt }
+                : null
+            }
             fallbackLabel={getTeamInitials(awayName)}
           />
         }
@@ -779,14 +809,51 @@ function MatchScoreboardMeta({
   );
 }
 
+function resolveMatchTeamLinks(
+  match: PublicMatchDetail,
+  isHomeGoldgetters: boolean,
+) {
+  const opponentHref =
+    match.opponentSlug || match.opponentId
+      ? buildOpponentStatsHref({
+          id: match.opponentId ?? '',
+          slug: match.opponentSlug,
+        })
+      : null;
+  const homeTeamHref = match.homeTeamName
+    ? (buildPublicTeamHref({
+        name: match.homeTeamName,
+        id: match.homeTeamId,
+        slug: match.homeTeamSlug,
+      }) ?? (isHomeGoldgetters ? null : opponentHref))
+    : null;
+  const awayTeamHref = match.awayTeamName
+    ? (buildPublicTeamHref({
+        name: match.awayTeamName,
+        id: match.awayTeamId,
+        slug: match.awayTeamSlug,
+      }) ?? (isHomeGoldgetters ? opponentHref : null))
+    : null;
+
+  return { opponentHref, homeTeamHref, awayTeamHref };
+}
+
 export function MatchDetail({ match }: { match: PublicMatchDetail }) {
   const homeName = match.homeTeamName ?? 'Thuisploeg';
   const awayName = match.awayTeamName ?? 'Bezoekers';
-  const isHomeGoldgetters = isGoldgettersTeam(homeName);
+  const isHomeGoldgetters = isGoldgettersTeam(
+    match.homeTeamName,
+    match.homeTeamSlug ?? null,
+  );
+  const isAwayGoldgetters = isGoldgettersTeam(
+    match.awayTeamName,
+    match.awayTeamSlug ?? null,
+  );
   const opponentName = isHomeGoldgetters ? awayName : homeName;
-  const opponentHref = match.opponentId
-    ? `/statistieken/tegenstanders/${encodeURIComponent(match.opponentId)}`
-    : null;
+  const { opponentHref, homeTeamHref, awayTeamHref } = resolveMatchTeamLinks(
+    match,
+    isHomeGoldgetters,
+  );
   const heading = formatMatchTeams(match);
   const outcome = computeOutcome(match);
   const formattedDate =
@@ -837,25 +904,37 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
               <GoldgettersCardContent>
                 <GoldgettersStack gap="lg">
                   <MatchScoreboard>
-                    <MatchScoreboardSide align="right">
-                      <MediaFrame
-                        variant="crest"
-                        image={match.homeTeamImage}
-                        fallbackLabel={getTeamInitials(homeName)}
-                      />
-                      {!isHomeGoldgetters && opponentHref ? (
+                    {homeTeamHref ? (
+                      <MatchTeamLink
+                        href={homeTeamHref}
+                        layout="scoreboard"
+                        align="right"
+                      >
+                        <MediaFrame
+                          variant="crest"
+                          image={
+                            match.homeTeamImage
+                              ? { ...match.homeTeamImage, alt: '' }
+                              : null
+                          }
+                          fallbackLabel={getTeamInitials(homeName)}
+                        />
                         <DisplayTitle asChild size="panel">
-                          <Link
-                            href={opponentHref}
-                            className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
+                          <MatchTeamLinkLabel isGoldgetters={isHomeGoldgetters}>
                             {homeName}
-                          </Link>
+                          </MatchTeamLinkLabel>
                         </DisplayTitle>
-                      ) : (
+                      </MatchTeamLink>
+                    ) : (
+                      <MatchScoreboardSide align="right">
+                        <MediaFrame
+                          variant="crest"
+                          image={match.homeTeamImage}
+                          fallbackLabel={getTeamInitials(homeName)}
+                        />
                         <DisplayTitle size="panel">{homeName}</DisplayTitle>
-                      )}
-                    </MatchScoreboardSide>
+                      </MatchScoreboardSide>
+                    )}
 
                     <MatchScoreboardCenter>
                       {match.homeScore !== null && match.awayScore !== null ? (
@@ -881,25 +960,37 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                       )}
                     </MatchScoreboardCenter>
 
-                    <MatchScoreboardSide align="left">
-                      <MediaFrame
-                        variant="crest"
-                        image={match.awayTeamImage}
-                        fallbackLabel={getTeamInitials(awayName)}
-                      />
-                      {isHomeGoldgetters && opponentHref ? (
+                    {awayTeamHref ? (
+                      <MatchTeamLink
+                        href={awayTeamHref}
+                        layout="scoreboard"
+                        align="left"
+                      >
+                        <MediaFrame
+                          variant="crest"
+                          image={
+                            match.awayTeamImage
+                              ? { ...match.awayTeamImage, alt: '' }
+                              : null
+                          }
+                          fallbackLabel={getTeamInitials(awayName)}
+                        />
                         <DisplayTitle asChild size="panel">
-                          <Link
-                            href={opponentHref}
-                            className="underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          >
+                          <MatchTeamLinkLabel isGoldgetters={isAwayGoldgetters}>
                             {awayName}
-                          </Link>
+                          </MatchTeamLinkLabel>
                         </DisplayTitle>
-                      ) : (
+                      </MatchTeamLink>
+                    ) : (
+                      <MatchScoreboardSide align="left">
+                        <MediaFrame
+                          variant="crest"
+                          image={match.awayTeamImage}
+                          fallbackLabel={getTeamInitials(awayName)}
+                        />
                         <DisplayTitle size="panel">{awayName}</DisplayTitle>
-                      )}
-                    </MatchScoreboardSide>
+                      </MatchScoreboardSide>
+                    )}
                   </MatchScoreboard>
 
                   <MatchScoreboardMeta
@@ -930,8 +1021,10 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                 timelineEntries={timelineEntries}
                 homeName={homeName}
                 homeImage={match.homeTeamImage}
+                homeHref={homeTeamHref}
                 awayName={awayName}
                 awayImage={match.awayTeamImage}
+                awayHref={awayTeamHref}
                 playerImageByName={playerImageByName}
                 homeScore={match.homeScore}
                 awayScore={match.awayScore}

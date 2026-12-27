@@ -38,7 +38,7 @@ describe('matches data queries', () => {
         const homeTeam = await payload.create({
           collection: 'teams',
           data: {
-            name: 'ZVC Goldgetters',
+            name: 'ZVC Clubfixture',
             slug: 'zvc-goldgetters',
             contactEmail: 'home-secret@example.test',
             contactPhone: '+32470000001',
@@ -127,7 +127,11 @@ describe('matches data queries', () => {
           title: 'Speeldag 1',
           date: '2026-10-15T20:00:00.000Z',
           status: 'played',
-          homeTeamName: 'ZVC Goldgetters',
+          homeTeamId: String(homeTeam.id),
+          homeTeamSlug: 'zvc-goldgetters',
+          homeTeamName: 'ZVC Clubfixture',
+          awayTeamId: String(awayTeam.id),
+          awayTeamSlug: 'fc-bezoekers',
           awayTeamName: 'FC Bezoekers',
           homeTeamImage: null,
           awayTeamImage: null,
@@ -145,6 +149,10 @@ describe('matches data queries', () => {
 
         const detail = await findPublicMatchById(String(match.id), payload);
         expect(detail).not.toBeNull();
+        expect(detail?.opponentId).toBe(String(awayTeam.id));
+        expect(detail?.opponentSlug).toBe('fc-bezoekers');
+        expect(detail?.homeTeamSlug).toBe('zvc-goldgetters');
+        expect(detail?.awayTeamSlug).toBe('fc-bezoekers');
         expect(detail?.venue).toEqual({
           name: 'Sporthal Centrum',
           address: 'Kerkstraat 1',

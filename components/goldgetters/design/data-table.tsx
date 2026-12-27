@@ -523,7 +523,7 @@ export function MatchHistoryTeamLink({
     <Link
       href={href}
       className={cn(
-        'inline-block max-w-full underline-offset-4 transition-colors duration-150 ease-out hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'inline-block max-w-full underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change hover:decoration-current motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         isGoldgetters
           ? 'text-brand-gold-ink hover:opacity-85'
           : 'text-brand-ink hover:text-brand-gold-ink',

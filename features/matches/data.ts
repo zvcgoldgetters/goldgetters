@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
+import { isGoldgettersTeam } from '@/lib/statistics';
 import { withTransientRetry } from '@/lib/retry';
 import { normalizePublicImage } from '@/lib/media-formatting';
 import { MATCHES_CACHE_TAG } from '@/payload/collections/revalidation';
@@ -27,9 +28,14 @@ export type PublicMatchSummary = {
   title: string;
   date: string;
   status: MatchStatus;
+  homeTeamId?: string | null;
+  homeTeamSlug?: string | null;
   homeTeamName: string | null;
+  awayTeamId?: string | null;
+  awayTeamSlug?: string | null;
   awayTeamName: string | null;
   opponentId?: string | null;
+  opponentSlug?: string | null;
   homeTeamImage: PublicTeamImage;
   awayTeamImage: PublicTeamImage;
   homeScore: number | null;
@@ -77,9 +83,16 @@ function normalizeMatchStatus(value: string | null | undefined): MatchStatus {
     : 'scheduled';
 }
 
+type PublicTeamMeta = {
+  id: string;
+  name: string | null;
+  slug: string | null;
+  image: PublicTeamImage;
+};
+
 async function resolveNameMap(
   client: Pick<Payload, 'find'>,
-  collection: 'teams' | 'seasons' | 'leagues' | 'venues',
+  collection: 'seasons' | 'leagues' | 'venues',
   ids: readonly (string | number)[],
 ): Promise<Record<string, string>> {
   const uniqueIds = Array.from(new Set(ids));
@@ -146,10 +159,10 @@ async function resolveVenueDetailsMap(
   );
 }
 
-async function resolveTeamImageMap(
+async function resolveTeamDetailsMap(
   client: Pick<Payload, 'find'>,
   ids: readonly (string | number)[],
-): Promise<Record<string, PublicTeamImage>> {
+): Promise<Record<string, PublicTeamMeta>> {
   const uniqueIds = Array.from(new Set(ids));
   if (uniqueIds.length === 0) {
     return {};
@@ -158,23 +171,26 @@ async function resolveTeamImageMap(
     client.find({
       collection: 'teams',
       where: { id: { in: uniqueIds } },
-      select: { name: true, logo: true },
+      select: { name: true, slug: true, logo: true },
       depth: 1,
       pagination: false,
       overrideAccess: true,
     }),
   );
   return Object.fromEntries(
-    result.docs.map(
-      (doc) =>
-        [
-          String(doc.id),
-          normalizePublicImage(
-            doc.logo,
-            toNonEmptyStringOrNull(doc.name) ?? 'Teamlogo',
-          ),
-        ] as const,
-    ),
+    result.docs.map((doc) => {
+      const id = String(doc.id);
+      const name = toNonEmptyStringOrNull(doc.name);
+      return [
+        id,
+        {
+          id,
+          name,
+          slug: toNonEmptyStringOrNull(doc.slug),
+          image: normalizePublicImage(doc.logo, name ?? 'Teamlogo'),
+        },
+      ] as const;
+    }),
   );
 }
 
@@ -216,6 +232,98 @@ function lookupName(
 ): string | null {
   const id = extractRelationId(relation);
   return id !== null ? (map[String(id)] ?? null) : null;
+}
+
+function lookupTeam(
+  map: Record<string, PublicTeamMeta>,
+  relation: string | number | { id: string | number } | null | undefined,
+): PublicTeamMeta | null {
+  const id = extractRelationId(relation);
+  return id !== null ? (map[String(id)] ?? null) : null;
+}
+
+function buildTeamSummaryFields(
+  homeTeam: PublicTeamMeta | null,
+  awayTeam: PublicTeamMeta | null,
+) {
+  return {
+    homeTeamId: homeTeam?.id ?? null,
+    homeTeamSlug: homeTeam?.slug ?? null,
+    homeTeamName: homeTeam?.name ?? null,
+    awayTeamId: awayTeam?.id ?? null,
+    awayTeamSlug: awayTeam?.slug ?? null,
+    awayTeamName: awayTeam?.name ?? null,
+    homeTeamImage: homeTeam?.image ?? null,
+    awayTeamImage: awayTeam?.image ?? null,
+  };
+}
+
+function resolveOpponentTeam(
+  homeTeam: PublicTeamMeta | null,
+  awayTeam: PublicTeamMeta | null,
+): PublicTeamMeta | null {
+  const isHomeGoldgetters = isGoldgettersTeam(
+    homeTeam?.name ?? null,
+    homeTeam?.slug ?? null,
+  );
+  const isAwayGoldgetters = isGoldgettersTeam(
+    awayTeam?.name ?? null,
+    awayTeam?.slug ?? null,
+  );
+  if (isHomeGoldgetters && !isAwayGoldgetters) {
+    return awayTeam;
+  }
+  if (isAwayGoldgetters && !isHomeGoldgetters) {
+    return homeTeam;
+  }
+  return null;
+}
+
+async function resolveHeadToHeadMatches(
+  client: Pick<Payload, 'find'>,
+  opponentName: string | null,
+): Promise<PublicMatchSummary[]> {
+  if (!opponentName) {
+    return [];
+  }
+  const normalizedOpponent = opponentName.trim().toLowerCase();
+  return (await findPublicMatchesDirect(client))
+    .filter((candidate) => {
+      if (
+        candidate.status !== 'played' ||
+        candidate.homeScore === null ||
+        candidate.awayScore === null
+      ) {
+        return false;
+      }
+      const home = candidate.homeTeamName?.trim().toLowerCase() ?? '';
+      const away = candidate.awayTeamName?.trim().toLowerCase() ?? '';
+      return home === normalizedOpponent || away === normalizedOpponent;
+    })
+    .sort((first, second) => second.date.localeCompare(first.date));
+}
+
+function lookupLeague(
+  map: Record<string, { name: string | null; logo: PublicTeamImage }>,
+  relation: string | number | { id: string | number } | null | undefined,
+): { name: string | null; logo: PublicTeamImage } | null {
+  const id = extractRelationId(relation);
+  return id !== null ? (map[String(id)] ?? null) : null;
+}
+
+function lookupVenue(
+  map: Record<string, PublicVenue>,
+  relation: string | number | { id: string | number } | null | undefined,
+): PublicVenue | null {
+  const id = extractRelationId(relation);
+  return id !== null ? (map[String(id)] ?? null) : null;
+}
+
+function formatRelationId(
+  relation: string | number | { id: string | number } | null | undefined,
+): string | null {
+  const id = extractRelationId(relation);
+  return id === null ? null : String(id);
 }
 
 async function getPayloadClient(
@@ -269,14 +377,12 @@ async function findPublicMatchesDirect(
     .map((doc) => extractRelationId(doc.venue))
     .filter((id): id is string | number => id !== null);
 
-  const [teamsById, teamsImagesById, seasonsById, leaguesById, venuesById] =
-    await Promise.all([
-      resolveNameMap(client, 'teams', teamIds),
-      resolveTeamImageMap(client, teamIds),
-      resolveNameMap(client, 'seasons', seasonIds),
-      resolveLeagueDetailsMap(client, leagueIds),
-      resolveVenueDetailsMap(client, venueIds),
-    ]);
+  const [teamsById, seasonsById, leaguesById, venuesById] = await Promise.all([
+    resolveTeamDetailsMap(client, teamIds),
+    resolveNameMap(client, 'seasons', seasonIds),
+    resolveLeagueDetailsMap(client, leagueIds),
+    resolveVenueDetailsMap(client, venueIds),
+  ]);
 
   return result.docs.flatMap((doc) => {
     const title = toNonEmptyStringOrNull(doc.title);
@@ -284,12 +390,10 @@ async function findPublicMatchesDirect(
     if (title === null || date === null) {
       return [];
     }
-    const venueId = extractRelationId(doc.venue);
-    const venue =
-      venueId !== null ? (venuesById[String(venueId)] ?? null) : null;
-    const leagueId = extractRelationId(doc.league);
-    const league =
-      leagueId !== null ? (leaguesById[String(leagueId)] ?? null) : null;
+    const homeTeam = lookupTeam(teamsById, doc.homeTeam);
+    const awayTeam = lookupTeam(teamsById, doc.awayTeam);
+    const venue = lookupVenue(venuesById, doc.venue);
+    const league = lookupLeague(leaguesById, doc.league);
 
     return [
       {
@@ -297,22 +401,10 @@ async function findPublicMatchesDirect(
         title,
         date,
         status: normalizeMatchStatus(doc.status),
-        homeTeamName: lookupName(teamsById, doc.homeTeam),
-        awayTeamName: lookupName(teamsById, doc.awayTeam),
-        homeTeamImage: (() => {
-          const id = extractRelationId(doc.homeTeam);
-          return id === null ? null : (teamsImagesById[String(id)] ?? null);
-        })(),
-        awayTeamImage: (() => {
-          const id = extractRelationId(doc.awayTeam);
-          return id === null ? null : (teamsImagesById[String(id)] ?? null);
-        })(),
+        ...buildTeamSummaryFields(homeTeam, awayTeam),
         homeScore: toFiniteNumberOrNull(doc.homeScore),
         awayScore: toFiniteNumberOrNull(doc.awayScore),
-        seasonId: (() => {
-          const id = extractRelationId(doc.season);
-          return id === null ? null : String(id);
-        })(),
+        seasonId: formatRelationId(doc.season),
         seasonName: lookupName(seasonsById, doc.season),
         leagueName: league?.name ?? null,
         leagueLogo: league?.logo ?? null,
@@ -327,7 +419,7 @@ async function findPublicMatchesDirect(
 
 const getCachedPublicMatches = unstable_cache(
   async (): Promise<PublicMatchSummary[]> => findPublicMatchesDirect(),
-  ['public-matches'],
+  ['public-matches-v2'],
   {
     tags: [MATCHES_CACHE_TAG],
     revalidate: 3600,
@@ -352,6 +444,135 @@ export function normalizeLookupId(rawId: string | number): number | null {
   }
   const parsed = Number(trimmed);
   return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+function mapPublicVenue(
+  venueDoc: {
+    name?: string | null;
+    address?: string | null;
+    mapUrl?: string | null;
+    image?: unknown;
+  } | null,
+): PublicVenue | null {
+  if (!venueDoc) {
+    return null;
+  }
+  const venueName = toNonEmptyStringOrNull(venueDoc.name);
+  if (venueName === null) {
+    return null;
+  }
+  return {
+    name: venueName,
+    address: toNonEmptyStringOrNull(venueDoc.address),
+    mapUrl: toSafeHttpUrl(venueDoc.mapUrl),
+    image: normalizePublicImage(
+      venueDoc.image as Parameters<typeof normalizePublicImage>[0],
+      venueName,
+    ),
+  };
+}
+
+function mapPublicMatchEvents(
+  rawEvents: NonNullable<Match['events']>,
+  playersById: Map<string, PublicMatchAppearance>,
+): PublicMatchEvent[] {
+  return rawEvents.map((eventRecord, index) => {
+    const playerId = extractRelationId(eventRecord.player);
+    const assistPlayerId = extractRelationId(eventRecord.assistPlayer);
+    const player =
+      playerId !== null ? playersById.get(String(playerId)) : undefined;
+    const assistPlayer =
+      assistPlayerId !== null
+        ? playersById.get(String(assistPlayerId))
+        : undefined;
+
+    return {
+      id: eventRecord.id ?? `event-${index}`,
+      eventType: eventRecord.eventType,
+      ownGoal: eventRecord.ownGoal,
+      minute: toFiniteNumberOrNull(eventRecord.minute),
+      playerName: player?.name ?? null,
+      playerImage: player?.image ?? null,
+      assistPlayerName: assistPlayer?.name ?? null,
+    };
+  });
+}
+
+async function resolveVenueDoc(
+  client: Pick<Payload, 'find'>,
+  venueId: string | number | null,
+) {
+  if (venueId === null) {
+    return null;
+  }
+  return withTransientRetry(() =>
+    client.find({
+      collection: 'venues',
+      where: { id: { equals: venueId } },
+      select: { name: true, address: true, mapUrl: true, image: true },
+      depth: 1,
+      limit: 1,
+      overrideAccess: true,
+    }),
+  ).then((res) => res.docs.at(0) ?? null);
+}
+
+async function resolvePlayersById(
+  client: Pick<Payload, 'find'>,
+  playerIds: readonly (string | number)[],
+): Promise<Map<string, PublicMatchAppearance>> {
+  if (playerIds.length === 0) {
+    return new Map();
+  }
+  const playersResult = await withTransientRetry(() =>
+    client.find({
+      collection: 'players',
+      where: { id: { in: Array.from(playerIds) } },
+      select: { name: true, shirtNumber: true, photo: true },
+      depth: 1,
+      pagination: false,
+      overrideAccess: true,
+    }),
+  );
+  return new Map(
+    playersResult.docs.flatMap((player) => {
+      const name = toNonEmptyStringOrNull(player.name);
+      return name !== null
+        ? [
+            [
+              String(player.id),
+              {
+                id: player.id,
+                name,
+                shirtNumber: toFiniteNumberOrNull(player.shirtNumber),
+                image: normalizePublicImage(player.photo, name),
+              } satisfies PublicMatchAppearance,
+            ] as const,
+          ]
+        : [];
+    }),
+  );
+}
+
+function extractMatchPlayerIds(doc: {
+  appearances?: Match['appearances'];
+  events?: Match['events'];
+}) {
+  const appearanceIds = (doc.appearances ?? [])
+    .map((item) => extractRelationId(item))
+    .filter((id): id is string | number => id !== null);
+  const rawEvents: NonNullable<Match['events']> = doc.events ?? [];
+  const eventPlayerIds = rawEvents.flatMap((event) =>
+    [
+      extractRelationId(event.player),
+      extractRelationId(event.assistPlayer),
+    ].filter((id): id is string | number => id !== null),
+  );
+  return {
+    appearanceIds,
+    rawEvents,
+    allPlayerIds: Array.from(new Set([...appearanceIds, ...eventPlayerIds])),
+  };
 }
 
 async function findPublicMatchByIdDirect(
@@ -402,191 +623,47 @@ async function findPublicMatchByIdDirect(
   const seasonId = extractRelationId(doc.season);
   const leagueId = extractRelationId(doc.league);
   const venueId = extractRelationId(doc.venue);
+  const { appearanceIds, rawEvents, allPlayerIds } = extractMatchPlayerIds(doc);
 
-  const rawAppearances = doc.appearances ?? [];
-  const appearanceIds = rawAppearances
-    .map((item) => extractRelationId(item))
-    .filter((id): id is string | number => id !== null);
+  const [teamsById, seasonsById, leaguesById, venueDoc, playersById] =
+    await Promise.all([
+      resolveTeamDetailsMap(client, teamIds),
+      resolveNameMap(client, 'seasons', seasonId !== null ? [seasonId] : []),
+      resolveLeagueDetailsMap(client, leagueId !== null ? [leagueId] : []),
+      resolveVenueDoc(client, venueId),
+      resolvePlayersById(client, allPlayerIds),
+    ]);
 
-  const rawEvents: NonNullable<Match['events']> = doc.events ?? [];
-  const eventPlayerIds = rawEvents.flatMap((event) =>
-    [
-      extractRelationId(event.player),
-      extractRelationId(event.assistPlayer),
-    ].filter((id): id is string | number => id !== null),
-  );
-
-  const allPlayerIds = Array.from(
-    new Set([...appearanceIds, ...eventPlayerIds]),
-  );
-
-  const [
-    teamsById,
-    teamsImagesById,
-    seasonsById,
-    leaguesById,
-    venueDoc,
-    playersResult,
-  ] = await Promise.all([
-    resolveNameMap(client, 'teams', teamIds),
-    resolveTeamImageMap(client, teamIds),
-    resolveNameMap(client, 'seasons', seasonId !== null ? [seasonId] : []),
-    resolveLeagueDetailsMap(client, leagueId !== null ? [leagueId] : []),
-    venueId !== null
-      ? withTransientRetry(() =>
-          client.find({
-            collection: 'venues',
-            where: { id: { equals: venueId } },
-            select: { name: true, address: true, mapUrl: true, image: true },
-            depth: 1,
-            limit: 1,
-            overrideAccess: true,
-          }),
-        ).then((res) => res.docs.at(0) ?? null)
-      : Promise.resolve(null),
-    allPlayerIds.length > 0
-      ? withTransientRetry(() =>
-          client.find({
-            collection: 'players',
-            where: { id: { in: allPlayerIds } },
-            select: { name: true, shirtNumber: true, photo: true },
-            depth: 1,
-            pagination: false,
-            overrideAccess: true,
-          }),
-        )
-      : Promise.resolve({ docs: [] }),
-  ]);
-
-  const playersById = new Map<string, PublicMatchAppearance>(
-    playersResult.docs.flatMap((player) => {
-      const name = toNonEmptyStringOrNull(player.name);
-      return name !== null
-        ? [
-            [
-              String(player.id),
-              {
-                id: player.id,
-                name,
-                shirtNumber: toFiniteNumberOrNull(player.shirtNumber),
-                image: normalizePublicImage(player.photo, name),
-              } satisfies PublicMatchAppearance,
-            ] as const,
-          ]
-        : [];
-    }),
-  );
-
-  const venueName = venueDoc ? toNonEmptyStringOrNull(venueDoc.name) : null;
-  const venue: PublicVenue | null =
-    venueDoc && venueName !== null
-      ? {
-          name: venueName,
-          address: toNonEmptyStringOrNull(venueDoc.address),
-          mapUrl: toSafeHttpUrl(venueDoc.mapUrl),
-          image: normalizePublicImage(venueDoc.image, venueName),
-        }
-      : null;
-
+  const venue = mapPublicVenue(venueDoc);
   const appearances: PublicMatchAppearance[] = appearanceIds.flatMap((id) => {
     const player = playersById.get(String(id));
     return player ? [player] : [];
   });
+  const events = mapPublicMatchEvents(rawEvents, playersById);
 
-  const events: PublicMatchEvent[] = rawEvents.map((eventRecord, index) => {
-    const eventType = eventRecord.eventType;
-    const ownGoal = eventRecord.ownGoal;
-    const playerId = extractRelationId(eventRecord.player);
-    const assistPlayerId = extractRelationId(eventRecord.assistPlayer);
-
-    return {
-      id: eventRecord.id ?? `event-${index}`,
-      eventType,
-      ownGoal,
-      minute: toFiniteNumberOrNull(eventRecord.minute),
-      playerName:
-        playerId !== null
-          ? (playersById.get(String(playerId))?.name ?? null)
-          : null,
-      playerImage:
-        playerId !== null
-          ? (playersById.get(String(playerId))?.image ?? null)
-          : null,
-      assistPlayerName:
-        assistPlayerId !== null
-          ? (playersById.get(String(assistPlayerId))?.name ?? null)
-          : null,
-    };
-  });
-
-  const homeTeamName = lookupName(teamsById, doc.homeTeam);
-  const awayTeamName = lookupName(teamsById, doc.awayTeam);
-  const isHomeGoldgetters = Boolean(
-    homeTeamName && /goldgetters/i.test(homeTeamName),
+  const homeTeam = lookupTeam(teamsById, doc.homeTeam);
+  const awayTeam = lookupTeam(teamsById, doc.awayTeam);
+  const opponentTeam = resolveOpponentTeam(homeTeam, awayTeam);
+  const headToHead = await resolveHeadToHeadMatches(
+    client,
+    opponentTeam?.name ?? null,
   );
-  const isAwayGoldgetters = Boolean(
-    awayTeamName && /goldgetters/i.test(awayTeamName),
-  );
-  const opponentName = (() => {
-    if (isHomeGoldgetters) {
-      return awayTeamName;
-    }
-    if (isAwayGoldgetters) {
-      return homeTeamName;
-    }
-    return null;
-  })();
-
-  const headToHead: PublicMatchSummary[] = opponentName
-    ? (await findPublicMatchesDirect(client))
-        .filter((candidate) => {
-          if (
-            candidate.status !== 'played' ||
-            candidate.homeScore === null ||
-            candidate.awayScore === null
-          ) {
-            return false;
-          }
-          const normalizedOpponent = opponentName.trim().toLowerCase();
-          const home = candidate.homeTeamName?.trim().toLowerCase() ?? '';
-          const away = candidate.awayTeamName?.trim().toLowerCase() ?? '';
-          return home === normalizedOpponent || away === normalizedOpponent;
-        })
-        .sort((first, second) => second.date.localeCompare(first.date))
-    : [];
+  const league = lookupLeague(leaguesById, doc.league);
 
   return {
     id: doc.id,
     title,
     date,
     status: normalizeMatchStatus(doc.status),
-    homeTeamName,
-    awayTeamName,
-    opponentId: (() => {
-      const homeId = extractRelationId(doc.homeTeam);
-      const awayId = extractRelationId(doc.awayTeam);
-      if (isHomeGoldgetters && awayId !== null) {
-        return String(awayId);
-      }
-      if (isAwayGoldgetters && homeId !== null) {
-        return String(homeId);
-      }
-      return null;
-    })(),
-    homeTeamImage: (() => {
-      const id = extractRelationId(doc.homeTeam);
-      return id === null ? null : (teamsImagesById[String(id)] ?? null);
-    })(),
-    awayTeamImage: (() => {
-      const id = extractRelationId(doc.awayTeam);
-      return id === null ? null : (teamsImagesById[String(id)] ?? null);
-    })(),
+    ...buildTeamSummaryFields(homeTeam, awayTeam),
+    opponentId: opponentTeam?.id ?? null,
+    opponentSlug: opponentTeam?.slug ?? null,
     homeScore: toFiniteNumberOrNull(doc.homeScore),
     awayScore: toFiniteNumberOrNull(doc.awayScore),
     seasonName: lookupName(seasonsById, doc.season),
-    leagueName: leagueId !== null ? leaguesById[String(leagueId)].name : null,
-    leagueLogo: leagueId !== null ? leaguesById[String(leagueId)].logo : null,
-    venueName,
+    leagueName: league?.name ?? null,
+    leagueLogo: league?.logo ?? null,
+    venueName: venue?.name ?? null,
     venue,
     venueImage: venue?.image ?? null,
     appearances,
@@ -598,7 +675,7 @@ async function findPublicMatchByIdDirect(
 const getCachedPublicMatchById = unstable_cache(
   async (lookupId: string | number): Promise<PublicMatchDetail | null> =>
     findPublicMatchByIdDirect(lookupId),
-  ['public-match-detail'],
+  ['public-match-detail-v2'],
   {
     tags: [MATCHES_CACHE_TAG],
     revalidate: 3600,

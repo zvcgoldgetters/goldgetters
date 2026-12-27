@@ -672,4 +672,90 @@ describe('MatchesList', () => {
     ).toBe('true');
     expect(screen.getByRole('link', { name: 'Bekijk op kaart' })).toBeTruthy();
   });
+
+  it('links team names to team pages without nesting match links', () => {
+    render(
+      <MatchesList
+        matches={[
+          {
+            id: 51,
+            title: 'Komende topper',
+            date: '2027-03-01T19:00:00.000Z',
+            status: 'scheduled',
+            homeTeamId: '1',
+            homeTeamSlug: 'zvc-goldgetters',
+            homeTeamName: 'ZVC Goldgetters',
+            homeTeamImage: null,
+            awayTeamId: '9',
+            awayTeamSlug: 'fc-opkomst',
+            awayTeamName: 'FC Opkomst',
+            awayTeamImage: null,
+            homeScore: null,
+            awayScore: null,
+            seasonName: '2026-2027',
+            leagueName: 'Competitie',
+            venueName: 'Sporthal Oost',
+          },
+          {
+            id: 52,
+            title: 'Gespeelde topper',
+            date: '2026-10-01T19:00:00.000Z',
+            status: 'played',
+            homeTeamId: '9',
+            homeTeamSlug: 'fc-opkomst',
+            homeTeamName: 'FC Opkomst',
+            homeTeamImage: null,
+            awayTeamId: '1',
+            awayTeamSlug: 'zvc-goldgetters',
+            awayTeamName: 'ZVC Goldgetters',
+            awayTeamImage: null,
+            homeScore: 2,
+            awayScore: 5,
+            seasonName: '2026-2027',
+            leagueName: 'Competitie',
+            venueName: 'Sporthal Oost',
+          },
+        ]}
+      />,
+    );
+
+    expect(document.querySelector('a a')).toBeNull();
+    const minTeamLinks = 3;
+    const opponentLinks = screen.getAllByRole('link', { name: 'FC Opkomst' });
+    expect(opponentLinks.length).toBeGreaterThanOrEqual(minTeamLinks);
+    opponentLinks.forEach((link) => {
+      expect(link.getAttribute('href')).toBe(
+        '/statistieken/tegenstanders/fc-opkomst',
+      );
+    });
+    const clubLinks = screen.getAllByRole('link', { name: 'ZVC Goldgetters' });
+    expect(clubLinks.length).toBeGreaterThanOrEqual(minTeamLinks);
+    clubLinks.forEach((link) => {
+      expect(link.getAttribute('href')).toBe('/team');
+    });
+    const scoreLinks = screen.getAllByRole('link', {
+      name: 'Wedstrijd FC Opkomst - ZVC Goldgetters, 2-5',
+    });
+    expect(scoreLinks).toHaveLength(responsiveCopies);
+    scoreLinks.forEach((link) => {
+      expect(link.getAttribute('href')).toBe(
+        '/wedstrijden/52?seizoen=2026-2027',
+      );
+    });
+    expect(
+      screen
+        .getAllByRole('link', { name: 'Details: ZVC Goldgetters - FC Opkomst' })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/wedstrijden/51?seizoen=2026-2027',
+      '/wedstrijden/51?seizoen=2026-2027',
+    ]);
+    const fixtureDateLink = screen.getByRole('link', {
+      name: /^Wedstrijd ZVC Goldgetters - FC Opkomst op /,
+    });
+    expect(fixtureDateLink.classList.contains('underline')).toBe(true);
+    expect(fixtureDateLink.getAttribute('href')).toBe(
+      '/wedstrijden/51?seizoen=2026-2027',
+    );
+  });
 });

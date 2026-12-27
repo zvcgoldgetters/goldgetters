@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildOpponentStatsHref,
+  buildPublicTeamHref,
   derivePlayerStatistics,
   deriveStatisticsFromMatches,
   deriveTeamTotals,
@@ -366,5 +368,39 @@ describe('statistics derivation', () => {
       yellowCards: 0,
       redCards: 0,
     });
+  });
+
+  it('builds canonical team and opponent statistics hrefs', () => {
+    expect(buildOpponentStatsHref({ id: '42', slug: 'fc-test' })).toBe(
+      '/statistieken/tegenstanders/fc-test',
+    );
+    expect(buildOpponentStatsHref({ id: '42', slug: '   ' })).toBe(
+      '/statistieken/tegenstanders/42',
+    );
+    expect(
+      buildPublicTeamHref({
+        name: 'ZVC Goldgetters',
+        id: '2',
+        slug: 'zvc-goldgetters',
+      }),
+    ).toBe('/team');
+    expect(
+      buildPublicTeamHref({
+        name: 'Onbekend',
+        id: '2',
+        slug: 'goldgetters',
+      }),
+    ).toBe('/team');
+    expect(
+      buildPublicTeamHref({
+        name: 'FC Test',
+        id: '42',
+        slug: 'fc-test',
+      }),
+    ).toBe('/statistieken/tegenstanders/fc-test');
+    expect(buildPublicTeamHref({ name: 'FC Test', id: '42' })).toBe(
+      '/statistieken/tegenstanders/42',
+    );
+    expect(buildPublicTeamHref({ name: 'FC Test' })).toBeNull();
   });
 });
