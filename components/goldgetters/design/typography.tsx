@@ -18,7 +18,7 @@ export const displayTitleVariants = cva(
       },
       tone: {
         default: '',
-        link: 'text-inherit no-underline transition-colors duration-150 ease-out hover:text-brand-ink focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
+        link: 'text-inherit no-underline transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
       },
     },
     defaultVariants: {
@@ -100,12 +100,12 @@ export function BodyText({
 }
 
 export const textLinkVariants = cva(
-  'transition-colors duration-150 ease-out hover:opacity-80',
+  'transition-[color,opacity] duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none',
   {
     variants: {
       variant: {
         footer: 'font-medium text-brand-copy hover:text-brand-ink',
-        nav: 'rounded-lg px-2.5 py-2 text-sm font-normal tracking-[0.01em] text-brand-control-foreground transition-colors duration-150 ease-out hover:bg-brand-hover hover:text-brand-ink sm:px-3.5 sm:py-2',
+        nav: 'rounded-lg px-2.5 py-2 text-sm font-normal tracking-[0.01em] text-brand-control-foreground hover:bg-brand-hover hover:text-brand-ink sm:px-3.5 sm:py-2',
       },
     },
     defaultVariants: {
@@ -204,7 +204,7 @@ type ActionLinkProps = React.ComponentProps<'a'> & {
 };
 
 export const inlineActionLinkClassName =
-  'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'inline-flex items-center gap-1 text-sm text-brand-ink transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export function InlineActionLink({
   className,
@@ -218,7 +218,7 @@ export function InlineActionLink({
 }
 
 export const backLinkClassName =
-  'inline-flex items-center gap-1.5 text-sm text-brand-copy transition-colors duration-150 ease-out hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'inline-flex items-center gap-1.5 text-sm text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export function BackLink({
   className,
@@ -230,7 +230,7 @@ export function BackLink({
 }
 
 export const editorialLinkClassName =
-  'text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
 
 export function EditorialLink({
   className,

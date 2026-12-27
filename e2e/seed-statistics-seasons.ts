@@ -45,6 +45,22 @@ try {
   // Playwright workers share this local database across browser projects.
   await payload.db.drizzle.run('PRAGMA journal_mode = WAL');
   await payload.create({ collection: 'seasons', data: { name: '2024-2025' } });
+  await payload.create({
+    collection: 'albums',
+    data: {
+      title: 'Winteralbum',
+      eventDate: '2025-01-11',
+      _status: 'published',
+    },
+  });
+  await payload.create({
+    collection: 'albums',
+    data: {
+      title: 'Herfstalbum',
+      eventDate: '2025-10-11',
+      _status: 'published',
+    },
+  });
 } finally {
   await payload.destroy();
 }

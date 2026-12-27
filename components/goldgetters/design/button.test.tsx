@@ -259,14 +259,60 @@ describe('GoldgettersButton accessibility', () => {
     expect(headerSource).toContain('hidden min-[430px]:block');
   });
 
-  it('disables transitions for reduced-motion users', () => {
-    render(<GoldgettersButton>Contact</GoldgettersButton>);
+  it('disables transitions for reduced-motion users across all tones and aligns tokens', () => {
+    const tones = [
+      'brand',
+      'primary',
+      'control',
+      'secondary',
+      'icon',
+      'photo',
+    ] as const;
 
-    const button = screen.getByRole('button', { name: 'Contact' });
-    const classes = button.className;
+    tones.forEach((tone) => {
+      const { unmount } = render(
+        <GoldgettersButton tone={tone}>{tone}</GoldgettersButton>,
+      );
 
-    expect(classes).toContain('motion-reduce:transition-none');
-    expect(classes).toContain('disabled:opacity-50');
+      const button = screen.getByRole('button', { name: tone });
+      const classes = button.className;
+
+      expect(classes).toContain('duration-150');
+      expect(classes).toContain('ease-state-change');
+      expect(classes).toContain('motion-reduce:transition-none');
+      expect(classes).not.toContain('-translate-y-px');
+      expect(classes).not.toContain('hover:[background-position:');
+      expect(classes).not.toContain('transition-[transform,');
+      expect(classes).not.toContain('duration-200');
+
+      if (tone === 'primary') {
+        expect(classes).toContain(
+          'transition-[color,background-color,border-color,opacity]',
+        );
+        expect(classes).toContain('disabled:opacity-50');
+      }
+
+      unmount();
+    });
+
+    expect(css).toContain('--default-transition-duration: 150ms;');
+    expect(css).toContain('--default-transition-timing-function: ease-out;');
+    expect(css).toContain('--ease-state-change: ease-out;');
+    expect(css).toContain('--ease-surface-enter: cubic-bezier(0.2, 0, 0, 1);');
+    expect(css).toContain('--motion-state-duration: 150ms;');
+    expect(css).toContain('--motion-surface-duration: 240ms;');
+    expect(css).toContain('--surface-enter-y: -4px;');
+    expect(css).toContain('@keyframes surface-enter');
+    expect(css).toContain('@utility motion-surface-enter');
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*html\s*\{\s*scroll-behavior:\s*auto;/,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*transition-duration:\s*0\.01ms !important;/,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.text-gold,[\s\S]*\.progress-gold::-webkit-progress-value,[\s\S]*\.progress-gold::-moz-progress-bar\s*\{\s*animation:\s*none;/,
+    );
   });
 
   it('provides a shared photo trigger treatment', () => {

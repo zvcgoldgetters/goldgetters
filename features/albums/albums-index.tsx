@@ -11,6 +11,7 @@ import {
   GoldgettersCardContent,
   GoldgettersCardFooter,
 } from '@/components/goldgetters/design/card';
+import { FilterTabs } from '@/components/goldgetters/design/filter-tabs';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
   BodyText,
@@ -26,7 +27,6 @@ import {
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatDate } from '@/lib/date-formatting';
 import type { PublishedAlbumPage } from './data';
 
@@ -95,7 +95,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
           </GoldgettersStack>
 
           {featuredAlbum ? (
-            <GoldgettersCard variant="flushWarm">
+            <GoldgettersCard variant="flushWarm" interactive>
               <GoldgettersGrid columns="featuredSplit" gap="none">
                 <Link
                   href={`/fotos/${featuredAlbum.slug}`}
@@ -159,26 +159,26 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
             <GoldgettersStack gap="lg">
               {seasons.length > 1 ? (
                 <GoldgettersToolbar>
-                  <Tabs
-                    value={selectedSeason}
-                    onValueChange={setSelectedSeason}
-                  >
-                    <TabsList aria-label="Filter albums op seizoen">
-                      <TabsTrigger value={ALL_SEASONS}>
-                        Alle seizoenen ({result.albums.length})
-                      </TabsTrigger>
-                      {seasons.map((season) => {
+                  <FilterTabs
+                    ariaLabel="Filter albums op seizoen"
+                    options={[
+                      {
+                        value: ALL_SEASONS,
+                        label: `Alle seizoenen (${result.albums.length})`,
+                      },
+                      ...seasons.map((season) => {
                         const count = result.albums.filter(
                           (album) => album.seasonLabel === season,
                         ).length;
-                        return (
-                          <TabsTrigger key={season} value={season}>
-                            {season} ({count})
-                          </TabsTrigger>
-                        );
-                      })}
-                    </TabsList>
-                  </Tabs>
+                        return {
+                          value: season,
+                          label: `${season} (${count})`,
+                        };
+                      }),
+                    ]}
+                    value={selectedSeason}
+                    onValueChange={setSelectedSeason}
+                  />
                   <MonoText aria-live="polite">
                     {formatAlbumCount(filteredAlbums.length)} getoond
                   </MonoText>

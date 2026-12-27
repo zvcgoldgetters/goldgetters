@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
 const goldgettersCardVariants = cva(
-  'relative overflow-hidden rounded-2xl border border-border transition-colors duration-150 ease-out',
+  'relative overflow-hidden rounded-2xl border border-border transition-colors duration-150 ease-state-change motion-reduce:transition-none',
   {
     variants: {
       variant: {
@@ -14,9 +14,9 @@ const goldgettersCardVariants = cva(
         elevated: 'bg-card shadow-showcase',
         contact: 'bg-brand-surface-warm',
         featured:
-          'gap-0 rounded-[20px] border-brand-border bg-brand-surface-warm py-0 shadow-sm transition-colors duration-150 ease-out hover:border-brand-outline motion-reduce:transition-none',
+          'gap-0 rounded-[20px] border-brand-border bg-brand-surface-warm py-0 shadow-sm hover:border-brand-outline',
         outlined:
-          'h-full gap-0 rounded-[20px] border-brand-border bg-brand-surface py-0 transition-colors duration-150 ease-out hover:border-brand-outline motion-reduce:transition-none',
+          'h-full gap-0 rounded-[20px] border-brand-border bg-brand-surface py-0 hover:border-brand-outline',
         flush:
           'h-full gap-0 py-0 rounded-2xl border-brand-border bg-brand-surface',
         flushWarm:
@@ -26,10 +26,15 @@ const goldgettersCardVariants = cva(
         default: '',
         compact: 'gap-3 py-0',
       },
+      interactive: {
+        false: '',
+        true: 'hover:border-brand-outline',
+      },
     },
     defaultVariants: {
       variant: 'default',
       density: 'default',
+      interactive: false,
     },
   },
 );
@@ -72,11 +77,15 @@ export function GoldgettersCard({
   className,
   variant,
   density,
+  interactive,
   ...props
 }: GoldgettersCardProps) {
   return (
     <Card
-      className={cn(goldgettersCardVariants({ variant, density }), className)}
+      className={cn(
+        goldgettersCardVariants({ variant, density, interactive }),
+        className,
+      )}
       {...props}
     />
   );

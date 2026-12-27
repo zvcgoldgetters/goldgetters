@@ -28,11 +28,11 @@ export function FilterTabs<T extends string>({
     >
       <TabsList
         aria-label={ariaLabel}
-        className="inline-flex h-auto flex-wrap items-center gap-1 rounded-lg bg-brand-surface-subtle p-1"
+        className="inline-flex max-w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto items-center gap-1 rounded-lg bg-brand-surface-subtle p-1"
       >
         {options.map((option) => (
           <TabsTrigger
-            className="flex-none rounded-sm px-4 py-1 text-sm font-normal text-brand-copy transition-colors duration-150 ease-out hover:text-brand-ink data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink"
+            className="flex-none rounded-sm px-4 py-1 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink"
             key={option.value}
             value={option.value}
           >

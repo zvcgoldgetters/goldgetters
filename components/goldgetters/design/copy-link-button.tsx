@@ -23,7 +23,7 @@ export function CopyLinkButton() {
       type="button"
       onClick={() => void handleCopy()}
       aria-live="polite"
-      className="inline-flex items-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-4 py-1.5 text-sm text-brand-ink transition-colors duration-150 ease-out hover:bg-brand-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="inline-flex items-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-4 py-1.5 text-sm text-brand-ink transition-colors duration-150 ease-state-change hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {copied ? (
         <>

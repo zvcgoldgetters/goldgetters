@@ -50,7 +50,7 @@ export function HeaderSingleItemLink({ href, label }: SiteNavItem) {
     <Link
       href={href}
       aria-label={label}
-      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-brand-control-foreground md:hidden"
+      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
     >
       <MessageSquare className="size-4" />
       <span className="ml-1 hidden min-[370px]:inline">{label}</span>
@@ -75,7 +75,7 @@ export function HeaderDesktopNavigation({
             <NavigationMenuLink asChild>
               <Link
                 href={item.href}
-                className="rounded-full px-3 py-2 text-sm font-medium text-brand-control-foreground transition-colors duration-150 ease-out hover:bg-brand-hover hover:text-brand-ink"
+                className="rounded-full px-3 py-2 text-sm font-medium text-brand-control-foreground transition-colors duration-150 ease-state-change hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none"
               >
                 {item.label}
               </Link>
@@ -109,7 +109,7 @@ export function HeaderMobileToggle(
   return (
     <button
       type="button"
-      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-brand-control-foreground md:hidden"
+      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
       {...buttonProps}
     >
       {open ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -117,12 +117,16 @@ export function HeaderMobileToggle(
   );
 }
 
-export function HeaderMobileNav({ children }: { children: ReactNode }) {
+export function HeaderMobileNav({
+  children,
+  onKeyDown,
+}: Pick<ComponentProps<'nav'>, 'children' | 'onKeyDown'>) {
   return (
     <nav
       id="mobile-site-nav"
+      onKeyDown={onKeyDown}
       aria-label="Mobiele navigatie"
-      className="border-t border-brand-border py-3 md:hidden"
+      className="border-t border-brand-border py-3 motion-surface-enter md:hidden"
     >
       <GoldgettersStack gap="sm">{children}</GoldgettersStack>
     </nav>
