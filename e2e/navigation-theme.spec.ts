@@ -357,184 +357,240 @@ ESCAPE_MOTION_MODES.forEach((reducedMotion) => {
 });
 
 const SHORT_PAGE_VIEWPORT_HEIGHT = 1400;
+const SCROLLBAR_CENTER = 0.5;
+const SCROLLBAR_TRACK_CLICK_FRACTION = 0.85;
+const SCROLLBAR_PAGE_SCROLL_SETTLE_MS = 350;
 
-test('keeps header logo aligned and container widths matched between /team and /wedstrijden', async ({
-  browserName,
-  page,
-}, testInfo) => {
-  const homePage = new HomePage(page);
-  const measure = () =>
-    page.evaluate(() => {
-      const logo = document.querySelector('header a[href="/"] img');
-      const mainContainer = document.querySelector('main [class*="max-w-"]');
-      const logoRect = logo?.getBoundingClientRect();
-      const mainRect = mainContainer?.getBoundingClientRect();
-      const bodyRect = document.body.getBoundingClientRect();
-      const bodyStyle = getComputedStyle(document.body);
-      const clientScrollbarWidth =
-        window.innerWidth - document.documentElement.clientWidth;
-      const bodyScrollbarWidth = window.innerWidth - bodyRect.width;
-      return {
-        scrollbarGutter: getComputedStyle(document.documentElement)
-          .scrollbarGutter,
-        // Headless Chromium keeps clientWidth === innerWidth with scrollbar-gutter: stable while shrinking body.
-        scrollbarReservedWidth: Math.max(
-          clientScrollbarWidth,
-          bodyScrollbarWidth,
-        ),
-        scrollHeight: document.documentElement.scrollHeight,
-        innerHeight: window.innerHeight,
-        bodyMarginRight: bodyStyle.marginRight,
-        bodyPaddingRight: bodyStyle.paddingRight,
-        removedBarSize: bodyStyle
-          .getPropertyValue('--removed-body-scroll-bar-size')
-          .trim(),
-        logoX: logoRect?.x ?? null,
-        mainWidth: mainRect?.width ?? null,
-        mainMaxWidth: mainContainer
-          ? getComputedStyle(mainContainer).maxWidth
-          : null,
-      };
-    });
-  const expectClassicGutter = (reservedWidth: number) => {
-    // The test stylesheet forces a classic gutter in desktop Chromium.
-    if (browserName === 'chromium' && !testInfo.project.use.isMobile) {
-      expect(reservedWidth).toBeGreaterThan(0);
+const testWithVisibleScrollbar = test.extend({
+  launchOptions: async ({ launchOptions, browserName }, setLaunchOptions) => {
+    await setLaunchOptions(
+      browserName === 'chromium'
+        ? { ...launchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] }
+        : launchOptions,
+    );
+  },
+});
+
+testWithVisibleScrollbar(
+  'keeps header logo aligned and container widths matched between /team and /wedstrijden',
+  async ({ browserName, page }, testInfo) => {
+    const homePage = new HomePage(page);
+    const measure = () =>
+      page.evaluate(() => {
+        const logo = document.querySelector('header a[href="/"] img');
+        const mainContainer = document.querySelector('main [class*="max-w-"]');
+        const logoRect = logo?.getBoundingClientRect();
+        const mainRect = mainContainer?.getBoundingClientRect();
+        const bodyRect = document.body.getBoundingClientRect();
+        const bodyStyle = getComputedStyle(document.body);
+        const clientScrollbarWidth =
+          window.innerWidth - document.documentElement.clientWidth;
+        const bodyScrollbarWidth = window.innerWidth - bodyRect.width;
+        return {
+          scrollbarGutter: getComputedStyle(document.documentElement)
+            .scrollbarGutter,
+          // Headless Chromium keeps clientWidth === innerWidth with scrollbar-gutter: stable while shrinking body.
+          scrollbarReservedWidth: Math.max(
+            clientScrollbarWidth,
+            bodyScrollbarWidth,
+          ),
+          scrollHeight: document.documentElement.scrollHeight,
+          innerHeight: window.innerHeight,
+          innerWidth: window.innerWidth,
+          bodyMarginRight: bodyStyle.marginRight,
+          bodyPaddingRight: bodyStyle.paddingRight,
+          removedBarSize: bodyStyle
+            .getPropertyValue('--removed-body-scroll-bar-size')
+            .trim(),
+          logoX: logoRect?.x ?? null,
+          mainWidth: mainRect?.width ?? null,
+          mainMaxWidth: mainContainer
+            ? getComputedStyle(mainContainer).maxWidth
+            : null,
+        };
+      });
+    const hasClassicScrollbar =
+      browserName === 'chromium' && !testInfo.project.use.isMobile;
+    const expectClassicGutter = (reservedWidth: number) => {
+      // The test stylesheet forces a classic gutter in desktop Chromium.
+      if (hasClassicScrollbar) {
+        expect(reservedWidth).toBeGreaterThan(0);
+      }
+    };
+
+    await page.goto('/team');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Team' }),
+    ).toBeVisible();
+    if (hasClassicScrollbar) {
+      // Only Chromium needs the test scrollbar. WebKit can switch from
+      // overlay to classic when recreating a custom scrollbar on unlock.
+      await page.addStyleTag({
+        content:
+          'html::-webkit-scrollbar { width: 15px; height: 15px; } html::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.4); }',
+      });
     }
-  };
+    const teamStart = await measure();
+    expect(teamStart.scrollbarGutter).toBe('stable');
+    expectClassicGutter(teamStart.scrollbarReservedWidth);
+    expect(teamStart.mainMaxWidth).toBe('1024px');
+    await expectNoHorizontalOverflow(page);
 
-  await page.goto('/team');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Team' }),
-  ).toBeVisible();
-  await page.addStyleTag({
-    content:
-      'html::-webkit-scrollbar { width: 15px; height: 15px; } html::-webkit-scrollbar-thumb { background: rgba(128, 128, 128, 0.4); }',
-  });
-  const teamStart = await measure();
-  expect(teamStart.scrollbarGutter).toBe('stable');
-  expectClassicGutter(teamStart.scrollbarReservedWidth);
-  expect(teamStart.mainMaxWidth).toBe('1024px');
-  await expectNoHorizontalOverflow(page);
+    // Use a tall viewport so /team stays shorter than innerHeight even with seeded reserve players (PR #337).
+    const originalViewport = page.viewportSize();
+    if (originalViewport) {
+      await page.setViewportSize({
+        width: originalViewport.width,
+        height: SHORT_PAGE_VIEWPORT_HEIGHT,
+      });
+      const shortTeam = await measure();
+      expect(shortTeam.scrollHeight).toBeLessThanOrEqual(shortTeam.innerHeight);
+      expectClassicGutter(shortTeam.scrollbarReservedWidth);
+      expect(shortTeam.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
+      expect(shortTeam.mainWidth).toBeCloseTo(
+        teamStart.mainWidth ?? -1,
+        BOX_PRECISION,
+      );
+      await page.setViewportSize(originalViewport);
+    }
 
-  // Use a tall viewport so /team stays shorter than innerHeight even with seeded reserve players (PR #337).
-  const originalViewport = page.viewportSize();
-  if (originalViewport) {
-    await page.setViewportSize({
-      width: originalViewport.width,
-      height: SHORT_PAGE_VIEWPORT_HEIGHT,
+    await homePage.openNavMenuIfCollapsed();
+    await page
+      .getByRole('link', { name: 'Wedstrijden' })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/wedstrijden');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Wedstrijden' }),
+    ).toBeVisible();
+    await page.evaluate(() => {
+      const main = document.querySelector('main');
+      if (main && !document.getElementById('scrollbar-regression-spacer')) {
+        const spacer = document.createElement('div');
+        spacer.setAttribute('id', 'scrollbar-regression-spacer');
+        spacer.setAttribute('style', 'height: 1200px');
+        spacer.setAttribute('aria-hidden', 'true');
+        main.appendChild(spacer);
+      }
     });
-    const shortTeam = await measure();
-    expect(shortTeam.scrollHeight).toBeLessThanOrEqual(shortTeam.innerHeight);
-    expectClassicGutter(shortTeam.scrollbarReservedWidth);
-    expect(shortTeam.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
-    expect(shortTeam.mainWidth).toBeCloseTo(
+    const matches = await measure();
+    expect(matches.mainMaxWidth).toBe('1024px');
+    expectClassicGutter(matches.scrollbarReservedWidth);
+    expect(matches.scrollHeight).toBeGreaterThan(matches.innerHeight);
+    expect(matches.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
+    expect(matches.mainWidth).toBeCloseTo(
       teamStart.mainWidth ?? -1,
       BOX_PRECISION,
     );
-    await page.setViewportSize(originalViewport);
-  }
+    await expectNoHorizontalOverflow(page);
 
-  await homePage.openNavMenuIfCollapsed();
-  await page
-    .getByRole('link', { name: 'Wedstrijden' })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await expect(page).toHaveURL('/wedstrijden');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Wedstrijden' }),
-  ).toBeVisible();
-  await page.evaluate(() => {
-    const main = document.querySelector('main');
-    if (main && !document.getElementById('scrollbar-regression-spacer')) {
-      const spacer = document.createElement('div');
-      spacer.setAttribute('id', 'scrollbar-regression-spacer');
-      spacer.setAttribute('style', 'height: 1200px');
-      spacer.setAttribute('aria-hidden', 'true');
-      main.appendChild(spacer);
-    }
-  });
-  const matches = await measure();
-  expect(matches.mainMaxWidth).toBe('1024px');
-  expectClassicGutter(matches.scrollbarReservedWidth);
-  expect(matches.scrollHeight).toBeGreaterThan(matches.innerHeight);
-  expect(matches.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
-  expect(matches.mainWidth).toBeCloseTo(
-    teamStart.mainWidth ?? -1,
-    BOX_PRECISION,
-  );
-  await expectNoHorizontalOverflow(page);
-
-  // Mirror react-remove-scroll-bar's late (0,1,1) injection on classic desktop scrollbars.
-  await page.evaluate(() => {
-    const style = document.createElement('style');
-    style.setAttribute('id', 'simulated-scroll-lock-style');
-    style.append(
-      document.createTextNode(
-        'body[data-scroll-locked] { margin-right: 15px !important; padding-right: 15px !important; --removed-body-scroll-bar-size: 15px; }',
-      ),
+    // Mirror react-remove-scroll-bar's late (0,1,1) injection on classic desktop scrollbars.
+    await page.evaluate(() => {
+      const style = document.createElement('style');
+      style.setAttribute('id', 'simulated-scroll-lock-style');
+      style.append(
+        document.createTextNode(
+          'body[data-scroll-locked] { margin-right: 15px !important; padding-right: 15px !important; --removed-body-scroll-bar-size: 15px; }',
+        ),
+      );
+      document.head.appendChild(style);
+    });
+    const agendaTrigger = page.locator('[data-slot="dropdown-menu-trigger"]');
+    await expect(agendaTrigger).toBeVisible();
+    const agendaBefore = await agendaTrigger.boundingBox();
+    await agendaTrigger.click();
+    const agendaMenu = page.getByRole('menu', { name: /agenda/i });
+    await expect(agendaMenu).toBeVisible();
+    await expect(page.locator('body')).toHaveAttribute(
+      'data-scroll-locked',
+      /^[1-9]\d*$/,
     );
-    document.head.appendChild(style);
-  });
-  const agendaTrigger = page.locator('[data-slot="dropdown-menu-trigger"]');
-  await expect(agendaTrigger).toBeVisible();
-  const agendaBefore = await agendaTrigger.boundingBox();
-  await agendaTrigger.click();
-  const agendaMenu = page.getByRole('menu', { name: /agenda/i });
-  await expect(agendaMenu).toBeVisible();
-  await expect(page.locator('body')).toHaveAttribute(
-    'data-scroll-locked',
-    /^[1-9]\d*$/,
-  );
 
-  const matchesWithAgenda = await measure();
-  const agendaAfter = await agendaTrigger.boundingBox();
-  expectClassicGutter(matchesWithAgenda.scrollbarReservedWidth);
-  expect(matchesWithAgenda.bodyMarginRight).toBe('0px');
-  expect(matchesWithAgenda.bodyPaddingRight).toBe('0px');
-  expect(matchesWithAgenda.removedBarSize).toBe('0px');
-  expect(matchesWithAgenda.logoX).toBeCloseTo(
-    teamStart.logoX ?? -1,
-    BOX_PRECISION,
-  );
-  expect(matchesWithAgenda.mainWidth).toBeCloseTo(
-    teamStart.mainWidth ?? -1,
-    BOX_PRECISION,
-  );
-  expect(agendaAfter).not.toBeNull();
-  expect(agendaBefore).not.toBeNull();
-  if (agendaBefore && agendaAfter) {
-    expect(agendaAfter.x).toBeCloseTo(agendaBefore.x, BOX_PRECISION);
-  }
-  await expectNoHorizontalOverflow(page);
+    await expect(page.locator('html')).toHaveCSS('overflow-y', 'hidden');
+    const matchesWithAgenda = await measure();
+    const agendaAfter = await agendaTrigger.boundingBox();
+    expectClassicGutter(matchesWithAgenda.scrollbarReservedWidth);
+    expect(matchesWithAgenda.bodyMarginRight).toBe('0px');
+    expect(matchesWithAgenda.bodyPaddingRight).toBe('0px');
+    expect(matchesWithAgenda.removedBarSize).toBe('0px');
+    expect(matchesWithAgenda.logoX).toBeCloseTo(
+      teamStart.logoX ?? -1,
+      BOX_PRECISION,
+    );
+    expect(matchesWithAgenda.mainWidth).toBeCloseTo(
+      teamStart.mainWidth ?? -1,
+      BOX_PRECISION,
+    );
+    expect(agendaAfter).not.toBeNull();
+    expect(agendaBefore).not.toBeNull();
+    if (agendaBefore && agendaAfter) {
+      expect(agendaAfter.x).toBeCloseTo(agendaBefore.x, BOX_PRECISION);
+    }
+    await expectNoHorizontalOverflow(page);
 
-  await page.keyboard.press('Escape');
-  await expect(agendaMenu).toBeHidden();
-  await expect(page.locator('body')).not.toHaveAttribute(
-    'data-scroll-locked',
-    /.+/,
-  );
-  await page.evaluate(() => {
-    document.getElementById('simulated-scroll-lock-style')?.remove();
-  });
+    // Click below the thumb in the real viewport scrollbar. A wheel event
+    // would be intercepted by Radix and would miss the original regression.
+    const clickScrollbarTrack = () =>
+      page.mouse.click(
+        matches.innerWidth - matches.scrollbarReservedWidth * SCROLLBAR_CENTER,
+        matches.innerHeight * SCROLLBAR_TRACK_CLICK_FRACTION,
+      );
+    const readScrollY = () => page.evaluate(() => window.scrollY);
+    const scrollYWithAgenda = await readScrollY();
+    if (hasClassicScrollbar) {
+      await clickScrollbarTrack();
+      await page.evaluate(
+        (settleMs) => new Promise((resolve) => setTimeout(resolve, settleMs)),
+        SCROLLBAR_PAGE_SCROLL_SETTLE_MS,
+      );
+      expect(await readScrollY(), 'scroll position with Agenda open').toBe(
+        scrollYWithAgenda,
+      );
 
-  await homePage.openNavMenuIfCollapsed();
-  await page
-    .getByRole('link', { name: 'Team' })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await expect(page).toHaveURL('/team');
-  await expect(
-    page.getByRole('heading', { level: 1, name: 'Team' }),
-  ).toBeVisible();
-  const teamReturn = await measure();
-  expectClassicGutter(teamReturn.scrollbarReservedWidth);
-  expect(teamReturn.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
-  expect(teamReturn.mainWidth).toBeCloseTo(
-    teamStart.mainWidth ?? -1,
-    BOX_PRECISION,
-  );
-  await expectNoHorizontalOverflow(page);
-});
+      // The empty gutter can count as an outside click once the bar is hidden.
+      // Reopen if needed so recovery is still tested through Escape.
+      if (!(await agendaMenu.isVisible())) {
+        await agendaTrigger.click();
+        await expect(agendaMenu).toBeVisible();
+      }
+    }
+
+    await page.keyboard.press('Escape');
+    await expect(agendaMenu).toBeHidden();
+    await expect(page.locator('body')).not.toHaveAttribute(
+      'data-scroll-locked',
+      /.+/,
+    );
+    await expect(page.locator('html')).toHaveCSS('overflow-y', 'scroll');
+    await page.evaluate(() => {
+      document.getElementById('simulated-scroll-lock-style')?.remove();
+    });
+    if (hasClassicScrollbar) {
+      await clickScrollbarTrack();
+      await expect.poll(readScrollY).toBeGreaterThan(scrollYWithAgenda);
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: 'instant' }),
+      );
+    }
+
+    await homePage.openNavMenuIfCollapsed();
+    await page
+      .getByRole('link', { name: 'Team' })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await expect(page).toHaveURL('/team');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Team' }),
+    ).toBeVisible();
+    const teamReturn = await measure();
+    expectClassicGutter(teamReturn.scrollbarReservedWidth);
+    expect(teamReturn.logoX).toBeCloseTo(teamStart.logoX ?? -1, BOX_PRECISION);
+    expect(teamReturn.mainWidth).toBeCloseTo(
+      teamStart.mainWidth ?? -1,
+      BOX_PRECISION,
+    );
+    await expectNoHorizontalOverflow(page);
+  },
+);

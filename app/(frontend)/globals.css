@@ -323,6 +323,11 @@
   }
 }
 
+/* Lock viewport scrolling while preserving the stable scrollbar gutter. */
+html:has(> body[data-scroll-locked]) {
+  overflow-y: hidden;
+}
+
 /* Keep classic scrollbar space reserved without Radix adding a second gap. */
 html body[data-scroll-locked] {
   --removed-body-scroll-bar-size: 0px !important;
