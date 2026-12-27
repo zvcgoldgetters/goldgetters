@@ -36,6 +36,31 @@ class UrlManifestTests(unittest.TestCase):
         self.assertTrue(news["redirect_required"])
         self.assertNotIn("News", json.dumps(manifest["entries"]))
 
+    def test_manifest_skips_mysqldump_key_toggles_without_losing_rows(self):
+        dump = """/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE */;
+        /*!40000 ALTER TABLE `node` DISABLE KEYS */;
+        INSERT INTO `node` (`nid`) VALUES (2),(1);
+        /*!40000 ALTER TABLE `node` ENABLE KEYS */;
+        """
+        with TemporaryDirectory() as directory:
+            sql_path = Path(directory) / "dump.sql.gz"
+            with gzip.open(sql_path, "wt", encoding="utf-8") as output:
+                output.write(dump)
+
+            entries = build_manifest(sql_path)["entries"]
+
+        self.assertEqual([entry["legacy_path"] for entry in entries], ["/node/1", "/node/2"])
+
+    def test_manifest_still_rejects_executable_schema_changes(self):
+        dump = "/*!40000 ALTER TABLE `node` ADD COLUMN hidden INT */;"
+        with TemporaryDirectory() as directory:
+            sql_path = Path(directory) / "dump.sql.gz"
+            with gzip.open(sql_path, "wt", encoding="utf-8") as output:
+                output.write(dump)
+
+            with self.assertRaisesRegex(ValueError, "Executable SQL comment"):
+                build_manifest(sql_path)
+
     def test_duplicate_paths_are_merged_and_query_parameters_sorted(self):
         with TemporaryDirectory() as directory:
             root = Path(directory)
