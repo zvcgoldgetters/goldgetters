@@ -2,7 +2,6 @@ import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
-  GoldgettersCardHeader,
 } from '@/components/goldgetters/design/card';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
@@ -13,6 +12,9 @@ import {
   RosterCardTenure,
   RosterCardTitleRow,
   RosterPortraitFrame,
+  TeamHeroAsideSlot,
+  TeamHeroMediaBand,
+  TeamHeroMediaItem,
   TenureProgressBar,
 } from '@/components/goldgetters/design/roster-card';
 import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-badge';
@@ -102,39 +104,41 @@ function HeroAsideCard({
   const isSingle = hasLogo !== hasKitImage;
 
   return (
-    <GoldgettersCard>
-      <GoldgettersCardHeader>
+    <GoldgettersCard variant="flush">
+      <TeamHeroMediaBand single={isSingle}>
+        {hasLogo ? (
+          <TeamHeroMediaItem>
+            <MediaFrame
+              image={hero.logo}
+              sizes="(max-width: 1024px) 160px, 176px"
+              variant="square"
+            />
+            {!isSingle ? (
+              <BodyText size="detail" tone="muted">
+                Logo
+              </BodyText>
+            ) : null}
+          </TeamHeroMediaItem>
+        ) : null}
+        {hasKitImage ? (
+          <TeamHeroMediaItem>
+            <MediaFrame
+              image={hero.kitImage}
+              sizes="(max-width: 1024px) 160px, 176px"
+              variant="square"
+            />
+            {!isSingle ? (
+              <BodyText size="detail" tone="muted">
+                Uitrusting
+              </BodyText>
+            ) : null}
+          </TeamHeroMediaItem>
+        ) : null}
+      </TeamHeroMediaBand>
+      <GoldgettersCardContent>
         <DisplayTitle asChild size="detail">
           <h2>{getAsideTitle(hasLogo, hasKitImage)}</h2>
         </DisplayTitle>
-      </GoldgettersCardHeader>
-      <GoldgettersCardContent spacing="compact">
-        <GoldgettersGrid columns={isSingle ? 'one' : 'twoSm'} gap="sm">
-          {hasLogo ? (
-            <GoldgettersStack gap="sm">
-              <MediaFrame image={hero.logo} sizes="140px" variant="square" />
-              {!isSingle ? (
-                <BodyText size="detail" tone="muted">
-                  Logo
-                </BodyText>
-              ) : null}
-            </GoldgettersStack>
-          ) : null}
-          {hasKitImage ? (
-            <GoldgettersStack gap="sm">
-              <MediaFrame
-                image={hero.kitImage}
-                sizes="140px"
-                variant="square"
-              />
-              {!isSingle ? (
-                <BodyText size="detail" tone="muted">
-                  Uitrusting
-                </BodyText>
-              ) : null}
-            </GoldgettersStack>
-          ) : null}
-        </GoldgettersGrid>
       </GoldgettersCardContent>
     </GoldgettersCard>
   );
@@ -145,6 +149,7 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
   const hasLogo = hero.logo !== null;
   const hasKitImage = hero.kitImage !== null;
   const hasAsideMedia = hasLogo || hasKitImage;
+  const isSingleAside = hasLogo !== hasKitImage;
 
   const imageCard = hasImage ? (
     <GoldgettersCard variant="flush">
@@ -168,7 +173,9 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
   ) : null;
 
   const asideCard = hasAsideMedia ? (
-    <HeroAsideCard hasKitImage={hasKitImage} hasLogo={hasLogo} hero={hero} />
+    <TeamHeroAsideSlot constrained={!hasImage} single={isSingleAside}>
+      <HeroAsideCard hasKitImage={hasKitImage} hasLogo={hasLogo} hero={hero} />
+    </TeamHeroAsideSlot>
   ) : null;
 
   if (imageCard && asideCard) {

@@ -74,3 +74,50 @@ export function TenureProgressBar({
     />
   );
 }
+
+export function TeamHeroAsideSlot({
+  constrained = false,
+  single = false,
+  children,
+}: {
+  constrained?: boolean;
+  single?: boolean;
+  children: ReactNode;
+}) {
+  if (!constrained) {
+    return <>{children}</>;
+  }
+  return (
+    <div className={single ? 'w-full max-w-sm' : 'w-full max-w-md'}>
+      {children}
+    </div>
+  );
+}
+
+export function TeamHeroMediaBand({
+  single,
+  children,
+}: {
+  single: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={
+        single
+          ? 'grid grid-cols-1 place-items-center gap-4 bg-brand-surface-subtle px-5 py-6 sm:px-6 lg:h-72'
+          : 'grid grid-cols-2 place-items-center gap-4 bg-brand-surface-subtle px-5 py-6 sm:px-6 lg:h-72'
+      }
+    >
+      {children}
+    </div>
+  );
+}
+
+export function TeamHeroMediaItem({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex w-full min-w-0 flex-col items-center gap-2">
+      {children}
+    </div>
+  );
+}
