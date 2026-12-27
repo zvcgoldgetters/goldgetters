@@ -155,16 +155,37 @@ export function ContactCategoryHint({
   );
 }
 
-export function ContactVerificationBox({
+export function ContactVerificationGroup({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('flex min-w-0 flex-col', className)} {...props} />;
+}
+
+export function ContactVerificationSlot({
+  visible,
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { visible: boolean }) {
+  return (
+    <div
+      className={cn(
+        'flex w-full max-w-full flex-col gap-2',
+        visible && 'mt-6',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ContactVerificationWidget({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn(
-        'flex min-h-[156px] w-full max-w-full flex-col justify-center gap-2 overflow-x-auto rounded-[var(--radius)] border border-brand-border bg-brand-surface-subtle/50 px-3 py-3 text-brand-ink sm:min-h-[92px]',
-        className,
-      )}
+      className={cn('w-full max-w-full overflow-x-auto', className)}
       {...props}
     />
   );

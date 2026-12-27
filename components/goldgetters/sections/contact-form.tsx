@@ -18,8 +18,10 @@ import {
   ContactStatusAlert,
   ContactSubmitButton,
   ContactTextarea,
-  ContactVerificationBox,
+  ContactVerificationGroup,
   ContactVerificationHeading,
+  ContactVerificationSlot,
+  ContactVerificationWidget,
 } from '@/components/goldgetters/design/contact-form-fields';
 import { ContactFormNotice } from '@/components/goldgetters/design/contact-form-notice';
 import {
@@ -108,17 +110,89 @@ async function readApiError(response: Response): Promise<unknown> {
   }
 }
 
-function getVerificationStatusText(
-  turnstileReady: boolean,
-  turnstileLoadError: boolean,
-): string {
-  if (turnstileLoadError) {
-    return nl.contact.form.turnstileLoadError;
-  }
-  if (!turnstileReady) {
-    return nl.contact.form.turnstileLoading;
-  }
-  return '';
+interface ContactVerificationSectionProps {
+  siteKey: string;
+  showUI: boolean;
+  loadError: boolean;
+  error?: string;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  turnstileRef: React.RefObject<TurnstileRef | null>;
+  onLoadError: () => void;
+  onBeforeInteractive: () => void;
+  onAfterInteractive: () => void;
+  onVerify: (token: string) => void;
+  onError: () => void;
+  onExpire: () => void;
+}
+
+function getVerificationHeadingDescribedBy(
+  loadError: boolean,
+  error?: string,
+): string | undefined {
+  return (
+    [loadError ? 'turnstile-status' : '', error ? 'turnstile-error' : '']
+      .filter(Boolean)
+      .join(' ') || undefined
+  );
+}
+
+function ContactVerificationSection({
+  siteKey,
+  showUI,
+  loadError,
+  error,
+  headingRef,
+  turnstileRef,
+  onLoadError,
+  onBeforeInteractive,
+  onAfterInteractive,
+  onVerify,
+  onError,
+  onExpire,
+}: ContactVerificationSectionProps) {
+  return (
+    <ContactVerificationSlot
+      visible={showUI}
+      role={showUI ? 'group' : undefined}
+      aria-labelledby={showUI ? 'turnstile-heading' : undefined}
+      data-invalid={error ? 'true' : undefined}
+    >
+      {showUI ? (
+        <ContactVerificationHeading
+          id="turnstile-heading"
+          ref={headingRef}
+          aria-describedby={getVerificationHeadingDescribedBy(loadError, error)}
+        >
+          {nl.contact.form.verificationLabel}
+        </ContactVerificationHeading>
+      ) : null}
+      {showUI && loadError ? (
+        <BodyText
+          id="turnstile-status"
+          size="detail"
+          tone="muted"
+          role="status"
+          aria-live="polite"
+        >
+          {nl.contact.form.turnstileLoadError}
+        </BodyText>
+      ) : null}
+      <ContactVerificationWidget>
+        <Turnstile
+          ref={turnstileRef}
+          siteKey={siteKey}
+          appearance="interaction-only"
+          onLoadError={onLoadError}
+          onBeforeInteractive={onBeforeInteractive}
+          onAfterInteractive={onAfterInteractive}
+          onVerify={onVerify}
+          onError={onError}
+          onExpire={onExpire}
+        />
+      </ContactVerificationWidget>
+      <FieldError id="turnstile-error">{error}</FieldError>
+    </ContactVerificationSlot>
+  );
 }
 
 export function ContactForm() {
@@ -129,7 +203,7 @@ export function ContactForm() {
     'idle' | 'success' | 'error'
   >('idle');
   const [turnstileToken, setTurnstileToken] = useState<string>('');
-  const [turnstileReady, setTurnstileReady] = useState(false);
+  const [turnstileInteractive, setTurnstileInteractive] = useState(false);
   const [turnstileLoadError, setTurnstileLoadError] = useState(false);
   const [focusRequest, setFocusRequest] = useState<{
     field: FocusTarget;
@@ -170,18 +244,22 @@ export function ContactForm() {
     }));
   }, []);
 
-  const handleTurnstileReady = useCallback(() => {
-    setTurnstileReady(true);
-    setTurnstileLoadError(false);
+  const handleTurnstileLoadError = useCallback(() => {
+    setTurnstileLoadError(true);
   }, []);
 
-  const handleTurnstileLoadError = useCallback(() => {
-    setTurnstileReady(false);
-    setTurnstileLoadError(true);
+  const handleTurnstileBeforeInteractive = useCallback(() => {
+    setTurnstileInteractive(true);
+  }, []);
+
+  const handleTurnstileAfterInteractive = useCallback(() => {
+    setTurnstileInteractive(false);
   }, []);
 
   const handleTurnstileVerify = useCallback((token: string) => {
     setTurnstileToken(token);
+    setTurnstileLoadError(false);
+    setTurnstileInteractive(false);
     setErrors((prev) => ({
       ...prev,
       turnstile: undefined,
@@ -233,6 +311,7 @@ export function ContactForm() {
 
   const resetTurnstileWidget = () => {
     setTurnstileToken('');
+    setTurnstileInteractive(false);
     turnstileRef.current?.reset();
   };
 
@@ -323,10 +402,8 @@ export function ContactForm() {
     setFormData((prev) => ({ ...prev, category }));
   };
 
-  const verificationStatusText = getVerificationStatusText(
-    turnstileReady,
-    turnstileLoadError,
-  );
+  const showVerificationUI =
+    turnstileInteractive || turnstileLoadError || Boolean(errors.turnstile);
 
   return (
     <GoldgettersCard variant="default">
@@ -350,175 +427,155 @@ export function ContactForm() {
           }}
         >
           <GoldgettersStack gap="lg">
-            <FieldGroup>
-              <GoldgettersGrid gap="md" columns="twoSm">
-                <Field
-                  data-disabled={isSubmitting}
-                  data-invalid={!!errors.name}
-                >
-                  <ContactFieldLabel htmlFor="name">
-                    {nl.contact.form.nameLabel}
-                    <ContactRequiredMark />
-                  </ContactFieldLabel>
-                  <ContactInput
-                    ref={nameRef}
-                    id="name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    disabled={isSubmitting}
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    placeholder={nl.contact.form.namePlaceholder}
-                    aria-invalid={!!errors.name}
-                    aria-describedby={errors.name ? 'name-error' : undefined}
-                  />
-                  <FieldError id="name-error">{errors.name}</FieldError>
-                </Field>
-
-                <Field
-                  data-disabled={isSubmitting}
-                  data-invalid={!!errors.email}
-                >
-                  <ContactFieldLabel htmlFor="email">
-                    {nl.contact.form.emailLabel}
-                    <ContactRequiredMark />
-                  </ContactFieldLabel>
-                  <ContactInput
-                    ref={emailRef}
-                    id="email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    disabled={isSubmitting}
-                    required
-                    value={formData.email}
-                    onChange={handleChange}
-                    placeholder={nl.contact.form.emailPlaceholder}
-                    aria-invalid={!!errors.email}
-                    aria-describedby={errors.email ? 'email-error' : undefined}
-                  />
-                  <FieldError id="email-error">{errors.email}</FieldError>
-                </Field>
-              </GoldgettersGrid>
-
-              <ContactCategoryFieldset aria-describedby="category-hint">
-                <ContactCategoryLegend>
-                  {nl.contact.form.categoryLegend}
-                </ContactCategoryLegend>
-                <ContactCategoryList>
-                  {CONTACT_CATEGORIES.map((category) => (
-                    <ContactCategoryOption
-                      key={category}
-                      id={`category-${category}`}
-                      name="category"
-                      value={category}
-                      checked={formData.category === category}
+            <ContactVerificationGroup>
+              <FieldGroup>
+                <GoldgettersGrid gap="md" columns="twoSm">
+                  <Field
+                    data-disabled={isSubmitting}
+                    data-invalid={!!errors.name}
+                  >
+                    <ContactFieldLabel htmlFor="name">
+                      {nl.contact.form.nameLabel}
+                      <ContactRequiredMark />
+                    </ContactFieldLabel>
+                    <ContactInput
+                      ref={nameRef}
+                      id="name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
                       disabled={isSubmitting}
-                      label={nl.contact.form.categories[category].label}
-                      onChange={() => handleCategoryChange(category)}
+                      required
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder={nl.contact.form.namePlaceholder}
+                      aria-invalid={!!errors.name}
+                      aria-describedby={errors.name ? 'name-error' : undefined}
                     />
-                  ))}
-                </ContactCategoryList>
-                <ContactCategoryHint id="category-hint">
-                  {getCategoryHelperText(formData.category)}
-                </ContactCategoryHint>
-              </ContactCategoryFieldset>
+                    <FieldError id="name-error">{errors.name}</FieldError>
+                  </Field>
 
-              <Field
-                data-disabled={isSubmitting}
-                data-invalid={!!errors.subject}
-              >
-                <ContactFieldLabel htmlFor="subject">
-                  {nl.contact.form.subjectLabel}
-                  <ContactRequiredMark />
-                </ContactFieldLabel>
-                <ContactInput
-                  ref={subjectRef}
-                  id="subject"
-                  name="subject"
-                  type="text"
-                  disabled={isSubmitting}
-                  required
-                  value={formData.subject}
-                  onChange={handleChange}
-                  placeholder={nl.contact.form.subjectPlaceholder}
-                  aria-invalid={!!errors.subject}
-                  aria-describedby={
-                    errors.subject ? 'subject-error' : undefined
-                  }
-                />
-                <FieldError id="subject-error">{errors.subject}</FieldError>
-              </Field>
+                  <Field
+                    data-disabled={isSubmitting}
+                    data-invalid={!!errors.email}
+                  >
+                    <ContactFieldLabel htmlFor="email">
+                      {nl.contact.form.emailLabel}
+                      <ContactRequiredMark />
+                    </ContactFieldLabel>
+                    <ContactInput
+                      ref={emailRef}
+                      id="email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      disabled={isSubmitting}
+                      required
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder={nl.contact.form.emailPlaceholder}
+                      aria-invalid={!!errors.email}
+                      aria-describedby={
+                        errors.email ? 'email-error' : undefined
+                      }
+                    />
+                    <FieldError id="email-error">{errors.email}</FieldError>
+                  </Field>
+                </GoldgettersGrid>
 
-              <Field
-                data-disabled={isSubmitting}
-                data-invalid={!!errors.message}
-              >
-                <ContactFieldLabel htmlFor="message">
-                  {nl.contact.form.messageLabel}
-                  <ContactRequiredMark />
-                </ContactFieldLabel>
-                <ContactTextarea
-                  ref={messageRef}
-                  id="message"
-                  name="message"
-                  disabled={isSubmitting}
-                  required
-                  value={formData.message}
-                  onChange={handleChange}
-                  placeholder={nl.contact.form.messagePlaceholder}
-                  rows={7}
-                  aria-invalid={!!errors.message}
-                  aria-describedby={
-                    errors.message ? 'message-error' : undefined
-                  }
-                />
-                <FieldError id="message-error">{errors.message}</FieldError>
-              </Field>
-            </FieldGroup>
+                <ContactCategoryFieldset aria-describedby="category-hint">
+                  <ContactCategoryLegend>
+                    {nl.contact.form.categoryLegend}
+                  </ContactCategoryLegend>
+                  <ContactCategoryList>
+                    {CONTACT_CATEGORIES.map((category) => (
+                      <ContactCategoryOption
+                        key={category}
+                        id={`category-${category}`}
+                        name="category"
+                        value={category}
+                        checked={formData.category === category}
+                        disabled={isSubmitting}
+                        label={nl.contact.form.categories[category].label}
+                        onChange={() => handleCategoryChange(category)}
+                      />
+                    ))}
+                  </ContactCategoryList>
+                  <ContactCategoryHint id="category-hint">
+                    {getCategoryHelperText(formData.category)}
+                  </ContactCategoryHint>
+                </ContactCategoryFieldset>
 
-            {shouldRenderTurnstile && siteKey ? (
-              <Field data-invalid={!!errors.turnstile}>
-                <ContactVerificationHeading
-                  ref={verificationHeadingRef}
-                  aria-describedby={
-                    [
-                      verificationStatusText ? 'turnstile-status' : '',
-                      errors.turnstile ? 'turnstile-error' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
+                <Field
+                  data-disabled={isSubmitting}
+                  data-invalid={!!errors.subject}
                 >
-                  {nl.contact.form.verificationLabel}
-                </ContactVerificationHeading>
-                <ContactVerificationBox>
-                  {verificationStatusText ? (
-                    <BodyText
-                      id="turnstile-status"
-                      size="detail"
-                      tone="muted"
-                      role="status"
-                      aria-live="polite"
-                    >
-                      {verificationStatusText}
-                    </BodyText>
-                  ) : null}
-                  <Turnstile
-                    ref={turnstileRef}
-                    siteKey={siteKey}
-                    onReady={handleTurnstileReady}
-                    onLoadError={handleTurnstileLoadError}
-                    onVerify={handleTurnstileVerify}
-                    onError={handleTurnstileError}
-                    onExpire={handleTurnstileExpire}
+                  <ContactFieldLabel htmlFor="subject">
+                    {nl.contact.form.subjectLabel}
+                    <ContactRequiredMark />
+                  </ContactFieldLabel>
+                  <ContactInput
+                    ref={subjectRef}
+                    id="subject"
+                    name="subject"
+                    type="text"
+                    disabled={isSubmitting}
+                    required
+                    value={formData.subject}
+                    onChange={handleChange}
+                    placeholder={nl.contact.form.subjectPlaceholder}
+                    aria-invalid={!!errors.subject}
+                    aria-describedby={
+                      errors.subject ? 'subject-error' : undefined
+                    }
                   />
-                </ContactVerificationBox>
-                <FieldError id="turnstile-error">{errors.turnstile}</FieldError>
-              </Field>
-            ) : null}
+                  <FieldError id="subject-error">{errors.subject}</FieldError>
+                </Field>
+
+                <Field
+                  data-disabled={isSubmitting}
+                  data-invalid={!!errors.message}
+                >
+                  <ContactFieldLabel htmlFor="message">
+                    {nl.contact.form.messageLabel}
+                    <ContactRequiredMark />
+                  </ContactFieldLabel>
+                  <ContactTextarea
+                    ref={messageRef}
+                    id="message"
+                    name="message"
+                    disabled={isSubmitting}
+                    required
+                    value={formData.message}
+                    onChange={handleChange}
+                    placeholder={nl.contact.form.messagePlaceholder}
+                    rows={7}
+                    aria-invalid={!!errors.message}
+                    aria-describedby={
+                      errors.message ? 'message-error' : undefined
+                    }
+                  />
+                  <FieldError id="message-error">{errors.message}</FieldError>
+                </Field>
+              </FieldGroup>
+
+              {shouldRenderTurnstile && siteKey ? (
+                <ContactVerificationSection
+                  siteKey={siteKey}
+                  showUI={showVerificationUI}
+                  loadError={turnstileLoadError}
+                  error={errors.turnstile}
+                  headingRef={verificationHeadingRef}
+                  turnstileRef={turnstileRef}
+                  onLoadError={handleTurnstileLoadError}
+                  onBeforeInteractive={handleTurnstileBeforeInteractive}
+                  onAfterInteractive={handleTurnstileAfterInteractive}
+                  onVerify={handleTurnstileVerify}
+                  onError={handleTurnstileError}
+                  onExpire={handleTurnstileExpire}
+                />
+              ) : null}
+            </ContactVerificationGroup>
 
             <ContactLiveRegion>
               {isSubmitting ? nl.contact.form.submitting : ''}
