@@ -1,72 +1,81 @@
 import { test, expect } from './fixtures';
 import { ContactPage } from './pages/contact-page';
-import type { Page } from '@playwright/test';
 
 const SUCCESS_STATUS = 200;
 const SERVER_ERROR_STATUS = 500;
 
-async function mockTurnstile(page: Page) {
-  await page.route(
-    'https://challenges.cloudflare.com/turnstile/v0/api.js',
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/javascript',
-        body: `
-          (() => {
-            window.turnstile = {
-              render: (_container, options) => {
-                if (options && typeof options.callback === 'function') {
-                  options.callback('e2e-turnstile-token');
-                }
-                return 'e2e-turnstile-widget';
-              },
-              reset: () => {},
-              remove: () => {}
-            };
-          })();
-        `,
-      });
-    },
+test('contact form shows validation errors and focuses the first invalid field', async ({
+  page,
+}) => {
+  const contactPage = new ContactPage(page);
+
+  await contactPage.goto();
+  await expect(contactPage.heading).toBeVisible();
+  await expect(contactPage.categoryAlgemeen).toBeChecked();
+  await expect(page.getByText('Voor vragen over de club.')).toBeVisible();
+
+  await contactPage.submitButton.click();
+
+  await expect(contactPage.nameInput).toBeFocused();
+  await expect(contactPage.nameInput).toHaveAttribute(
+    'aria-describedby',
+    'name-error',
   );
-}
+  await expect(page.getByText('Vul uw naam in.')).toBeVisible();
+  await expect(page.getByText('Vul uw e-mailadres in.')).toBeVisible();
+  await expect(page.getByText('Vul een onderwerp in.')).toBeVisible();
+  await expect(page.getByText('Vul uw bericht in.')).toBeVisible();
+});
 
-test('contact form shows validation errors for empty submit', async ({
+test('contact form shows invalid email validation message and focuses email', async ({
   page,
 }) => {
   const contactPage = new ContactPage(page);
 
   await contactPage.goto();
+  await contactPage.fillField(contactPage.nameInput, 'Test User');
+  // Valid for native email input, but rejected by app validation (missing dot in domain).
+  await contactPage.fillField(contactPage.emailInput, 'test@localhost');
+  await contactPage.fillField(contactPage.subjectInput, 'Onderwerp');
+  await contactPage.fillField(contactPage.messageInput, 'Een geldig bericht');
+
   await contactPage.submitButton.click();
 
-  await expect(page.getByText('Naam is verplicht')).toBeVisible();
-  await expect(page.getByText('E-mailadres is verplicht')).toBeVisible();
-  await expect(page.getByText('Onderwerp is verplicht')).toBeVisible();
-  await expect(page.getByText('Bericht is verplicht')).toBeVisible();
+  await expect(contactPage.emailInput).toBeFocused();
+  await expect(page.getByText('Vul een geldig e-mailadres in.')).toBeVisible();
 });
 
-test('contact form shows invalid email validation message', async ({
+test('contact category radio group supports keyboard changes without clearing input', async ({
   page,
 }) => {
   const contactPage = new ContactPage(page);
 
   await contactPage.goto();
-  await contactPage.nameInput.fill('Test User');
-  // Valid for native email input, but rejected by app regex (missing dot in domain).
-  await contactPage.emailInput.fill('test@localhost');
-  await contactPage.subjectInput.fill('Onderwerp');
-  await contactPage.messageInput.fill('Een geldig bericht');
+  await contactPage.fillField(contactPage.nameInput, 'Test User');
+  await contactPage.categoryAlgemeen.focus();
+  await page.keyboard.press('ArrowDown');
 
-  await contactPage.submitButton.click();
+  await expect(contactPage.categoryWedstrijdaanvraag).toBeChecked();
+  await expect(contactPage.categoryWedstrijdaanvraag).toBeFocused();
+  await expect(
+    page.getByText(
+      'Wilt u een vriendschappelijke wedstrijd spelen? Vermeld de naam van uw ploeg.',
+    ),
+  ).toBeVisible();
+  await expect(contactPage.nameInput).toHaveValue('Test User');
 
-  await expect(page.getByText('Ongeldig e-mailadres')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(contactPage.categoryWebsite).toBeChecked();
+  await expect(
+    page.getByText('Meld een probleem of geef een suggestie voor de website.'),
+  ).toBeVisible();
+  await expect(contactPage.nameInput).toHaveValue('Test User');
 });
 
-test('contact form shows success message when API responds with 200', async ({
+test('contact form sends selected category, shows status message, and restores Algemeen on 200', async ({
   page,
 }) => {
   const contactPage = new ContactPage(page);
-  await mockTurnstile(page);
 
   await page.route('**/api/contact', async (route) => {
     await route.fulfill({
@@ -78,6 +87,11 @@ test('contact form shows success message when API responds with 200', async ({
 
   await contactPage.goto();
   await contactPage.fillValidForm();
+  await contactPage.categoryWedstrijdaanvraag.check();
+
+  const requestPromise = page.waitForRequest(
+    (req) => req.url().includes('/api/contact') && req.method() === 'POST',
+  );
   const successResponse = page.waitForResponse(
     (response) =>
       response.url().includes('/api/contact') &&
@@ -85,20 +99,22 @@ test('contact form shows success message when API responds with 200', async ({
       response.status() === SUCCESS_STATUS,
   );
   await contactPage.submitButton.click();
-  await successResponse;
+  const [request] = await Promise.all([requestPromise, successResponse]);
 
-  await expect(contactPage.successAlert).toBeVisible();
+  const payload = request.postDataJSON() as { category?: unknown };
+  expect(payload.category).toBe('wedstrijdaanvraag');
+  await expect(contactPage.successStatus).toBeVisible();
   await expect(contactPage.nameInput).toHaveValue('');
   await expect(contactPage.emailInput).toHaveValue('');
   await expect(contactPage.subjectInput).toHaveValue('');
   await expect(contactPage.messageInput).toHaveValue('');
+  await expect(contactPage.categoryAlgemeen).toBeChecked();
 });
 
-test('contact form shows API error message when request fails', async ({
+test('contact form preserves values and category when API request fails', async ({
   page,
 }) => {
   const contactPage = new ContactPage(page);
-  await mockTurnstile(page);
 
   await page.route('**/api/contact', async (route) => {
     await route.fulfill({
@@ -110,6 +126,8 @@ test('contact form shows API error message when request fails', async ({
 
   await contactPage.goto();
   await contactPage.fillValidForm();
+  await contactPage.categoryWebsite.check();
+
   const errorResponse = page.waitForResponse(
     (response) =>
       response.url().includes('/api/contact') &&
@@ -120,4 +138,26 @@ test('contact form shows API error message when request fails', async ({
   await errorResponse;
 
   await expect(contactPage.errorAlert).toBeVisible();
+  await expect(contactPage.nameInput).toHaveValue('Test User');
+  await expect(contactPage.emailInput).toHaveValue('test@example.com');
+  await expect(contactPage.categoryWebsite).toBeChecked();
+  await expect(contactPage.subjectInput).toHaveValue('Vraag over trainingen');
+  await expect(contactPage.messageInput).toHaveValue(
+    'Kunnen jullie trainingsuren delen?',
+  );
+});
+
+test('contact page fits cleanly without horizontal overflow', async ({
+  page,
+}) => {
+  const contactPage = new ContactPage(page);
+
+  await contactPage.goto();
+  await expect(contactPage.heading).toBeVisible();
+  const hasOverflow = await page.evaluate(
+    () =>
+      document.documentElement.scrollWidth > window.innerWidth + 1 ||
+      document.body.scrollWidth > window.innerWidth + 1,
+  );
+  expect(hasOverflow).toBe(false);
 });

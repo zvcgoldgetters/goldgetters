@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ContactFormData } from '@/features/contact/schema';
 import { sendContactEmail } from './mailer';
 
 const SMTP_DEFAULT_PORT = 587;
@@ -7,7 +8,7 @@ const SMTP_TLS_PORT = 465;
 const { createTransportMock, getSmtpPortMock, isSmtpConfiguredMock } =
   vi.hoisted(() => ({
     createTransportMock: vi.fn(),
-    getSmtpPortMock: vi.fn(() => 587),
+    getSmtpPortMock: vi.fn(() => SMTP_DEFAULT_PORT),
     isSmtpConfiguredMock: vi.fn(),
   }));
 
@@ -31,7 +32,8 @@ vi.mock('@/lib/env/server', () => ({
   },
 }));
 
-const sampleData = {
+const sampleData: ContactFormData = {
+  category: 'algemeen',
   email: 'sender@example.test',
   message: 'Hallo <script>alert(1)</script>\nTot ziens & "groet"',
   name: "Jan <O'Connor>",
@@ -123,7 +125,7 @@ describe('sendContactEmail', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('uses TLS on port 465, falls back to smtpUser, and escapes HTML content', async () => {
+  it('uses TLS on port 465, falls back to smtpUser, includes category label, and escapes HTML content', async () => {
     isSmtpConfiguredMock.mockReturnValue(true);
     getSmtpPortMock.mockReturnValue(SMTP_TLS_PORT);
     const sendMail = vi.fn().mockResolvedValue({});
@@ -143,13 +145,51 @@ describe('sendContactEmail', () => {
       expect.objectContaining({
         from: '"Jan &lt;O&#39;Connor&gt;" <club@example.test>',
         replyTo: 'sender@example.test',
-        subject: 'Contactformulier: Vraag & info',
+        subject: 'Contactformulier (Algemeen): Vraag & info',
         to: 'club@example.test',
       }),
     );
-    const sentMail = sendMail.mock.calls[0]?.[0] as { html: string };
+    const sentMail = sendMail.mock.calls[0]?.[0] as {
+      html: string;
+      text: string;
+    };
+    expect(sentMail.text).toContain('Categorie: Algemeen');
+    expect(sentMail.html).toContain('<strong>Categorie:</strong> Algemeen');
     expect(sentMail.html).toContain(
       'Hallo &lt;script&gt;alert(1)&lt;/script&gt;<br>Tot ziens &amp; &quot;groet&quot;',
     );
   });
+
+  it.each([
+    ['wedstrijdaanvraag', 'Wedstrijdaanvraag'],
+    ['website', 'Website'],
+  ] as const)(
+    'includes %s category label without changing recipients',
+    async (category, expectedLabel) => {
+      isSmtpConfiguredMock.mockReturnValue(true);
+      const sendMail = vi.fn().mockResolvedValue({});
+      createTransportMock.mockReturnValue({
+        sendMail,
+        verify: vi.fn().mockResolvedValue(true),
+      });
+
+      await expect(sendContactEmail({ ...sampleData, category })).resolves.toBe(
+        true,
+      );
+      expect(sendMail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subject: `Contactformulier (${expectedLabel}): Vraag & info`,
+          to: 'club@example.test',
+        }),
+      );
+      const sentMail = sendMail.mock.calls[0]?.[0] as {
+        html: string;
+        text: string;
+      };
+      expect(sentMail.text).toContain(`Categorie: ${expectedLabel}`);
+      expect(sentMail.html).toContain(
+        `<strong>Categorie:</strong> ${expectedLabel}`,
+      );
+    },
+  );
 });

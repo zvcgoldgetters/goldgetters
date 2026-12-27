@@ -13,8 +13,8 @@ export const metadata: Metadata = buildPageMetadata({
 
 export default function ContactPage() {
   return (
-    <GoldgettersStage variant="spotlight">
-      <GoldgettersContainer spacing="md">
+    <GoldgettersStage variant="canvas">
+      <GoldgettersContainer width="editorial" spacing="sm">
         <GoldgettersGrid columns="split" gap="xl">
           <ContactIntro />
           <ContactForm />

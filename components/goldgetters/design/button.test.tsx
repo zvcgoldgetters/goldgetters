@@ -234,8 +234,22 @@ describe('GoldgettersButton accessibility', () => {
   it('guards contact stage and sticky header text backgrounds separately', () => {
     const lightTheme = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1];
     const darkTheme = css.match(/\.dark\s*\{([\s\S]*?)\n\}/)?.[1];
-    expect(contactPage).toContain('GoldgettersStage variant="spotlight"');
-    expect(contactIntro).toContain('className="text-gold"');
+    expect(contactPage).toContain('GoldgettersStage variant="canvas"');
+    expect(contactIntro).not.toContain('text-gold');
+    expect(stageSource).toContain('canvas:');
+    expect(stageSource).toContain('bg-[image:var(--brand-stage-canvas)]');
+    expect(lightTheme).toContain(
+      '--brand-stage-canvas: linear-gradient(180deg, #ffffff 0%, #fffbfb 100%);',
+    );
+    expect(contrastRatio('#1c1b1b', '#fffbfb')).toBeGreaterThanOrEqual(
+      REQUIRED_CONTRAST,
+    );
+    expect(darkTheme).toContain(
+      '--brand-stage-canvas: linear-gradient(180deg, #121212 0%, #181715 100%);',
+    );
+    expect(contrastRatio('#f4f0ef', '#181715')).toBeGreaterThanOrEqual(
+      REQUIRED_CONTRAST,
+    );
     expect(stageSource).toContain('spotlight:');
     expect(stageSource).toContain('bg-[image:var(--brand-stage-spotlight)]');
     expect(stageSource).toContain('[background:var(--brand-stage-overlay)]');

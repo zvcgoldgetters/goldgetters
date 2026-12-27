@@ -8,6 +8,8 @@ import {
   type ForwardedRef,
 } from 'react';
 
+type TurnstileSize = 'normal' | 'compact' | 'flexible';
+
 declare global {
   interface Window {
     turnstile?: {
@@ -19,6 +21,7 @@ declare global {
           'error-callback'?: () => void;
           'expired-callback'?: () => void;
           theme?: 'light' | 'dark' | 'auto';
+          size?: TurnstileSize;
         },
       ) => string;
       reset: (widgetId: string) => void;
@@ -31,17 +34,23 @@ export interface TurnstileRef {
   reset: () => void;
 }
 
-interface TurnstileProps {
-  siteKey: string;
+interface TurnstileCallbacks {
   onVerify: (token: string) => void;
   onError?: () => void;
   onExpire?: () => void;
   onReady?: () => void;
   onLoadError?: () => void;
-  theme?: 'light' | 'dark' | 'auto';
 }
 
+interface TurnstileProps extends TurnstileCallbacks {
+  siteKey: string;
+  theme?: 'light' | 'dark' | 'auto';
+  size?: TurnstileSize;
+}
+
+const COMPACT_WIDTH_THRESHOLD_PX = 300;
 const widgetIds = new WeakMap<HTMLDivElement, string>();
+const widgetCallbacks = new WeakMap<HTMLDivElement, TurnstileCallbacks>();
 
 function TurnstileRender(
   {
@@ -52,10 +61,25 @@ function TurnstileRender(
     onReady,
     onLoadError,
     theme = 'auto',
+    size,
   }: TurnstileProps,
   ref: ForwardedRef<TurnstileRef>,
 ) {
   const turnstileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = turnstileRef.current;
+    if (!element) {
+      return;
+    }
+    widgetCallbacks.set(element, {
+      onVerify,
+      onError,
+      onExpire,
+      onReady,
+      onLoadError,
+    });
+  }, [onVerify, onError, onExpire, onReady, onLoadError]);
 
   const getWidgetId = () => {
     const element = turnstileRef.current;
@@ -63,20 +87,6 @@ function TurnstileRender(
       return '';
     }
     return widgetIds.get(element) ?? '';
-  };
-
-  const setWidgetId = (widgetId: string) => {
-    const element = turnstileRef.current;
-    if (element) {
-      widgetIds.set(element, widgetId);
-    }
-  };
-
-  const clearWidgetId = () => {
-    const element = turnstileRef.current;
-    if (element) {
-      widgetIds.delete(element);
-    }
   };
 
   useImperativeHandle(ref, () => ({
@@ -89,73 +99,98 @@ function TurnstileRender(
   }));
 
   useEffect(() => {
-    if (!siteKey) {
+    const container = turnstileRef.current;
+    if (!siteKey || !container) {
       return;
     }
 
     const scriptId = 'cloudflare-turnstile-script';
     const existingScript = document.getElementById(scriptId);
-    const script: HTMLScriptElement | null =
-      existingScript instanceof HTMLScriptElement ? existingScript : null;
+    const activeScript: HTMLScriptElement =
+      existingScript instanceof HTMLScriptElement
+        ? existingScript
+        : document.createElement('script');
+    const createdNewScript = !(existingScript instanceof HTMLScriptElement);
+
+    const lifecycle = new AbortController();
+    const { signal } = lifecycle;
+    const handleLoadError = () => {
+      widgetCallbacks.get(container)?.onLoadError?.();
+    };
 
     const renderWidget = () => {
-      if (turnstileRef.current && window.turnstile) {
-        // If a widget already exists, remove it first (cleanup)
-        const currentWidgetId = getWidgetId();
-        if (currentWidgetId) {
-          window.turnstile.remove(currentWidgetId);
-        }
+      if (window.turnstile) {
+        const resolvedSize: TurnstileSize =
+          size ??
+          (container.clientWidth > 0 &&
+          container.clientWidth < COMPACT_WIDTH_THRESHOLD_PX
+            ? 'compact'
+            : 'normal');
 
-        const widgetId = window.turnstile.render(turnstileRef.current, {
+        const widgetId = window.turnstile.render(container, {
           sitekey: siteKey,
-          callback: onVerify,
-          'error-callback': onError,
-          'expired-callback': onExpire,
+          callback: (token: string) =>
+            signal.aborted
+              ? undefined
+              : widgetCallbacks.get(container)?.onVerify(token),
+          'error-callback': () =>
+            signal.aborted
+              ? undefined
+              : widgetCallbacks.get(container)?.onError?.(),
+          'expired-callback': () =>
+            signal.aborted
+              ? undefined
+              : widgetCallbacks.get(container)?.onExpire?.(),
           theme,
+          size: resolvedSize,
         });
-        setWidgetId(widgetId);
-        onReady?.();
+        widgetIds.set(container, widgetId);
+        widgetCallbacks.get(container)?.onReady?.();
       } else {
-        onLoadError?.();
+        handleLoadError();
       }
     };
 
-    if (!script) {
-      const createdScript = document.createElement('script');
-      createdScript.setAttribute('id', scriptId);
-      createdScript.setAttribute(
+    if (createdNewScript) {
+      activeScript.setAttribute('id', scriptId);
+      activeScript.setAttribute(
         'src',
         'https://challenges.cloudflare.com/turnstile/v0/api.js',
       );
-      createdScript.setAttribute('async', '');
-      createdScript.setAttribute('defer', '');
-      createdScript.addEventListener('load', renderWidget);
-      if (onLoadError) {
-        createdScript.addEventListener('error', onLoadError);
-      }
-      document.body.appendChild(createdScript);
+      activeScript.setAttribute('async', '');
+      activeScript.setAttribute('defer', '');
+      // Keep failure cleanup attached even if every widget has unmounted.
+      activeScript.addEventListener('error', () => activeScript.remove(), {
+        once: true,
+      });
+      activeScript.addEventListener(
+        'load',
+        () => {
+          if (!window.turnstile) {
+            activeScript.remove();
+          }
+        },
+        { once: true },
+      );
+      activeScript.addEventListener('load', renderWidget, { signal });
+      activeScript.addEventListener('error', handleLoadError, { signal });
+      document.body.appendChild(activeScript);
     } else if (window.turnstile) {
-      // If script is already loaded
       renderWidget();
     } else {
-      // Script exists but maybe not fully loaded, add listener
-      script.addEventListener('load', renderWidget);
+      activeScript.addEventListener('load', renderWidget, { signal });
+      activeScript.addEventListener('error', handleLoadError, { signal });
     }
 
     return () => {
-      const widgetId = getWidgetId();
-      if (widgetId && window.turnstile) {
-        window.turnstile.remove(widgetId);
-        clearWidgetId();
-      }
-      if (script) {
-        script.removeEventListener('load', renderWidget);
-        if (onLoadError) {
-          script.removeEventListener('error', onLoadError);
-        }
+      lifecycle.abort();
+      const widgetId = widgetIds.get(container);
+      if (widgetId !== undefined) {
+        widgetIds.delete(container);
+        window.turnstile?.remove(widgetId);
       }
     };
-  }, [siteKey, theme, onVerify, onError, onExpire, onReady, onLoadError]);
+  }, [siteKey, theme, size]);
 
   return <div ref={turnstileRef} />;
 }
