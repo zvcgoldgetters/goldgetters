@@ -1,4 +1,9 @@
 import nodemailer from 'nodemailer';
+import {
+  CONTACT_CATEGORY_LABELS,
+  DEFAULT_CONTACT_CATEGORY,
+  isContactCategory,
+} from '@/lib/contact/categories';
 import { extractSafeSmtpError } from '@/lib/email/safe-error';
 import { serverEnv, isSmtpConfigured } from '@/lib/env/server';
 import type { ContactFormData } from '@/features/contact/schema';
@@ -45,8 +50,13 @@ export async function sendContactEmail(
 
   const contactEmailTo = serverEnv.contactEmailTo || serverEnv.smtpUser;
   const contactEmailFrom = serverEnv.contactEmailFrom || serverEnv.smtpUser;
+  const category = isContactCategory(data.category)
+    ? data.category
+    : DEFAULT_CONTACT_CATEGORY;
+  const categoryLabel = CONTACT_CATEGORY_LABELS[category];
   const safeName = escapeHtml(data.name);
   const safeEmail = escapeHtml(data.email);
+  const safeCategory = escapeHtml(categoryLabel);
   const safeSubject = escapeHtml(data.subject);
   const safeMessage = escapeHtml(data.message).replaceAll('\n', '<br>');
 
@@ -55,9 +65,9 @@ export async function sendContactEmail(
       from: `"${safeName}" <${contactEmailFrom}>`,
       to: contactEmailTo,
       replyTo: data.email,
-      subject: `Contactformulier: ${data.subject}`,
-      text: `Naam: ${data.name}\nE-mail: ${data.email}\nOnderwerp: ${data.subject}\n\nBericht:\n${data.message}`,
-      html: `<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;"><div style="max-width: 600px; margin: 0 auto; padding: 20px;"><h2>Nieuw contactformulier bericht</h2><p><strong>Naam:</strong> ${safeName}</p><p><strong>E-mail:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></p><p><strong>Onderwerp:</strong> ${safeSubject}</p><p><strong>Bericht:</strong><br>${safeMessage}</p></div></body></html>`,
+      subject: `Contactformulier (${categoryLabel}): ${data.subject}`,
+      text: `Naam: ${data.name}\nE-mail: ${data.email}\nCategorie: ${categoryLabel}\nOnderwerp: ${data.subject}\n\nBericht:\n${data.message}`,
+      html: `<!DOCTYPE html><html><body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333;"><div style="max-width: 600px; margin: 0 auto; padding: 20px;"><h2>Nieuw contactformulier bericht</h2><p><strong>Naam:</strong> ${safeName}</p><p><strong>E-mail:</strong> <a href="mailto:${safeEmail}">${safeEmail}</a></p><p><strong>Categorie:</strong> ${safeCategory}</p><p><strong>Onderwerp:</strong> ${safeSubject}</p><p><strong>Bericht:</strong><br>${safeMessage}</p></div></body></html>`,
     });
   } catch (err) {
     console.error('Contact email delivery failed.', extractSafeSmtpError(err));

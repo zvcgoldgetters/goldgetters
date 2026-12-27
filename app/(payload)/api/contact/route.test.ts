@@ -4,6 +4,7 @@ import { POST } from './route';
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_INTERNAL_ERROR = 500;
+const SECOND_CALL = 2;
 
 const { getSecretMock, sendContactEmailMock, verifyTurnstileTokenMock } =
   vi.hoisted(() => ({
@@ -54,6 +55,41 @@ describe('POST /api/contact', () => {
     expect(response.status).toBe(HTTP_BAD_REQUEST);
     await expect(response.json()).resolves.toEqual({
       error: 'Ongeldig e-mailadres',
+    });
+  });
+
+  it('rejects non-allowlisted category values before Turnstile or SMTP', async () => {
+    getSecretMock.mockReturnValue('secret');
+    const response = await POST(
+      makeRequest({ ...validPayload, category: 'sponsoring' }),
+    );
+    expect(response.status).toBe(HTTP_BAD_REQUEST);
+    await expect(response.json()).resolves.toEqual({
+      error: 'Ongeldige categorie',
+    });
+    expect(verifyTurnstileTokenMock).not.toHaveBeenCalled();
+    expect(sendContactEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('defaults omitted category to algemeen and forwards allowlisted categories', async () => {
+    sendContactEmailMock.mockResolvedValue(true);
+
+    const omitted = await POST(makeRequest(validPayload));
+    expect(omitted.status).toBe(HTTP_OK);
+    expect(sendContactEmailMock).toHaveBeenNthCalledWith(1, {
+      ...validPayload,
+      category: 'algemeen',
+      turnstileToken: undefined,
+    });
+
+    const matchRequest = await POST(
+      makeRequest({ ...validPayload, category: 'wedstrijdaanvraag' }),
+    );
+    expect(matchRequest.status).toBe(HTTP_OK);
+    expect(sendContactEmailMock).toHaveBeenNthCalledWith(SECOND_CALL, {
+      ...validPayload,
+      category: 'wedstrijdaanvraag',
+      turnstileToken: undefined,
     });
   });
 

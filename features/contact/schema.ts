@@ -1,6 +1,14 @@
+import {
+  DEFAULT_CONTACT_CATEGORY,
+  isContactCategory,
+  isValidContactEmail,
+  type ContactCategory,
+} from '@/lib/contact/categories';
+
 export interface ContactFormData {
   name: string;
   email: string;
+  category: ContactCategory;
   subject: string;
   message: string;
   turnstileToken?: string;
@@ -11,33 +19,22 @@ export interface ContactValidationResult {
   error?: string;
 }
 
-function isValidEmail(value: string): boolean {
-  if (/\s/.test(value)) {
-    return false;
-  }
-
-  const atIndex = value.indexOf('@');
-  if (atIndex <= 0 || atIndex !== value.lastIndexOf('@')) {
-    return false;
-  }
-
-  const local = value.slice(0, atIndex);
-  const domain = value.slice(atIndex + 1);
-
-  if (!local || !domain || domain.startsWith('.') || domain.endsWith('.')) {
-    return false;
-  }
-
-  if (domain.includes('..')) {
-    return false;
-  }
-
-  const dotIndex = domain.indexOf('.');
-  return dotIndex > 0 && dotIndex < domain.length - 1;
-}
-
 function clean(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
+}
+
+function parseCategory(value: unknown): ContactCategory | null {
+  if (value === undefined || value === null) {
+    return DEFAULT_CONTACT_CATEGORY;
+  }
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const trimmed = value.trim();
+  if (trimmed === '') {
+    return DEFAULT_CONTACT_CATEGORY;
+  }
+  return isContactCategory(trimmed) ? trimmed : null;
 }
 
 export function validateContactPayload(
@@ -48,10 +45,16 @@ export function validateContactPayload(
   }
 
   const source = payload as Record<string, unknown>;
+  const category = parseCategory(source.category);
+
+  if (!category) {
+    return { error: 'Ongeldige categorie' };
+  }
 
   const data: ContactFormData = {
     name: clean(source.name),
     email: clean(source.email),
+    category,
     subject: clean(source.subject),
     message: clean(source.message),
     turnstileToken: clean(source.turnstileToken) || undefined,
@@ -61,7 +64,7 @@ export function validateContactPayload(
     return { error: 'Alle velden zijn verplicht' };
   }
 
-  if (!isValidEmail(data.email)) {
+  if (!isValidContactEmail(data.email)) {
     return { error: 'Ongeldig e-mailadres' };
   }
 

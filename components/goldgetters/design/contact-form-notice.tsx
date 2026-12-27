@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { ShieldCheck } from 'lucide-react';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 
 export function ContactFormNotice({ children }: { children: ReactNode }) {
   return (
-    <Alert className="rounded-xl border-border bg-brand-surface-warm text-brand-copy [&>svg]:text-brand-gold-ink">
-      <ShieldCheck aria-hidden="true" />
-      <AlertDescription>{children}</AlertDescription>
-    </Alert>
+    <p className="flex items-start gap-2 text-sm leading-6 text-brand-muted">
+      <ShieldCheck
+        aria-hidden="true"
+        className="mt-1 size-4 shrink-0 text-brand-gold-ink"
+      />
+      <span>{children}</span>
+    </p>
   );
 }
