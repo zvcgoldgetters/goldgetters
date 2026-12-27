@@ -70,16 +70,24 @@ describe('GoldgettersHeader', () => {
     ).toBe('Statistieken');
 
     const toggle = screen.getByRole('button', { name: 'Open menu' });
+    expect(toggle.className).toContain('duration-150');
+    expect(toggle.className).toContain('ease-state-change');
+    expect(toggle.className).toContain('motion-reduce:transition-none');
     fireEvent.click(toggle);
 
     const mobileNav = screen.getByRole('navigation', {
       name: 'Mobiele navigatie',
     });
-    expect(mobileNav.querySelectorAll('a')).toHaveLength(2);
+    expect(mobileNav.className).toContain('motion-surface-enter');
+    const mobileLinks = mobileNav.querySelectorAll('a');
+    expect(mobileLinks).toHaveLength(2);
+    mobileLinks[0].focus();
+    expect(document.activeElement).toBe(mobileLinks[0]);
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(mobileLinks[0], { key: 'Escape' });
     expect(
       screen.queryByRole('navigation', { name: 'Mobiele navigatie' }),
     ).toBeNull();
+    expect(document.activeElement).toBe(toggle);
   });
 });

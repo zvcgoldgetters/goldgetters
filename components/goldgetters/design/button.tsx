@@ -15,10 +15,9 @@ type GoldgettersButtonProps = Omit<
 const toneClasses: Record<GoldgettersButtonTone, string> = {
   brand: [
     'rounded-full',
-    'bg-brand-button text-brand-button-foreground [background-image:var(--brand-gradient)] [background-position:0%_50%] [background-size:180%] hover:bg-brand-button/90 hover:[background-position:100%_50%]',
+    'bg-brand-button text-brand-button-foreground [background-image:var(--brand-gradient)] [background-position:0%_50%] [background-size:180%] hover:bg-brand-button/90',
     'shadow-brand',
-    'transition-[transform,background-position,box-shadow] duration-200 ease-out',
-    'hover:-translate-y-px motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:[background-position:0%_50%]',
+    'transition-[color,background-color,border-color,box-shadow] duration-150 ease-state-change motion-reduce:transition-none',
     'hover:shadow-brand-hover',
     'disabled:opacity-100',
     'focus-visible:outline-none',
@@ -26,14 +25,14 @@ const toneClasses: Record<GoldgettersButtonTone, string> = {
     'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
   ].join(' '),
   primary:
-    'inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 text-sm font-normal text-primary-foreground shadow-none transition-colors duration-150 ease-out hover:bg-brand-copy dark:hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
+    'inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 text-sm font-normal text-primary-foreground shadow-none transition-[color,background-color,border-color,opacity] duration-150 ease-state-change hover:bg-brand-copy dark:hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
   control:
-    'inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-border bg-brand-surface px-4 py-2 text-sm font-medium text-brand-ink transition-colors duration-150 ease-out hover:border-brand-outline hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+    'inline-flex min-h-10 items-center justify-center rounded-lg border border-brand-border bg-brand-surface px-4 py-2 text-sm font-medium text-brand-ink transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
   secondary:
-    'inline-flex items-center justify-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-6 py-2 text-sm font-normal text-brand-ink shadow-none transition-colors duration-150 ease-out hover:bg-brand-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
-  icon: 'inline-flex size-8 items-center justify-center rounded-lg border border-brand-border bg-brand-surface p-0 text-brand-ink shadow-none transition-colors duration-150 ease-out hover:bg-brand-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
+    'inline-flex items-center justify-center gap-2 rounded-lg border border-brand-border bg-brand-surface px-6 py-2 text-sm font-normal text-brand-ink shadow-none transition-colors duration-150 ease-state-change hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
+  icon: 'inline-flex size-8 items-center justify-center rounded-lg border border-brand-border bg-brand-surface p-0 text-brand-ink shadow-none transition-colors duration-150 ease-state-change hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40',
   photo:
-    'group block h-auto w-full cursor-pointer overflow-hidden rounded-lg border border-brand-border bg-brand-surface-subtle p-0 text-left transition-colors duration-150 ease-out hover:border-brand-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+    'group block h-auto w-full cursor-pointer overflow-hidden rounded-lg border border-brand-border bg-brand-surface-subtle p-0 text-left transition-colors duration-150 ease-state-change hover:border-brand-outline motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 };
 
 export function GoldgettersButton({

@@ -53,9 +53,18 @@ describe('AlbumsIndex', () => {
     expect(
       screen.getByRole('link', { name: 'Open album' }).getAttribute('href'),
     ).toBe('/fotos/clubfeest-2025-2');
-    expect(
-      screen.getByRole('tab', { name: 'Alle seizoenen (2)' }),
-    ).toBeTruthy();
+    const allSeasonsTab = screen.getByRole('tab', {
+      name: 'Alle seizoenen (2)',
+    });
+    expect(allSeasonsTab).toBeTruthy();
+    expect(allSeasonsTab.className).toContain('ease-state-change');
+    expect(allSeasonsTab.className).toContain('motion-reduce:transition-none');
+
+    const featuredCard = screen
+      .getByRole('link', { name: 'Bekijk album' })
+      .closest('[data-slot="card"]');
+    expect(featuredCard?.className).toContain('hover:border-brand-outline');
+    expect(featuredCard?.className).toContain('motion-reduce:transition-none');
   });
 
   it('renders empty state when no albums are published', () => {

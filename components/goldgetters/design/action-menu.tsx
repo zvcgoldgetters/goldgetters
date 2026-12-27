@@ -8,6 +8,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
 export function IntroWithActionRow({ children }: { children: ReactNode }) {
   return (
@@ -30,10 +31,11 @@ export function ActionMenuRoot({
 
 export function ActionMenuTrigger({
   children,
+  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuTrigger>) {
   return (
-    <DropdownMenuTrigger asChild {...props}>
+    <DropdownMenuTrigger asChild className={cn('group', className)} {...props}>
       {children}
     </DropdownMenuTrigger>
   );
@@ -44,17 +46,25 @@ export function ActionMenuChevron() {
     <ChevronDown
       size={14}
       aria-hidden="true"
-      className="transition-transform group-data-[state=open]:rotate-180"
+      className="transition-transform duration-150 ease-state-change group-data-[state=open]:rotate-180 motion-reduce:transition-none"
     />
   );
 }
 
 export function ActionMenuPanel({
   children,
+  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuContent>) {
   return (
-    <DropdownMenuContent align="end" {...props}>
+    <DropdownMenuContent
+      align="end"
+      className={cn(
+        'data-[state=open]:animate-none data-[state=open]:motion-surface-enter',
+        className,
+      )}
+      {...props}
+    >
       {children}
     </DropdownMenuContent>
   );
@@ -62,10 +72,18 @@ export function ActionMenuPanel({
 
 export function ActionMenuItem({
   children,
+  className,
   ...props
 }: React.ComponentProps<typeof DropdownMenuItem>) {
   return (
-    <DropdownMenuItem asChild {...props}>
+    <DropdownMenuItem
+      asChild
+      className={cn(
+        'duration-150 ease-state-change motion-reduce:transition-none',
+        className,
+      )}
+      {...props}
+    >
       {children}
     </DropdownMenuItem>
   );
