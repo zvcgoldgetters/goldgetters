@@ -30,6 +30,7 @@ const makePlayer = (
     clubRole:
       'captain' | 'chairman' | 'secretary' | 'webmaster' | 'player' | null;
     licenseStatus: 'player' | 'none' | null;
+    joinedAt: string | null;
     joinedYear: number | null;
     age: number | null;
     photo: {
@@ -438,6 +439,62 @@ describe('TeamRoster', () => {
     expect(screen.queryByText('Uitrusting')).toBeNull();
     expect(screen.queryByText('ZVC')).toBeNull();
     expect(screen.queryByText('KIT')).toBeNull();
+  });
+
+  it('allows long core player names and metadata to wrap inside narrower editorial cards', () => {
+    const monthsAgo = 11;
+    const now = new Date();
+    const elevenMonthsAgo = new Date(
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - monthsAgo, 1),
+    ).toISOString();
+    const corePlayers = [
+      makePlayer({
+        id: 101,
+        name: 'Pieter-Jan De Smet',
+        initials: 'PS',
+        shirtNumber: 7,
+        position: 'outfield',
+        joinedAt: elevenMonthsAgo,
+        joinedYear: new Date(elevenMonthsAgo).getUTCFullYear(),
+      }),
+      makePlayer({
+        id: 102,
+        name: 'Maximiliaan Van der Velde',
+        initials: 'MV',
+        shirtNumber: 10,
+        position: 'outfield',
+        clubRole: 'captain',
+        joinedAt: elevenMonthsAgo,
+        joinedYear: new Date(elevenMonthsAgo).getUTCFullYear(),
+      }),
+    ];
+
+    render(
+      <TeamRoster
+        roster={{
+          hero: null,
+          corePlayers,
+          reservePlayers: [],
+        }}
+      />,
+    );
+
+    ['Pieter-Jan De Smet', 'Maximiliaan Van der Velde'].forEach((name) => {
+      const heading = screen.getByRole('heading', { level: 3, name });
+      expect(heading.className).not.toContain('truncate');
+      expect(heading.className).toContain('break-words');
+      expect(heading.className).toContain('min-w-0');
+      expect(heading.className).toContain('max-w-full');
+
+      const card = heading.closest('[data-slot="card"]');
+      expect(card).toBeTruthy();
+      const position = within(card as HTMLElement).getByText('Veldspeler');
+      const tenure = within(card as HTMLElement).getByText(/11 maanden lid/);
+      const metaRow = position.parentElement;
+      expect(metaRow).toBe(tenure.parentElement?.parentElement);
+      expect(metaRow?.className).toContain('flex-wrap');
+      expect(metaRow?.className).toContain('justify-between');
+    });
   });
 
   it('renders an empty state when no core or reserve players exist', () => {
