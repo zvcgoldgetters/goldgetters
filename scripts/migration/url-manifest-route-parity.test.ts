@@ -1,0 +1,63 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { expect, it } from 'vitest';
+import nextConfig from '../../next.config';
+
+const APPROVED_MAPPINGS = [
+  ['/drupal', '/'],
+  ['/drupal/calendar/ical/calendar.ics', '/wedstrijden/kalender.ics'],
+  ['/drupal/contact', '/contact'],
+  ['/drupal/contact/algemeen', '/contact'],
+  ['/drupal/fotos', '/fotos'],
+  ['/drupal/nieuws', '/nieuws'],
+  ['/drupal/wedstrijden', '/wedstrijden'],
+  ['/calendar/ical/calendar.ics', '/wedstrijden/kalender.ics'],
+  ['/ical/wedstrijden.ics', '/wedstrijden/kalender.ics'],
+] as const;
+
+it('matches generated legacy manifest paths to approved permanent redirects', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'goldgetters-url-manifest-'));
+  try {
+    const sql = join(directory, 'synthetic.sql.gz');
+    const crawl = join(directory, 'synthetic-crawl.json');
+    const output = join(directory, 'legacy-url-manifest.json');
+    writeFileSync(sql, gzipSync(''));
+    writeFileSync(
+      crawl,
+      JSON.stringify({
+        urls: APPROVED_MAPPINGS.map(([path]) => ({ path })),
+      }),
+    );
+    execFileSync('python3', [
+      '-B',
+      'scripts/migration/url_manifest.py',
+      '--sql',
+      sql,
+      '--crawl',
+      crawl,
+      '--output',
+      output,
+    ]);
+
+    const manifest: unknown = JSON.parse(readFileSync(output, 'utf8'));
+    expect(manifest).toMatchObject({
+      entries: APPROVED_MAPPINGS.map(([path]) => path)
+        .toSorted()
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- Match the Python manifest JSON keys.
+        .map((path) => ({ legacy_path: path, query_parameters: [] })),
+    });
+
+    const redirects = await nextConfig.redirects?.();
+    APPROVED_MAPPINGS.forEach(([source, destination]) => {
+      expect(
+        redirects?.filter((redirect) => redirect.source === source),
+        source,
+      ).toEqual([expect.objectContaining({ destination, permanent: true })]);
+    });
+  } finally {
+    rmSync(directory, { force: true, recursive: true });
+  }
+});
