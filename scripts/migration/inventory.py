@@ -90,6 +90,14 @@ def is_relevant(name: str) -> bool:
     return name in RELEVANT_EXACT or name.startswith(RELEVANT_PREFIXES)
 
 
+# mysqldump toggles index maintenance around inserts. These directives
+# affect restore performance, but do not change the rows or their schema.
+MYSQLDUMP_KEY_TOGGLE_RE = re.compile(
+    r"!\d{5,6}\s+ALTER\s+TABLE\s+`(?:[^`]|``)+`\s+(?:DISABLE|ENABLE)\s+KEYS\s*",
+    re.IGNORECASE,
+)
+
+
 def sql_statements(dump: str) -> Iterable[str]:
     """Yield comment-free SQL statements while preserving quoted semicolons."""
     statement: list[str] = []
@@ -113,10 +121,14 @@ def sql_statements(dump: str) -> Iterable[str]:
         if block_comment:
             if character == "*" and following == "/":
                 body = "".join(block_body)
-                if body.startswith("!") and re.search(
-                    r"\b(?:INSERT|REPLACE|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|LOAD)\b",
-                    body,
-                    re.IGNORECASE,
+                if (
+                    body.startswith("!")
+                    and not MYSQLDUMP_KEY_TOGGLE_RE.fullmatch(body)
+                    and re.search(
+                        r"\b(?:INSERT|REPLACE|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|LOAD)\b",
+                        body,
+                        re.IGNORECASE,
+                    )
                 ):
                     raise ValueError("Executable SQL comment contains unsupported statements")
                 statement.extend("\n" if char in "\r\n" else " " for char in body)
