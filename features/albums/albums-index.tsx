@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight, Images } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
@@ -11,7 +11,11 @@ import {
   GoldgettersCardContent,
   GoldgettersCardFooter,
 } from '@/components/goldgetters/design/card';
-import { FilterTabs } from '@/components/goldgetters/design/filter-tabs';
+import {
+  FilterTabPanel,
+  FilterTabs,
+  getFilterTabId,
+} from '@/components/goldgetters/design/filter-tabs';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
   BodyText,
@@ -46,6 +50,8 @@ function formatAlbumCount(count: number): string {
 
 export function AlbumsIndex({ result }: AlbumsIndexProps) {
   const [selectedSeason, setSelectedSeason] = useState<string>(ALL_SEASONS);
+  const filterIdPrefix = useId();
+  const filterPanelId = `${filterIdPrefix}-panel`;
 
   const seasons = useMemo(
     () =>
@@ -161,6 +167,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                 <GoldgettersToolbar>
                   <FilterTabs
                     ariaLabel="Filter albums op seizoen"
+                    idPrefix={filterIdPrefix}
                     options={[
                       {
                         value: ALL_SEASONS,
@@ -176,6 +183,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                         };
                       }),
                     ]}
+                    panelId={filterPanelId}
                     value={selectedSeason}
                     onValueChange={setSelectedSeason}
                   />
@@ -185,69 +193,84 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                 </GoldgettersToolbar>
               ) : null}
 
-              <GoldgettersGrid columns="three" gap="lg">
-                {gridAlbums.map((album) => {
-                  const dateLabel = formatDate(album.eventDate, {
-                    dateStyle: 'long',
-                  });
-                  const isLatestSeason =
-                    album.seasonLabel !== null &&
-                    album.seasonLabel === latestSeason;
+              {(() => {
+                const albumGrid = (
+                  <GoldgettersGrid columns="three" gap="lg">
+                    {gridAlbums.map((album) => {
+                      const dateLabel = formatDate(album.eventDate, {
+                        dateStyle: 'long',
+                      });
+                      const isLatestSeason =
+                        album.seasonLabel !== null &&
+                        album.seasonLabel === latestSeason;
 
-                  return (
-                    <article key={album.id}>
-                      <GoldgettersCard variant="outlined">
-                        <Link
-                          href={`/fotos/${album.slug}`}
-                          aria-label={`Open album ${album.title}`}
-                        >
-                          <MediaFrame
-                            variant="video"
-                            image={album.coverImage}
-                            fallbackLabel="ZVC"
-                          />
-                        </Link>
-                        <GoldgettersCardBody>
-                          <GoldgettersToolbarGroup>
-                            {album.seasonLabel ? (
-                              <GoldgettersBadge
-                                tone={isLatestSeason ? 'gold' : 'subtle'}
-                              >
-                                {album.seasonLabel}
-                              </GoldgettersBadge>
-                            ) : null}
-                            {dateLabel && album.eventDate ? (
-                              <MonoText>
-                                <time dateTime={album.eventDate}>
-                                  {dateLabel}
-                                </time>
-                              </MonoText>
-                            ) : null}
-                          </GoldgettersToolbarGroup>
-                          <DisplayTitle asChild size="panel">
-                            <h3>
-                              <Link href={`/fotos/${album.slug}`}>
-                                {album.title}
-                              </Link>
-                            </h3>
-                          </DisplayTitle>
-                          <GoldgettersCardFooter>
-                            <MonoText>
-                              {formatPhotoCount(album.photoCount)}
-                            </MonoText>
-                            <InlineActionLink asChild>
-                              <Link href={`/fotos/${album.slug}`}>
-                                Open album
-                                <ArrowRight size={14} aria-hidden="true" />
-                              </Link>
-                            </InlineActionLink>
-                          </GoldgettersCardFooter>
-                        </GoldgettersCardBody>
-                      </GoldgettersCard>
-                    </article>
-                  );
-                })}
-              </GoldgettersGrid>
+                      return (
+                        <article key={album.id}>
+                          <GoldgettersCard variant="outlined">
+                            <Link
+                              href={`/fotos/${album.slug}`}
+                              aria-label={`Open album ${album.title}`}
+                            >
+                              <MediaFrame
+                                variant="video"
+                                image={album.coverImage}
+                                fallbackLabel="ZVC"
+                              />
+                            </Link>
+                            <GoldgettersCardBody>
+                              <GoldgettersToolbarGroup>
+                                {album.seasonLabel ? (
+                                  <GoldgettersBadge
+                                    tone={isLatestSeason ? 'gold' : 'subtle'}
+                                  >
+                                    {album.seasonLabel}
+                                  </GoldgettersBadge>
+                                ) : null}
+                                {dateLabel && album.eventDate ? (
+                                  <MonoText>
+                                    <time dateTime={album.eventDate}>
+                                      {dateLabel}
+                                    </time>
+                                  </MonoText>
+                                ) : null}
+                              </GoldgettersToolbarGroup>
+                              <DisplayTitle asChild size="panel">
+                                <h3>
+                                  <Link href={`/fotos/${album.slug}`}>
+                                    {album.title}
+                                  </Link>
+                                </h3>
+                              </DisplayTitle>
+                              <GoldgettersCardFooter>
+                                <MonoText>
+                                  {formatPhotoCount(album.photoCount)}
+                                </MonoText>
+                                <InlineActionLink asChild>
+                                  <Link href={`/fotos/${album.slug}`}>
+                                    Open album
+                                    <ArrowRight size={14} aria-hidden="true" />
+                                  </Link>
+                                </InlineActionLink>
+                              </GoldgettersCardFooter>
+                            </GoldgettersCardBody>
+                          </GoldgettersCard>
+                        </article>
+                      );
+                    })}
+                  </GoldgettersGrid>
+                );
+
+                return seasons.length > 1 ? (
+                  <FilterTabPanel
+                    id={filterPanelId}
+                    labelledBy={getFilterTabId(filterIdPrefix, selectedSeason)}
+                  >
+                    {albumGrid}
+                  </FilterTabPanel>
+                ) : (
+                  albumGrid
+                );
+              })()}
 
               {result.totalPages > 1 ? (
                 <nav aria-label="Paginatie fotoalbums">

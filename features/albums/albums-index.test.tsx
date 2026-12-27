@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AlbumsIndex } from './albums-index';
 import type { PublishedAlbumPage } from './data';
@@ -59,6 +59,19 @@ describe('AlbumsIndex', () => {
     expect(allSeasonsTab).toBeTruthy();
     expect(allSeasonsTab.className).toContain('ease-state-change');
     expect(allSeasonsTab.className).toContain('motion-reduce:transition-none');
+    const seasonTabs = screen.getAllByRole('tab');
+    const tabPanel = screen.getByRole('tabpanel');
+    expect(tabPanel.getAttribute('aria-labelledby')).toBe(allSeasonsTab.id);
+    seasonTabs.forEach((tab) => {
+      expect(tab.getAttribute('aria-controls')).toBe(tabPanel.id);
+    });
+    const seasonTab = screen.getByRole('tab', { name: '2025-2026 (1)' });
+    fireEvent.mouseDown(seasonTab);
+    fireEvent.click(seasonTab);
+    expect(tabPanel.getAttribute('aria-labelledby')).toBe(seasonTab.id);
+    fireEvent.mouseDown(allSeasonsTab);
+    fireEvent.click(allSeasonsTab);
+    expect(tabPanel.getAttribute('aria-labelledby')).toBe(allSeasonsTab.id);
 
     const featuredCard = screen
       .getByRole('link', { name: 'Bekijk album' })
@@ -85,5 +98,21 @@ describe('AlbumsIndex', () => {
     expect(
       screen.getByText('Er zijn nog geen fotoalbums gepubliceerd.'),
     ).toBeTruthy();
+  });
+
+  it('omits filter tabs and tabpanel role when only one season exists', () => {
+    render(
+      <AlbumsIndex
+        result={{
+          ...populatedPage,
+          albums: [populatedPage.albums[0]],
+          totalAlbums: 1,
+          totalPhotos: 12,
+        }}
+      />,
+    );
+
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
   });
 });

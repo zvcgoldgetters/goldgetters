@@ -169,11 +169,21 @@ describe('TeamRoster', () => {
       }),
     ).toBeTruthy();
 
+    const reserveTabs = within(reserveRegion).getAllByRole('tab');
+    const reservePanel = within(reserveRegion).getByRole('tabpanel');
+    expect(reservePanel.getAttribute('tabindex')).toBe('0');
+    const allTab = within(reserveRegion).getByRole('tab', { name: 'Alle' });
+    expect(reservePanel.getAttribute('aria-labelledby')).toBe(allTab.id);
+    reserveTabs.forEach((tab) => {
+      expect(tab.getAttribute('aria-controls')).toBe(reservePanel.id);
+    });
+
     const goalkeeperTab = within(reserveRegion).getByRole('tab', {
       name: 'Doelman',
     });
     fireEvent.mouseDown(goalkeeperTab);
     fireEvent.click(goalkeeperTab);
+    expect(reservePanel.getAttribute('aria-labelledby')).toBe(goalkeeperTab.id);
     expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
     expect(within(reserveRegion).queryByText('Reserve Veld')).toBeNull();
   });
@@ -308,6 +318,13 @@ describe('TeamRoster', () => {
     fireEvent.click(allTab);
     expect(within(reserveRegion).getByText('Reserve Onbekend')).toBeTruthy();
     expect(within(reserveRegion).getByText('Reserve Doelman')).toBeTruthy();
+
+    const unknownRow = within(reserveRegion)
+      .getByText('Reserve Onbekend')
+      .closest('tr');
+    expect(unknownRow).toBeTruthy();
+    expect(unknownRow?.querySelector('span.sm\\:hidden')).toBeNull();
+    expect(unknownRow?.querySelectorAll('td')[1]?.textContent).toBe('—');
   });
 
   it('renders only present hero media slots without placeholder boxes', () => {

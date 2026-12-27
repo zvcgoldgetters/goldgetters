@@ -33,10 +33,44 @@ test('wrapped season tabs contain both rows and filter albums by keyboard at 320
     bounds.railBottom,
   );
 
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toBeVisible();
+
+  const initialAria = await page.evaluate(() => {
+    const tabElements = [...document.querySelectorAll('[role="tab"]')];
+    const panels = [...document.querySelectorAll('[role="tabpanel"]')];
+    const active = tabElements.find(
+      (el) => el.getAttribute('aria-selected') === 'true',
+    );
+    return {
+      panelCount: panels.length,
+      allControlsValid: tabElements.every((el) => {
+        const controlsId = el.getAttribute('aria-controls');
+        if (!controlsId) {
+          return false;
+        }
+        const matches = document.querySelectorAll(`#${CSS.escape(controlsId)}`);
+        return (
+          matches.length === 1 && matches[0].getAttribute('role') === 'tabpanel'
+        );
+      }),
+      panelLabelMatchesActive:
+        Boolean(active?.id) &&
+        panels[0]?.getAttribute('aria-labelledby') === active?.id,
+    };
+  });
+  expect(initialAria).toEqual({
+    panelCount: 1,
+    allControlsValid: true,
+    panelLabelMatchesActive: true,
+  });
+
   await tabs.first().press('ArrowRight');
-  await expect(
-    rail.getByRole('tab', { name: '2025-2026 (1)' }),
-  ).toHaveAttribute('aria-selected', 'true');
+  const nextTab = rail.getByRole('tab', { name: '2025-2026 (1)' });
+  await expect(nextTab).toHaveAttribute('aria-selected', 'true');
+  const nextTabId = await nextTab.getAttribute('id');
+  expect(nextTabId).toBeTruthy();
+  await expect(panel).toHaveAttribute('aria-labelledby', nextTabId ?? '');
   await expect(
     page.getByText('1 album getoond', { exact: true }),
   ).toBeVisible();

@@ -61,6 +61,33 @@ try {
       _status: 'published',
     },
   });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Keeper',
+      status: 'reserve',
+      position: 'goalkeeper',
+      joinedAt: '2020-01-01',
+    },
+  });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Outfield',
+      status: 'reserve',
+      position: 'outfield',
+      joinedAt: '2023-01-01',
+    },
+  });
+  await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Very Long Outfield Player',
+      status: 'reserve',
+      position: 'outfield',
+      joinedAt: '2019-01-01',
+    },
+  });
 } finally {
   await payload.destroy();
 }

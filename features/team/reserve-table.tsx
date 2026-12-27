@@ -1,12 +1,21 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
+  FilterTabPanel,
   FilterTabs,
+  getFilterTabId,
   type FilterTabOption,
 } from '@/components/goldgetters/design/filter-tabs';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
-import { TenureProgressBar } from '@/components/goldgetters/design/roster-card';
+import {
+  ReserveDesktopPositionCell,
+  ReserveDesktopPositionHead,
+  ReserveMobilePosition,
+  ReservePlayerCell,
+  ReserveTenureCell,
+  TenureProgressBar,
+} from '@/components/goldgetters/design/roster-card';
 import {
   BodyText,
   DisplayTitle,
@@ -18,7 +27,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   Table,
   TableBody,
-  TableCell,
   TableHead,
   TableHeader,
   TableRow,
@@ -49,6 +57,8 @@ export function ReserveTable({
   longestTenure: number;
 }) {
   const [filter, setFilter] = useState<PositionFilter>('all');
+  const filterIdPrefix = useId();
+  const filterPanelId = `${filterIdPrefix}-panel`;
 
   const filtered =
     filter === 'all'
@@ -68,82 +78,103 @@ export function ReserveTable({
 
           <FilterTabs
             ariaLabel="Filter aanvullende selectie op positie"
+            idPrefix={filterIdPrefix}
             onValueChange={setFilter}
             options={FILTER_OPTIONS}
+            panelId={filterPanelId}
             value={filter}
           />
         </GoldgettersToolbar>
 
-        {filtered.length === 0 ? (
-          <BodyText size="base" tone="muted">
-            Geen spelers gevonden.
-          </BodyText>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Speler</TableHead>
-                <TableHead>Positie</TableHead>
-                <TableHead>Lid sinds</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filtered.map((player) => {
-                const tenure =
-                  player.joinedYear !== null
-                    ? Math.max(0, currentYear - player.joinedYear)
+        <FilterTabPanel
+          focusable
+          id={filterPanelId}
+          labelledBy={getFilterTabId(filterIdPrefix, filter)}
+        >
+          {filtered.length === 0 ? (
+            <BodyText size="base" tone="muted">
+              Geen spelers gevonden.
+            </BodyText>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Speler</TableHead>
+                  <ReserveDesktopPositionHead>
+                    Positie
+                  </ReserveDesktopPositionHead>
+                  <TableHead>Lid sinds</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filtered.map((player) => {
+                  const positionLabel = player.position
+                    ? POSITION_LABELS[player.position]
                     : null;
-                const tenureLabel = formatElapsedDuration(player, currentYear);
-                return (
-                  <TableRow key={String(player.id)}>
-                    <TableCell>
-                      <GoldgettersGrid
-                        columns="leadingAuto"
-                        align="center"
-                        gap="sm"
-                      >
-                        <MediaFrame
-                          fallbackLabel={player.initials}
-                          image={player.photo}
-                          sizes="36px"
-                          variant="avatar"
-                        />
-                        <BodyText size="detail">{player.name}</BodyText>
-                      </GoldgettersGrid>
-                    </TableCell>
-                    <TableCell>
-                      <BodyText size="detail" tone="muted">
-                        {player.position
-                          ? POSITION_LABELS[player.position]
-                          : '—'}
-                      </BodyText>
-                    </TableCell>
-                    <TableCell>
-                      {player.joinedYear !== null &&
-                      tenure !== null &&
-                      tenureLabel !== null ? (
-                        <GoldgettersStack gap="sm">
-                          <BodyText size="detail" tone="muted">
-                            {tenureLabel}
-                          </BodyText>
-                          <TenureProgressBar
-                            label={`${player.name}: ${tenureLabel} lid sinds ${player.joinedYear}`}
-                            max={Math.max(longestTenure, 1)}
-                            value={tenure}
+                  const tenure =
+                    player.joinedYear !== null
+                      ? Math.max(0, currentYear - player.joinedYear)
+                      : null;
+                  const tenureLabel = formatElapsedDuration(
+                    player,
+                    currentYear,
+                  );
+                  return (
+                    <TableRow key={String(player.id)}>
+                      <ReservePlayerCell>
+                        <GoldgettersGrid
+                          columns="leadingAuto"
+                          align="center"
+                          gap="sm"
+                        >
+                          <MediaFrame
+                            fallbackLabel={player.initials}
+                            image={player.photo}
+                            sizes="36px"
+                            variant="avatar"
                           />
-                        </GoldgettersStack>
-                      ) : (
+                          <div>
+                            <BodyText size="detail">{player.name}</BodyText>
+                            {positionLabel ? (
+                              <ReserveMobilePosition>
+                                {positionLabel}
+                              </ReserveMobilePosition>
+                            ) : null}
+                          </div>
+                        </GoldgettersGrid>
+                      </ReservePlayerCell>
+                      <ReserveDesktopPositionCell>
                         <BodyText size="detail" tone="muted">
-                          —
+                          {positionLabel ?? '—'}
                         </BodyText>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
+                      </ReserveDesktopPositionCell>
+                      <ReserveTenureCell>
+                        {player.joinedYear !== null &&
+                        tenure !== null &&
+                        tenureLabel !== null ? (
+                          <GoldgettersStack gap="sm">
+                            <BodyText size="detail" tone="muted">
+                              {tenureLabel}
+                            </BodyText>
+                            <TenureProgressBar
+                              label={`${player.name}: ${tenureLabel} lid sinds ${player.joinedYear}`}
+                              max={Math.max(longestTenure, 1)}
+                              value={tenure}
+                            />
+                          </GoldgettersStack>
+                        ) : (
+                          <BodyText size="detail" tone="muted">
+                            —
+                          </BodyText>
+                        )}
+                      </ReserveTenureCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </FilterTabPanel>
       </GoldgettersStack>
     </section>
   );
