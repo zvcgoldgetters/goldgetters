@@ -14,7 +14,6 @@ export type PublicPlayerStatus = Extract<
 >;
 export type PublicPlayerPosition = NonNullable<Player['position']>;
 export type PublicClubRole = NonNullable<Player['clubRole']>;
-export type PublicLicenseStatus = NonNullable<Player['licenseStatus']>;
 
 export type PublicMediaImage = {
   src: string;
@@ -33,7 +32,6 @@ export type PublicTeamPlayer = {
   photo: PublicMediaImage | null;
   position: PublicPlayerPosition | null;
   clubRole: PublicClubRole | null;
-  licenseStatus: PublicLicenseStatus | null;
   joinedYear: number | null;
   joinedAt?: string | null;
 };
@@ -93,7 +91,6 @@ async function findPublicTeamRosterDirect(
         photo: true,
         position: true,
         clubRole: true,
-        licenseStatus: true,
         joinedAt: true,
       },
       depth: 1,
@@ -160,7 +157,6 @@ async function findPublicTeamRosterDirect(
           photo: normalizePublicImage(doc.photo, name),
           position: doc.position ?? null,
           clubRole: doc.clubRole ?? null,
-          licenseStatus: doc.licenseStatus ?? null,
           joinedYear: getUtcYear(doc.joinedAt),
           joinedAt: typeof doc.joinedAt === 'string' ? doc.joinedAt : null,
         },
@@ -214,7 +210,8 @@ async function findPublicTeamRosterDirect(
 
 const getCachedPublicTeamRoster = unstable_cache(
   async (): Promise<TeamRosterData> => findPublicTeamRosterDirect(),
-  ['public-team-roster'],
+  // Version the key when private fields are removed from the cached projection.
+  ['public-team-roster-v2'],
   {
     tags: [TEAM_CACHE_TAG],
     revalidate: 3600,

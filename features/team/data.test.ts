@@ -1,6 +1,31 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findPublicTeamRoster } from './data';
 
+const { readLegacyRoster, findCachedRoster } = vi.hoisted(() => ({
+  readLegacyRoster: vi.fn(),
+  findCachedRoster: vi.fn(),
+}));
+
+vi.mock('next/cache', () => ({
+  ['unstable_cache']: (load: () => Promise<unknown>, keys: string[]) => {
+    const readFreshRoster = vi.fn<() => Promise<unknown>>();
+    readFreshRoster.mockImplementationOnce(async () => {
+      const roster = await load();
+      readFreshRoster.mockResolvedValue(roster);
+      return roster;
+    });
+    return keys.includes('public-team-roster')
+      ? readLegacyRoster
+      : readFreshRoster;
+  },
+}));
+
+vi.mock('payload', () => ({
+  getPayload: vi.fn(() => ({ find: findCachedRoster })),
+}));
+
+vi.mock('@/payload.config', () => ({ default: {} }));
+
 const EXPECTED_FIND_CALLS_WITH_RETRY = 2;
 
 describe('findPublicTeamRoster unit behavior', () => {
@@ -93,23 +118,53 @@ describe('findPublicTeamRoster unit behavior', () => {
     expect(query).toHaveProperty('select');
     const select: unknown = (query as { select: unknown }).select;
     expect(select).not.toHaveProperty('birthDate');
+    expect(select).not.toHaveProperty('licenseStatus');
     [...roster.corePlayers, ...roster.reservePlayers].forEach((player) => {
       expect(player).not.toHaveProperty('birthDate');
+      expect(player).not.toHaveProperty('licenseStatus');
       expect(player).not.toHaveProperty('age');
       expect(player).not.toHaveProperty('birthdayDayMonth');
       expect(player).not.toHaveProperty('birthdaySortKey');
     });
     expect(roster).not.toHaveProperty('birthdays');
     expect(roster.reservePlayers[0]?.position).toBe('goalkeeper');
-    expect(roster.reservePlayers[0]?.licenseStatus).toBe('none');
     expect(roster.hero?.teamName).toBe('ZVC Goldgetters A');
     expect(roster.hero?.leagueName).toBe('JM Silver Liga');
 
     const serialized = JSON.stringify(roster);
+    expect(serialized).not.toContain('licenseStatus');
     expect(serialized).not.toContain('private@example.invalid');
     expect(serialized).not.toContain('secret@example.invalid');
     expect(serialized).not.toContain('+32470000000');
     expect(serialized).not.toContain('1994');
+  });
+
+  it('bypasses a warm legacy cache containing private reserve data', async () => {
+    const player = {
+      id: 2,
+      name: 'Synthetic Reserve',
+      status: 'reserve',
+      position: 'goalkeeper',
+      licenseStatus: 'player',
+    };
+    findCachedRoster.mockReset();
+    readLegacyRoster.mockReturnValue({
+      hero: null,
+      corePlayers: [],
+      reservePlayers: [player],
+    });
+    findCachedRoster.mockResolvedValue({ docs: [player] });
+
+    const fresh = await findPublicTeamRoster();
+    const warm = await findPublicTeamRoster();
+
+    expect(readLegacyRoster).not.toHaveBeenCalled();
+    expect(findCachedRoster).toHaveBeenCalledOnce();
+    expect(fresh.reservePlayers).toMatchObject([
+      { name: player.name, position: player.position },
+    ]);
+    expect(warm).toEqual(fresh);
+    expect(JSON.stringify(warm)).not.toContain('licenseStatus');
   });
 
   it('returns empty roster with no teams query when no players exist', async () => {

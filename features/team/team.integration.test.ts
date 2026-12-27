@@ -154,7 +154,6 @@ describe('team roster and birthDate field-level access', () => {
         photo: null,
         position: null,
         clubRole: null,
-        licenseStatus: null,
         joinedAt: null,
         joinedYear: null,
       };
