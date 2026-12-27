@@ -8,6 +8,7 @@ import {
 const OK = 200;
 const PERMANENT_REDIRECT = 308;
 const NOT_FOUND = 404;
+const CALENDAR_FEED = '/wedstrijden/kalender.ics';
 
 const LEGACY_PAGE_REDIRECTS = [
   ['/drupal', '/'],
@@ -16,6 +17,11 @@ const LEGACY_PAGE_REDIRECTS = [
   ['/drupal/contact', '/contact'],
   ['/drupal/contact/algemeen', '/contact'],
   ['/drupal/wedstrijden', '/wedstrijden'],
+] as const;
+
+const LEGACY_CALENDAR_ALIASES = [
+  '/ical/wedstrijden.ics',
+  '/calendar/ical/calendar.ics',
 ] as const;
 
 async function requestRedirect(
@@ -63,17 +69,23 @@ test('the legacy calendar redirects directly to the season-independent feed', as
   request,
 }) => {
   const source = '/drupal/calendar/ical/calendar.ics';
-  const destination = '/wedstrijden/kalender.ics';
   const season = '?season=2025-2026';
 
-  const feed = await requestRedirect(request, source, destination);
+  const feed = await requestRedirect(request, source, CALENDAR_FEED);
   const feedWithSeason = await requestRedirect(
     request,
     source + season,
-    destination + season,
+    CALENDAR_FEED + season,
   );
 
   expect(await readCalendarEventIds(feedWithSeason)).toEqual(
     await readCalendarEventIds(feed),
   );
+});
+
+LEGACY_CALENDAR_ALIASES.forEach((alias) => {
+  test(`${alias} redirects directly to the iCal feed`, async ({ request }) => {
+    const feed = await requestRedirect(request, alias, CALENDAR_FEED);
+    await readCalendarEventIds(feed);
+  });
 });
