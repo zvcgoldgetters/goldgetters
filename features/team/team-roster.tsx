@@ -371,7 +371,7 @@ export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
 export function TeamRoster({ roster }: { roster: TeamRosterData }) {
   return (
     <GoldgettersStage variant="spotlight">
-      <GoldgettersContainer spacing="sm">
+      <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
           <TeamIntro leagueName={roster.hero?.leagueName} />
           <TeamRosterContent roster={roster} />

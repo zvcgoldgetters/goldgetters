@@ -9,7 +9,7 @@ import { TeamIntro, TeamRosterContent } from './team-roster';
 export function TeamPage() {
   return (
     <GoldgettersStage variant="spotlight">
-      <GoldgettersContainer spacing="sm">
+      <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
           <TeamIntro />
           <Suspense fallback={<TeamRosterSkeleton />}>

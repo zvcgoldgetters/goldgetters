@@ -30,7 +30,7 @@ export function RosterPortraitFrame({
 
 export function RosterCardHeaderRow({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">{children}</div>
+    <div className="flex items-start justify-between gap-3">{children}</div>
   );
 }
 
@@ -43,12 +43,14 @@ export function RosterCardTitleRow({ children }: { children: ReactNode }) {
 }
 
 export function RosterCardPlayerName({ children }: { children: ReactNode }) {
-  return <h3 className="truncate">{children}</h3>;
+  return <h3 className="min-w-0 max-w-full break-words">{children}</h3>;
 }
 
 export function RosterCardMetaRow({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2">{children}</div>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0">
+      {children}
+    </div>
   );
 }
 
