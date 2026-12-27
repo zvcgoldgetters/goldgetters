@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 type TurnstileSize = 'normal' | 'compact' | 'flexible';
+type TurnstileAppearance = 'always' | 'execute' | 'interaction-only';
 
 declare global {
   interface Window {
@@ -20,8 +21,11 @@ declare global {
           callback?: (token: string) => void;
           'error-callback'?: () => void;
           'expired-callback'?: () => void;
+          'before-interactive-callback'?: () => void;
+          'after-interactive-callback'?: () => void;
           theme?: 'light' | 'dark' | 'auto';
           size?: TurnstileSize;
+          appearance?: TurnstileAppearance;
         },
       ) => string;
       reset: (widgetId: string) => void;
@@ -40,12 +44,15 @@ interface TurnstileCallbacks {
   onExpire?: () => void;
   onReady?: () => void;
   onLoadError?: () => void;
+  onBeforeInteractive?: () => void;
+  onAfterInteractive?: () => void;
 }
 
 interface TurnstileProps extends TurnstileCallbacks {
   siteKey: string;
   theme?: 'light' | 'dark' | 'auto';
   size?: TurnstileSize;
+  appearance?: TurnstileAppearance;
 }
 
 const COMPACT_WIDTH_THRESHOLD_PX = 300;
@@ -60,8 +67,11 @@ function TurnstileRender(
     onExpire,
     onReady,
     onLoadError,
+    onBeforeInteractive,
+    onAfterInteractive,
     theme = 'auto',
     size,
+    appearance = 'always',
   }: TurnstileProps,
   ref: ForwardedRef<TurnstileRef>,
 ) {
@@ -78,8 +88,18 @@ function TurnstileRender(
       onExpire,
       onReady,
       onLoadError,
+      onBeforeInteractive,
+      onAfterInteractive,
     });
-  }, [onVerify, onError, onExpire, onReady, onLoadError]);
+  }, [
+    onVerify,
+    onError,
+    onExpire,
+    onReady,
+    onLoadError,
+    onBeforeInteractive,
+    onAfterInteractive,
+  ]);
 
   const getWidgetId = () => {
     const element = turnstileRef.current;
@@ -141,8 +161,17 @@ function TurnstileRender(
             signal.aborted
               ? undefined
               : widgetCallbacks.get(container)?.onExpire?.(),
+          'before-interactive-callback': () =>
+            signal.aborted
+              ? undefined
+              : widgetCallbacks.get(container)?.onBeforeInteractive?.(),
+          'after-interactive-callback': () =>
+            signal.aborted
+              ? undefined
+              : widgetCallbacks.get(container)?.onAfterInteractive?.(),
           theme,
           size: resolvedSize,
+          appearance,
         });
         widgetIds.set(container, widgetId);
         widgetCallbacks.get(container)?.onReady?.();
@@ -190,7 +219,7 @@ function TurnstileRender(
         window.turnstile?.remove(widgetId);
       }
     };
-  }, [siteKey, theme, size]);
+  }, [siteKey, theme, size, appearance]);
 
   return <div ref={turnstileRef} />;
 }

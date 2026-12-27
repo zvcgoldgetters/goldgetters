@@ -29,7 +29,10 @@ type TurnstileOptions = {
   callback?: (token: string) => void;
   'error-callback'?: () => void;
   'expired-callback'?: () => void;
+  'before-interactive-callback'?: () => void;
+  'after-interactive-callback'?: () => void;
   size?: string;
+  appearance?: string;
 };
 
 describe('ContactIntro', () => {
@@ -234,6 +237,14 @@ describe('ContactForm', () => {
 
       if (failureTiming === 'before' && firstScript) {
         fireEvent.error(firstScript);
+        expect(
+          screen.getByRole('heading', { level: 3, name: 'Verificatie' }),
+        ).toBeTruthy();
+        expect(
+          screen.getByText(
+            'De verificatie kon niet geladen worden. Probeer opnieuw of schakel blokkering uit.',
+          ),
+        ).toBeTruthy();
       }
       view.rerender(<div>Another page</div>);
       if (failureTiming === 'after' && firstScript) {
@@ -264,7 +275,7 @@ describe('ContactForm', () => {
     },
   );
 
-  it('handles Turnstile stability, missing/error/expire states, and 400 token retry without losing input', async () => {
+  it('hides Turnstile UI until interaction or error, and handles expiry and 400 token retry without losing input', async () => {
     getSiteKeyMock.mockReturnValue('1x00000000000000000000AA');
 
     const renderMock = vi.fn<
@@ -299,11 +310,13 @@ describe('ContactForm', () => {
     const websiteRadio = screen.getByRole('radio', { name: 'Website' });
     const subjectInput = screen.getByLabelText(/^Onderwerp/);
     const messageInput = screen.getByLabelText(/^Bericht/);
-    const verificationHeading = screen.getByRole('heading', {
-      level: 3,
-      name: 'Verificatie',
-    });
     const submit = screen.getByRole('button', { name: 'Verzend bericht' });
+
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Verificatie' }),
+    ).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Verificatie' })).toBeNull();
+    expect(screen.queryByText('Verificatie laden...')).toBeNull();
 
     fireEvent.change(nameInput, { target: { value: 'Robin' } });
     fireEvent.change(emailInput, { target: { value: 'robin@example.com' } });
@@ -314,16 +327,37 @@ describe('ContactForm', () => {
     expect(renderMock).toHaveBeenCalledTimes(1);
     const capturedOptions = renderMock.mock.calls[0]?.[1];
     expect(capturedOptions).toBeDefined();
+    expect(capturedOptions.appearance).toBe('interaction-only');
+
+    act(() => {
+      capturedOptions['before-interactive-callback']?.();
+    });
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Verificatie' }),
+    ).toBeTruthy();
+    act(() => {
+      capturedOptions['after-interactive-callback']?.();
+    });
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Verificatie' }),
+    ).toBeNull();
+    expect(renderMock).toHaveBeenCalledTimes(1);
 
     fireEvent.click(submit);
     await waitFor(() => {
-      expect(document.activeElement).toBe(verificationHeading);
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 3, name: 'Verificatie' }),
+      );
     });
     expect(screen.getByText('Voltooi de verificatie.')).toBeTruthy();
 
     act(() => {
       capturedOptions.callback?.('tok-1');
     });
+    expect(
+      screen.queryByRole('heading', { level: 3, name: 'Verificatie' }),
+    ).toBeNull();
+
     act(() => {
       capturedOptions['expired-callback']?.();
     });
@@ -339,7 +373,9 @@ describe('ContactForm', () => {
     fireEvent.click(submit);
 
     await waitFor(() => {
-      expect(document.activeElement).toBe(verificationHeading);
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 3, name: 'Verificatie' }),
+      );
     });
     expect(resetMock).toHaveBeenCalledWith('widget-1');
     expect(
