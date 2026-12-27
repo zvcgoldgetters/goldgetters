@@ -281,27 +281,10 @@ export function StatisticsContent({
 
           <GoldgettersToolbarGroup>
             {showSections ? (
-              <GoldgettersAnchorNav aria-label="Sectienavigatie">
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="#topschutters">Algemeen</Link>
-                </Button>
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="#resultaten">Resultaten</Link>
-                </Button>
-                {showMinuteSection ? (
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="#tijdstip">Tijdstip</Link>
-                  </Button>
-                ) : null}
-                <Button variant="ghost" size="sm" asChild>
-                  <Link href="#zalen">Zalen</Link>
-                </Button>
-                {showOpponents ? (
-                  <Button variant="ghost" size="sm" asChild>
-                    <Link href="#tegenstanders">Tegenstanders</Link>
-                  </Button>
-                ) : null}
-              </GoldgettersAnchorNav>
+              <StatisticsAnchorNav
+                showMinuteSection={showMinuteSection}
+                showOpponents={showOpponents}
+              />
             ) : null}
           </GoldgettersToolbarGroup>
         </GoldgettersToolbar>
@@ -430,25 +413,65 @@ export function StatisticsContent({
         </GoldgettersStack>
       )}
 
-      {showOpponents ? (
-        <section id="tegenstanders" aria-labelledby="tegenstanders-heading">
-          <GoldgettersStack gap="md">
-            <GoldgettersStack gap="sm">
-              <SectionLabel>Onderlinge balans</SectionLabel>
-              <DisplayTitle asChild size="panel">
-                <h2 id="tegenstanders-heading">Tegenstanders</h2>
-              </DisplayTitle>
-            </GoldgettersStack>
-
-            <GoldgettersCard>
-              <GoldgettersCardContent spacing="compact">
-                <OpponentsTable opponents={opponents} />
-              </GoldgettersCardContent>
-            </GoldgettersCard>
-          </GoldgettersStack>
-        </section>
-      ) : null}
+      {showOpponents ? <OpponentsSection opponents={opponents} /> : null}
     </GoldgettersStack>
+  );
+}
+
+function StatisticsAnchorNav({
+  showMinuteSection,
+  showOpponents,
+}: {
+  showMinuteSection: boolean;
+  showOpponents: boolean;
+}) {
+  return (
+    <GoldgettersAnchorNav aria-label="Sectienavigatie">
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="#topschutters">Algemeen</Link>
+      </Button>
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="#resultaten">Resultaten</Link>
+      </Button>
+      {showMinuteSection ? (
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="#tijdstip">Tijdstip</Link>
+        </Button>
+      ) : null}
+      <Button variant="ghost" size="sm" asChild>
+        <Link href="#zalen">Zalen</Link>
+      </Button>
+      {showOpponents ? (
+        <Button variant="ghost" size="sm" asChild>
+          <Link href="#tegenstanders">Tegenstanders</Link>
+        </Button>
+      ) : null}
+    </GoldgettersAnchorNav>
+  );
+}
+
+function OpponentsSection({
+  opponents,
+}: {
+  opponents: readonly PublicOpponentStatsRow[];
+}) {
+  return (
+    <section id="tegenstanders" aria-labelledby="tegenstanders-heading">
+      <GoldgettersStack gap="md">
+        <GoldgettersStack gap="sm">
+          <SectionLabel>Onderlinge balans</SectionLabel>
+          <DisplayTitle asChild size="panel">
+            <h2 id="tegenstanders-heading">Tegenstanders</h2>
+          </DisplayTitle>
+        </GoldgettersStack>
+
+        <GoldgettersCard>
+          <GoldgettersCardContent spacing="compact">
+            <OpponentsTable opponents={opponents} />
+          </GoldgettersCardContent>
+        </GoldgettersCard>
+      </GoldgettersStack>
+    </section>
   );
 }
 

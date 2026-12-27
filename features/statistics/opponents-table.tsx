@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 import {
   NumericHeatCell,
   StickyTextCell,
@@ -129,12 +130,14 @@ export function OpponentsTable({
   return (
     <GoldgettersStack gap="sm">
       <BodyText size="base" tone="muted" className="text-sm leading-6">
-        {numericColumns
-          .map(
-            ([abbreviation, label]) =>
-              `${abbreviation} = ${label.toLowerCase()}`,
-          )
-          .join(' · ')}
+        {numericColumns.map(([abbreviation, label], index) => (
+          <Fragment key={abbreviation}>
+            {index > 0 ? ' · ' : null}
+            <span className="whitespace-nowrap">
+              {`${abbreviation} = ${label.toLowerCase()}`}
+            </span>
+          </Fragment>
+        ))}
       </BodyText>
       <div
         role="region"
@@ -190,7 +193,7 @@ export function OpponentsTable({
                         }
                         fallbackLabel={getTeamInitials(opponent.opponentName)}
                         variant="crestSmall"
-                        className="hidden min-[360px]:flex"
+                        className="hidden sm:flex"
                       />
                       <span className="min-w-0 wrap-break-word whitespace-normal">
                         {opponent.opponentName}

@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import type { Page, TestInfo } from '@playwright/test';
 import {
   opponentFixtureName,
   opponentFixtureSlug,
@@ -9,7 +10,9 @@ import {
 const OK_STATUS = 200;
 const HOME_AND_AWAY_MATCH_COUNT = 2;
 const NARROW_VIEWPORT_WIDTH = 320;
+const PHONE_VIEWPORT_WIDTH = 360;
 const DESKTOP_VIEWPORT_WIDTH = 1440;
+const SM_BREAKPOINT_WIDTH = 640;
 const VIEWPORT_HEIGHT = 900;
 const OPPONENTS_ANCHOR = '/statistieken/all#tegenstanders';
 const MAX_STICKY_WIDTH_RATIO = 0.5;
@@ -65,9 +68,7 @@ test.describe('while a season switch is pending', () => {
         await expect(picker).toHaveText('Alle seizoenen');
 
         await picker.click();
-        await listbox
-          .getByRole('option', { name: seasonOptionLabel })
-          .click();
+        await listbox.getByRole('option', { name: seasonOptionLabel }).click();
         await expect(status).toHaveText(loadingText);
         await expect(picker).toHaveAttribute('aria-busy', 'true');
         await expect(page).toHaveURL(allSeasonsPath);
@@ -180,13 +181,13 @@ test('opens the roster and match from a populated opponent', async ({
   await expect(rosterLinks).toHaveCount(HOME_AND_AWAY_MATCH_COUNT);
   await Promise.all(
     (await rosterLinks.all()).map((link) =>
-      expect(link).toHaveAttribute('href', '/ploeg'),
+      expect(link).toHaveAttribute('href', '/team'),
     ),
   );
   await rosterLinks.first().click();
-  await page.waitForURL('/ploeg');
+  await page.waitForURL('/team');
   await expect(
-    page.getByRole('heading', { name: 'Selectie & Ploeg.', level: 1 }),
+    page.getByRole('heading', { name: 'Team', level: 1 }),
   ).toBeVisible();
 
   await page.goto(opponentPath);
@@ -215,107 +216,139 @@ test('opens the roster and match from a populated opponent', async ({
   await expect(page).toHaveTitle(new RegExp(opponentFixtureName));
 });
 
+async function assertOpponentsTableLayout({
+  page,
+  testInfo,
+  width,
+  colorScheme,
+}: {
+  page: Page;
+  testInfo: TestInfo;
+  width: number;
+  colorScheme: 'light' | 'dark';
+}) {
+  const isCompactViewport = width < SM_BREAKPOINT_WIDTH;
+  await page.emulateMedia({ colorScheme });
+  await page.goto(OPPONENTS_ANCHOR);
+  if (colorScheme === 'dark') {
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+  } else {
+    await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
+  }
+
+  const scrollRegion = page.getByRole('region', {
+    name: 'Statistieken per tegenstander',
+  });
+  const opponentLink = scrollRegion.getByRole('link', {
+    name: opponentFixtureName,
+  });
+  await opponentLink.scrollIntoViewIfNeeded();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByText(/Wed\. = gespeeld/)).toBeVisible();
+  await expect(
+    scrollRegion.getByRole('columnheader', {
+      name: 'Doelpuntensaldo per wedstrijd',
+    }),
+  ).toHaveText('±/w');
+
+  const names = await Promise.all(
+    [shortOpponentFixtureName, opponentFixtureName].map(async (name) => {
+      const nameText = scrollRegion.getByText(name, { exact: true });
+      return nameText.evaluate((element) => {
+        const text = element.firstChild as Text;
+        const range = document.createRange();
+        const words = Array.from(text.data.matchAll(/\S+/g), (match) => {
+          range.setStart(text, match.index);
+          range.setEnd(text, match.index + match[0].length);
+          const rects = Array.from(range.getClientRects());
+          return {
+            word: match[0],
+            fragments: rects.length,
+            lineTop: rects[0].top,
+          };
+        });
+        return {
+          words,
+          lines: new Set(words.map(({ lineTop }) => lineTop)).size,
+          rowHeight: element.closest('tr')?.getBoundingClientRect().height,
+        };
+      });
+    }),
+  );
+  names.forEach(({ words }) => {
+    expect(words.map(({ fragments }) => fragments)).toEqual(words.map(() => 1));
+  });
+  expect(names[0].lines).toBe(1);
+  if (!isCompactViewport) {
+    expect(names[1].lines).toBe(1);
+  }
+
+  const layout = await scrollRegion.evaluate((region) => {
+    const row = region.querySelector('tbody tr') as HTMLTableRowElement;
+    const nameCell = row.cells[0];
+    const lastCell = row.cells[row.cells.length - 1];
+    const leftBefore = nameCell.getBoundingClientRect().left;
+    region.scrollTo({ left: region.scrollWidth, behavior: 'instant' });
+    const nameBounds = nameCell.getBoundingClientRect();
+    const lastBounds = lastCell.getBoundingClientRect();
+    const regionBounds = region.getBoundingClientRect();
+    return {
+      scrollLeft: region.scrollLeft,
+      stickyOffset: Math.abs(nameBounds.left - leftBefore),
+      nameWidth: nameBounds.width,
+      regionWidth: region.clientWidth,
+      scrollWidth: region.scrollWidth,
+      numericCellExposed:
+        lastBounds.right <= regionBounds.right + 1 &&
+        lastBounds.left >= nameBounds.right - 1,
+      pageWidth: document.documentElement.scrollWidth,
+    };
+  });
+
+  await testInfo.attach('opponents-table-layout', {
+    body: JSON.stringify({ width, colorScheme, names, ...layout }, null, 2),
+    contentType: 'application/json',
+  });
+  expect(layout.numericCellExposed).toBe(true);
+  expect(layout.pageWidth).toBeLessThanOrEqual(width + PIXEL_TOLERANCE);
+  if (isCompactViewport) {
+    expect(layout.scrollLeft).toBeGreaterThan(0);
+    expect(layout.stickyOffset).toBeLessThanOrEqual(PIXEL_TOLERANCE);
+    expect(layout.nameWidth).toBeLessThan(
+      layout.regionWidth * MAX_STICKY_WIDTH_RATIO,
+    );
+  } else {
+    expect(layout.scrollWidth).toBe(layout.regionWidth);
+  }
+}
+
 const colorSchemes = ['light', 'dark'] as const;
 colorSchemes.forEach((colorScheme) => {
   test(`keeps opponent names and numeric columns readable in ${colorScheme} mode`, async ({
     page,
     isMobile,
   }, testInfo) => {
-    const width = isMobile ? NARROW_VIEWPORT_WIDTH : DESKTOP_VIEWPORT_WIDTH;
-    await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
-    await page.emulateMedia({ colorScheme });
-    await page.goto(OPPONENTS_ANCHOR);
-    if (colorScheme === 'dark') {
-      await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-    } else {
-      await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
-    }
-
-    const scrollRegion = page.getByRole('region', {
-      name: 'Statistieken per tegenstander',
-    });
-    const opponentLink = scrollRegion.getByRole('link', {
-      name: opponentFixtureName,
-    });
-    await opponentLink.scrollIntoViewIfNeeded();
-    await page.evaluate(() => document.fonts.ready);
-    await expect(page.getByText(/Wed\. = gespeeld/)).toBeVisible();
-    await expect(
-      scrollRegion.getByRole('columnheader', {
-        name: 'Doelpuntensaldo per wedstrijd',
-      }),
-    ).toHaveText('±/w');
-
-    const names = await Promise.all(
-      [shortOpponentFixtureName, opponentFixtureName].map(async (name) => {
-        const nameText = scrollRegion.getByText(name, { exact: true });
-        return nameText.evaluate((element) => {
-          const text = element.firstChild as Text;
-          const range = document.createRange();
-          const words = Array.from(text.data.matchAll(/\S+/g), (match) => {
-            range.setStart(text, match.index);
-            range.setEnd(text, match.index + match[0].length);
-            const rects = Array.from(range.getClientRects());
-            return {
-              word: match[0],
-              fragments: rects.length,
-              lineTop: rects[0].top,
-            };
-          });
-          return {
-            words,
-            lines: new Set(words.map(({ lineTop }) => lineTop)).size,
-            rowHeight: element.closest('tr')?.getBoundingClientRect().height,
-          };
-        });
-      }),
-    );
-    names.forEach(({ words }) => {
-      expect(words.map(({ fragments }) => fragments)).toEqual(
-        words.map(() => 1),
-      );
-    });
-    expect(names[0].lines).toBe(1);
+    const width = isMobile
+      ? (page.viewportSize()?.width ?? NARROW_VIEWPORT_WIDTH)
+      : DESKTOP_VIEWPORT_WIDTH;
     if (!isMobile) {
-      expect(names[1].lines).toBe(1);
+      await page.setViewportSize({ width, height: VIEWPORT_HEIGHT });
     }
+    await assertOpponentsTableLayout({ page, testInfo, width, colorScheme });
+  });
 
-    const layout = await scrollRegion.evaluate((region) => {
-      const row = region.querySelector('tbody tr') as HTMLTableRowElement;
-      const nameCell = row.cells[0];
-      const lastCell = row.cells[row.cells.length - 1];
-      const leftBefore = nameCell.getBoundingClientRect().left;
-      region.scrollTo({ left: region.scrollWidth, behavior: 'instant' });
-      const nameBounds = nameCell.getBoundingClientRect();
-      const lastBounds = lastCell.getBoundingClientRect();
-      const regionBounds = region.getBoundingClientRect();
-      return {
-        scrollLeft: region.scrollLeft,
-        stickyOffset: Math.abs(nameBounds.left - leftBefore),
-        nameWidth: nameBounds.width,
-        regionWidth: region.clientWidth,
-        scrollWidth: region.scrollWidth,
-        numericCellExposed:
-          lastBounds.right <= regionBounds.right + 1 &&
-          lastBounds.left >= nameBounds.right - 1,
-        pageWidth: document.documentElement.scrollWidth,
-      };
+  test(`keeps opponent names and numeric columns readable at 360px in ${colorScheme} mode`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({
+      width: PHONE_VIEWPORT_WIDTH,
+      height: VIEWPORT_HEIGHT,
     });
-
-    await testInfo.attach('opponents-table-layout', {
-      body: JSON.stringify({ width, colorScheme, names, ...layout }, null, 2),
-      contentType: 'application/json',
+    await assertOpponentsTableLayout({
+      page,
+      testInfo,
+      width: PHONE_VIEWPORT_WIDTH,
+      colorScheme,
     });
-    expect(layout.numericCellExposed).toBe(true);
-    expect(layout.pageWidth).toBeLessThanOrEqual(width + PIXEL_TOLERANCE);
-    if (isMobile) {
-      expect(layout.scrollLeft).toBeGreaterThan(0);
-      expect(layout.stickyOffset).toBeLessThanOrEqual(PIXEL_TOLERANCE);
-      expect(layout.nameWidth).toBeLessThan(
-        layout.regionWidth * MAX_STICKY_WIDTH_RATIO,
-      );
-    } else {
-      expect(layout.scrollWidth).toBe(layout.regionWidth);
-    }
   });
 });

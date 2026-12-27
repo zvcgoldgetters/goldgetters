@@ -240,7 +240,7 @@ describe('OpponentDetailView', () => {
       matches
         .getByRole('link', { name: 'ZVC Goldgetters' })
         .getAttribute('href'),
-    ).toBe('/ploeg');
+    ).toBe('/team');
     expect(
       screen
         .getByRole('link', {
