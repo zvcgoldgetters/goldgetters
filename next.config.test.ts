@@ -40,6 +40,28 @@ describe('legacy route redirects', () => {
     );
   });
 
+  it('redirects all legacy HTML calendar views and Drupal-prefixed variants to matches', async () => {
+    const redirects = await nextConfig.redirects?.();
+    const calendarViews = ['month', 'week', 'day', 'year'];
+
+    expect(redirects).toEqual(
+      expect.arrayContaining(
+        calendarViews.flatMap((view) => [
+          {
+            source: `/calendar/${view}`,
+            destination: '/wedstrijden',
+            permanent: true,
+          },
+          {
+            source: `/drupal/calendar/${view}`,
+            destination: '/wedstrijden',
+            permanent: true,
+          },
+        ]),
+      ),
+    );
+  });
+
   it('redirects the old news archive to the current news listing', async () => {
     const redirects = await nextConfig.redirects?.();
 

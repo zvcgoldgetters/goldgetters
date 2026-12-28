@@ -19,6 +19,14 @@ const LEGACY_PAGE_REDIRECTS = [
   ['/drupal/contact', '/contact'],
   ['/drupal/contact/algemeen', '/contact'],
   ['/drupal/wedstrijden', '/wedstrijden'],
+  ['/calendar/month', '/wedstrijden'],
+  ['/calendar/week', '/wedstrijden'],
+  ['/calendar/day', '/wedstrijden'],
+  ['/calendar/year', '/wedstrijden'],
+  ['/drupal/calendar/month', '/wedstrijden'],
+  ['/drupal/calendar/week', '/wedstrijden'],
+  ['/drupal/calendar/day', '/wedstrijden'],
+  ['/drupal/calendar/year', '/wedstrijden'],
 ] as const;
 
 const LEGACY_CALENDAR_ALIASES = [

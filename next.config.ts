@@ -48,6 +48,46 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: '/calendar/month',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/calendar/week',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/calendar/day',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/calendar/year',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/calendar/month',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/calendar/week',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/calendar/day',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/calendar/year',
+        destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
         source: '/drupal/calendar/ical/calendar.ics',
         destination: '/wedstrijden/kalender.ics',
         permanent: true,
