@@ -11,6 +11,8 @@ const NOT_FOUND = 404;
 const CALENDAR_FEED = '/wedstrijden/kalender.ics';
 
 const LEGACY_PAGE_REDIRECTS = [
+  ['/ploeg', '/team'],
+  ['/drupal/rss.xml', '/rss.xml'],
   ['/drupal', '/'],
   ['/drupal/nieuws', '/nieuws'],
   ['/drupal/fotos', '/fotos'],

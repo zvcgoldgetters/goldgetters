@@ -59,6 +59,9 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
 
 ## Approved launch route dispositions
 
+- `/ploeg` permanently redirects to `/team`; `/drupal/rss.xml` permanently
+  redirects to the public `/rss.xml` feed. The E2E route checks assert a 308
+  response and the final destination for both paths.
 - `/nieuwsarchief` permanently redirects to `/nieuws`; the current news listing
   is the replacement for the legacy archive.
 - Legacy calendar feed paths `/ical/wedstrijden.ics` and
