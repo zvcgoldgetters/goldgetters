@@ -52,6 +52,27 @@ it('matches generated legacy manifest paths to approved permanent redirects', as
 
     const redirects = await nextConfig.redirects?.();
     APPROVED_MAPPINGS.forEach(([source, destination]) => {
+      if (source === '/drupal') {
+        expect(
+          redirects?.filter((redirect) => redirect.source === source),
+          source,
+        ).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              destination,
+              permanent: true,
+              missing: [{ type: 'query', key: 'q' }],
+            }),
+            expect.objectContaining({
+              destination: '/nieuws',
+              permanent: true,
+              has: [{ type: 'query', key: 'q', value: 'nieuwsarchief' }],
+            }),
+          ]),
+        );
+        return;
+      }
+
       expect(
         redirects?.filter((redirect) => redirect.source === source),
         source,
