@@ -64,6 +64,8 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
   response and the final destination for both paths.
 - `/nieuwsarchief` permanently redirects to `/nieuws`; the current news listing
   is the replacement for the legacy archive.
+- Drupal's `/drupal?q=nieuwsarchief` alias permanently redirects to the same
+  `/nieuws` listing.
 - Legacy calendar feed paths `/ical/wedstrijden.ics` and
   `/calendar/ical/calendar.ics` permanently redirect to
   `/wedstrijden/kalender.ics`.

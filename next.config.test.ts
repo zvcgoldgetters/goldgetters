@@ -49,4 +49,15 @@ describe('legacy route redirects', () => {
       permanent: true,
     });
   });
+
+  it('redirects the Drupal query-string news archive to the current news listing', async () => {
+    const redirects = await nextConfig.redirects?.();
+
+    expect(redirects).toContainEqual({
+      source: '/drupal',
+      destination: '/nieuws',
+      permanent: true,
+      has: [{ type: 'query', key: 'q', value: 'nieuwsarchief' }],
+    });
+  });
 });

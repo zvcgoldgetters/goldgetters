@@ -77,10 +77,23 @@ async function readCalendarEventIds(response: APIResponse) {
   return body.match(/^UID:.*$/gm) ?? [];
 }
 
-test('Drupal query routes are outside the homepage redirect', async ({
+test('the legacy Drupal news archive query redirects to the news listing', async ({
   request,
 }) => {
   const response = await request.get('/drupal?q=nieuwsarchief', {
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(PERMANENT_REDIRECT);
+
+  const destination = new URL(response.headers().location, response.url());
+  expect(destination.pathname).toBe('/nieuws');
+  expect(destination.searchParams.get('q')).toBe('nieuwsarchief');
+});
+
+test('unmapped Drupal query routes remain outside the homepage redirect', async ({
+  request,
+}) => {
+  const response = await request.get('/drupal?q=unknown', {
     maxRedirects: 0,
   });
   expect(response.status()).toBe(NOT_FOUND);

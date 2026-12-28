@@ -11,9 +11,15 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/drupal',
+        destination: '/nieuws',
+        permanent: true,
+        has: [{ type: 'query', key: 'q', value: 'nieuwsarchief' }],
+      },
+      {
+        source: '/drupal',
         destination: '/',
         permanent: true,
-        // Drupal also routed requests through ?q=; those URLs need their own mapping.
+        // Keep unknown Drupal query routes from falling back to the homepage.
         missing: [{ type: 'query', key: 'q' }],
       },
       {
