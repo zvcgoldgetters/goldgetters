@@ -67,6 +67,13 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
 - Legacy calendar feed paths `/ical/wedstrijden.ics` and
   `/calendar/ical/calendar.ics` permanently redirect to
   `/wedstrijden/kalender.ics`.
+- Legacy HTML calendar displays `/calendar/month`, `/calendar/week`,
+  `/calendar/day`, and `/calendar/year` permanently redirect to
+  `/wedstrijden`. Their Drupal-mounted variants under `/drupal/calendar/`
+  follow the same disposition. The recovered `kalender_wedstrijden` View
+  defines these as month, week, day, and year match calendar displays; the
+  selected replacement is the current public matches listing, so old links
+  remain useful without claiming to preserve the selected calendar period.
 - Opponent summary statistics are shown directly on `/statistieken` when all
   seasons are selected (`#tegenstanders`), derived only from played matches with
   published team names and scores. `/statistieken/tegenstanders` permanently
