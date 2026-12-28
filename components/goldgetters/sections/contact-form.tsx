@@ -42,9 +42,9 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   CONTACT_CATEGORIES,
   DEFAULT_CONTACT_CATEGORY,
-  isValidContactEmail,
   type ContactCategory,
 } from '@/lib/contact/categories';
+import { isValidContactEmail } from '@/lib/contact/email-validation';
 import { clientEnv } from '@/lib/env/client';
 import { nl } from '@/lib/i18n/nl';
 
@@ -318,7 +318,10 @@ export function ContactForm() {
   const handleSubmit = async (event: React.SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (inFlightSubmissions.has(submissionKeyRef.current)) {
+    if (
+      inFlightSubmissions.has(submissionKeyRef.current) ||
+      submitStatus === 'success'
+    ) {
       return;
     }
 
@@ -392,6 +395,7 @@ export function ContactForm() {
   ) => {
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setSubmitStatus('idle');
 
     if (errors[name as keyof FormErrors]) {
       setErrors((prev) => ({ ...prev, [name]: undefined }));
@@ -400,6 +404,7 @@ export function ContactForm() {
 
   const handleCategoryChange = (category: ContactCategory) => {
     setFormData((prev) => ({ ...prev, category }));
+    setSubmitStatus('idle');
   };
 
   const showVerificationUI =
@@ -583,7 +588,12 @@ export function ContactForm() {
 
             {submitStatus === 'success' ? (
               <ContactStatusAlert status="success">
-                {nl.contact.form.success}
+                <>
+                  <span className="block">{nl.contact.form.successTitle}</span>
+                  <span className="mt-1 block font-normal">
+                    {nl.contact.form.success}
+                  </span>
+                </>
               </ContactStatusAlert>
             ) : null}
 
@@ -601,7 +611,8 @@ export function ContactForm() {
               </BodyText>
               <ContactSubmitButton
                 type="submit"
-                aria-disabled={isSubmitting}
+                disabled={isSubmitting}
+                aria-disabled={isSubmitting || submitStatus === 'success'}
                 size="lg"
               >
                 {isSubmitting ? (
@@ -611,8 +622,14 @@ export function ContactForm() {
                   </>
                 ) : (
                   <>
-                    {nl.contact.form.submit}
-                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                    {submitStatus === 'success' ? (
+                      nl.contact.form.successButton
+                    ) : (
+                      <>
+                        {nl.contact.form.submit}
+                        <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                      </>
+                    )}
                   </>
                 )}
               </ContactSubmitButton>

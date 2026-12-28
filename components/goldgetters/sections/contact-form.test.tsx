@@ -204,7 +204,7 @@ describe('ContactForm', () => {
         .getAllByRole('status')
         .find((el) =>
           el.textContent?.includes(
-            'Bedankt voor uw bericht. We nemen zo snel mogelijk contact met u op.',
+            'We hebben uw bericht goed ontvangen. U hoeft het niet opnieuw te verzenden. We nemen zo snel mogelijk contact met u op.',
           ),
         );
       expect(successStatus).toBeTruthy();
