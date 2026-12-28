@@ -2,11 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
+import { GoldgettersSelectTrigger } from '@/components/goldgetters/design/select-trigger';
 import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
 import type { PublicSeasonOption } from './data';
@@ -150,7 +150,7 @@ export function SeasonSelectControl({
       onOpenChange={handleOpenChange}
       disabled={disabled}
     >
-      <SelectTrigger
+      <GoldgettersSelectTrigger
         ref={triggerRef}
         aria-label="Kies seizoen"
         aria-busy={busy || undefined}
@@ -159,7 +159,7 @@ export function SeasonSelectControl({
         onFocus={onPrefetch}
       >
         <SelectValue placeholder="Kies seizoen" />
-      </SelectTrigger>
+      </GoldgettersSelectTrigger>
       <SelectContent position="popper">
         <SelectItem
           value={ALL_SEASONS_VALUE}
