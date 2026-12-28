@@ -687,12 +687,33 @@ describe('StatisticsPage', () => {
       within(venuesSortedByName[2]).getByText('Sporthal Kouter'),
     ).toBeTruthy();
 
-    const friendlyTab = screen.getByRole('tab', { name: 'Vriendschappelijk' });
+    const categoryFilter = screen.getByRole('group', {
+      name: 'Wedstrijdtype',
+    });
+    const friendlyFilter = within(categoryFilter).getByRole('button', {
+      name: 'Vriendschappelijk',
+    });
+    const competitionFilter = within(categoryFilter).getByRole('button', {
+      name: 'Competitie',
+    });
+    expect(competitionFilter.getAttribute('aria-pressed')).toBe('true');
+    expect(friendlyFilter.getAttribute('aria-pressed')).toBe('false');
+    expect(competitionFilter.hasAttribute('aria-controls')).toBe(false);
+    expect(friendlyFilter.hasAttribute('aria-controls')).toBe(false);
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(friendlyFilter.className).toContain('duration-150');
+    expect(friendlyFilter.className).toContain('motion-reduce:transition-none');
     expect(
-      within(scorersSection).queryByRole('tab', { name: 'Vriendschappelijk' }),
+      within(scorersSection).queryByRole('button', {
+        name: 'Vriendschappelijk',
+      }),
     ).toBeNull();
-    fireEvent.mouseDown(friendlyTab);
-    fireEvent.click(friendlyTab);
+    fireEvent.click(friendlyFilter);
+    expect(competitionFilter.getAttribute('aria-pressed')).toBe('false');
+    expect(friendlyFilter.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
     expect(within(scorersSection).getByText('Karel Vermeer')).toBeTruthy();
     expect(
       within(resultsSection).getByText('1 gespeelde wedstrijden'),
@@ -907,6 +928,8 @@ describe('StatisticsPage', () => {
     expect(within(afterSaldoAvgRows[1]).getByText('Albatros')).toBeTruthy();
 
     const trigger = screen.getByRole('combobox', { name: 'Kies seizoen' });
+    expect(trigger.className).toContain('ease-state-change');
+    expect(trigger.className).toContain('motion-reduce:transition-none');
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('option', { name: 'Seizoen 2025-2026' }));
     expect(pushMock).toHaveBeenCalledWith('/statistieken/2', { scroll: false });

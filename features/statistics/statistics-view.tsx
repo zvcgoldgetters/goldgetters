@@ -15,6 +15,7 @@ import {
   GoldgettersCardContent,
   GoldgettersCardHeader,
 } from '@/components/goldgetters/design/card';
+import { FilterButtonGroup } from '@/components/goldgetters/design/filter-tabs';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
@@ -35,7 +36,6 @@ import {
   SectionLabel,
 } from '@/components/goldgetters/design/typography';
 import { Button } from '@/components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type {
   PublicOpponentStatsRow,
   PublicSeasonOption,
@@ -265,17 +265,15 @@ export function StatisticsContent({
               </div>
             ) : null}
             {showSections ? (
-              <Tabs
+              <FilterButtonGroup
+                ariaLabel="Wedstrijdtype"
+                options={[
+                  { value: 'competition', label: 'Competitie' },
+                  { value: 'friendly', label: 'Vriendschappelijk' },
+                ]}
                 value={category}
-                onValueChange={(value) =>
-                  setCategory(value === 'friendly' ? 'friendly' : 'competition')
-                }
-              >
-                <TabsList aria-label="Wedstrijdtype">
-                  <TabsTrigger value="competition">Competitie</TabsTrigger>
-                  <TabsTrigger value="friendly">Vriendschappelijk</TabsTrigger>
-                </TabsList>
-              </Tabs>
+                onValueChange={setCategory}
+              />
             ) : null}
           </GoldgettersToolbarGroup>
 
@@ -295,122 +293,126 @@ export function StatisticsContent({
           Er zijn momenteel geen wedstrijdstatistieken beschikbaar.
         </BodyText>
       ) : (
-        <GoldgettersStack gap="xl">
-          <section id="topschutters" aria-labelledby="topschutters-heading">
-            <GoldgettersStack gap="md">
-              <GoldgettersStack gap="sm">
-                <SectionLabel>Aanvallend rendement</SectionLabel>
-                <DisplayTitle asChild size="panel">
-                  <h2 id="topschutters-heading">Topschutters</h2>
-                </DisplayTitle>
-              </GoldgettersStack>
-
-              <GoldgettersCard>
-                <GoldgettersCardContent>
-                  <ScorersTable
-                    players={activePlayers}
-                    emptyMessage={
-                      category === 'competition'
-                        ? 'Geen spelersstatistieken gevonden voor competitiewedstrijden.'
-                        : 'Geen spelersstatistieken gevonden voor vriendschappelijke wedstrijden.'
-                    }
-                  />
-                </GoldgettersCardContent>
-              </GoldgettersCard>
-            </GoldgettersStack>
-          </section>
-
-          <section id="resultaten" aria-labelledby="resultaten-heading">
-            <GoldgettersStack gap="md">
-              <GoldgettersStack gap="sm">
-                <SectionLabel>Balans</SectionLabel>
-                <DisplayTitle asChild size="panel">
-                  <h2 id="resultaten-heading">Resultaten</h2>
-                </DisplayTitle>
-              </GoldgettersStack>
-
-              <GoldgettersGrid columns="two" gap="lg">
-                <GoldgettersCard variant="warm">
-                  <GoldgettersCardContent>
-                    <StatisticsOutcomeBreakdown
-                      title={categoryLabel}
-                      matchCount={activeResults.matchCount}
-                      wins={activeResults.wins}
-                      draws={activeResults.draws}
-                      losses={activeResults.losses}
-                    />
-                  </GoldgettersCardContent>
-                </GoldgettersCard>
-                <GoldgettersCard>
-                  <GoldgettersCardContent>
-                    <StatisticsGoalBalance
-                      title={categoryLabel}
-                      matchCount={activeResults.matchCount}
-                      goalsFor={activeResults.goalsFor}
-                      goalsAgainst={activeResults.goalsAgainst}
-                    />
-                  </GoldgettersCardContent>
-                </GoldgettersCard>
-              </GoldgettersGrid>
-            </GoldgettersStack>
-          </section>
-
-          {showMinuteSection ? (
-            <section id="tijdstip" aria-labelledby="tijdstip-heading">
+        <div>
+          <GoldgettersStack gap="xl">
+            <section id="topschutters" aria-labelledby="topschutters-heading">
               <GoldgettersStack gap="md">
                 <GoldgettersStack gap="sm">
-                  <SectionLabel>Minuut per minuut</SectionLabel>
+                  <SectionLabel>Aanvallend rendement</SectionLabel>
                   <DisplayTitle asChild size="panel">
-                    <h2 id="tijdstip-heading">Tijdstip van doelpunten</h2>
+                    <h2 id="topschutters-heading">Topschutters</h2>
                   </DisplayTitle>
                 </GoldgettersStack>
 
                 <GoldgettersCard>
-                  <GoldgettersCardHeader>
-                    <DisplayTitle asChild size="detail">
-                      <h3>Doelpunten en tegendoelpunten</h3>
-                    </DisplayTitle>
-                    <BodyText size="base" tone="muted">
-                      {activeGoalMinutes.reduce(
-                        (sum, bucket) => sum + bucket.scored,
-                        0,
-                      )}{' '}
-                      doelpunten ·{' '}
-                      {activeGoalMinutes.reduce(
-                        (sum, bucket) => sum + bucket.conceded,
-                        0,
-                      )}{' '}
-                      tegendoelpunten
-                    </BodyText>
-                  </GoldgettersCardHeader>
                   <GoldgettersCardContent>
-                    <StatisticsMinuteDistribution buckets={activeGoalMinutes} />
+                    <ScorersTable
+                      players={activePlayers}
+                      emptyMessage={
+                        category === 'competition'
+                          ? 'Geen spelersstatistieken gevonden voor competitiewedstrijden.'
+                          : 'Geen spelersstatistieken gevonden voor vriendschappelijke wedstrijden.'
+                      }
+                    />
                   </GoldgettersCardContent>
                 </GoldgettersCard>
               </GoldgettersStack>
             </section>
-          ) : null}
 
-          <section id="zalen" aria-labelledby="zalen-heading">
-            <GoldgettersStack gap="md">
-              <GoldgettersStack gap="sm">
-                <SectionLabel>Accommodaties</SectionLabel>
-                <DisplayTitle asChild size="panel">
-                  <h2 id="zalen-heading">Zalen</h2>
-                </DisplayTitle>
+            <section id="resultaten" aria-labelledby="resultaten-heading">
+              <GoldgettersStack gap="md">
+                <GoldgettersStack gap="sm">
+                  <SectionLabel>Balans</SectionLabel>
+                  <DisplayTitle asChild size="panel">
+                    <h2 id="resultaten-heading">Resultaten</h2>
+                  </DisplayTitle>
+                </GoldgettersStack>
+
+                <GoldgettersGrid columns="two" gap="lg">
+                  <GoldgettersCard variant="warm">
+                    <GoldgettersCardContent>
+                      <StatisticsOutcomeBreakdown
+                        title={categoryLabel}
+                        matchCount={activeResults.matchCount}
+                        wins={activeResults.wins}
+                        draws={activeResults.draws}
+                        losses={activeResults.losses}
+                      />
+                    </GoldgettersCardContent>
+                  </GoldgettersCard>
+                  <GoldgettersCard>
+                    <GoldgettersCardContent>
+                      <StatisticsGoalBalance
+                        title={categoryLabel}
+                        matchCount={activeResults.matchCount}
+                        goalsFor={activeResults.goalsFor}
+                        goalsAgainst={activeResults.goalsAgainst}
+                      />
+                    </GoldgettersCardContent>
+                  </GoldgettersCard>
+                </GoldgettersGrid>
               </GoldgettersStack>
+            </section>
 
-              <GoldgettersCard>
-                <GoldgettersCardContent spacing="compact">
-                  <VenuesTable
-                    venues={activeVenues}
-                    emptyMessage="Geen zaalstatistieken gevonden voor dit seizoen."
-                  />
-                </GoldgettersCardContent>
-              </GoldgettersCard>
-            </GoldgettersStack>
-          </section>
-        </GoldgettersStack>
+            {showMinuteSection ? (
+              <section id="tijdstip" aria-labelledby="tijdstip-heading">
+                <GoldgettersStack gap="md">
+                  <GoldgettersStack gap="sm">
+                    <SectionLabel>Minuut per minuut</SectionLabel>
+                    <DisplayTitle asChild size="panel">
+                      <h2 id="tijdstip-heading">Tijdstip van doelpunten</h2>
+                    </DisplayTitle>
+                  </GoldgettersStack>
+
+                  <GoldgettersCard>
+                    <GoldgettersCardHeader>
+                      <DisplayTitle asChild size="detail">
+                        <h3>Doelpunten en tegendoelpunten</h3>
+                      </DisplayTitle>
+                      <BodyText size="base" tone="muted">
+                        {activeGoalMinutes.reduce(
+                          (sum, bucket) => sum + bucket.scored,
+                          0,
+                        )}{' '}
+                        doelpunten ·{' '}
+                        {activeGoalMinutes.reduce(
+                          (sum, bucket) => sum + bucket.conceded,
+                          0,
+                        )}{' '}
+                        tegendoelpunten
+                      </BodyText>
+                    </GoldgettersCardHeader>
+                    <GoldgettersCardContent>
+                      <StatisticsMinuteDistribution
+                        buckets={activeGoalMinutes}
+                      />
+                    </GoldgettersCardContent>
+                  </GoldgettersCard>
+                </GoldgettersStack>
+              </section>
+            ) : null}
+
+            <section id="zalen" aria-labelledby="zalen-heading">
+              <GoldgettersStack gap="md">
+                <GoldgettersStack gap="sm">
+                  <SectionLabel>Accommodaties</SectionLabel>
+                  <DisplayTitle asChild size="panel">
+                    <h2 id="zalen-heading">Zalen</h2>
+                  </DisplayTitle>
+                </GoldgettersStack>
+
+                <GoldgettersCard>
+                  <GoldgettersCardContent spacing="compact">
+                    <VenuesTable
+                      venues={activeVenues}
+                      emptyMessage="Geen zaalstatistieken gevonden voor dit seizoen."
+                    />
+                  </GoldgettersCardContent>
+                </GoldgettersCard>
+              </GoldgettersStack>
+            </section>
+          </GoldgettersStack>
+        </div>
       )}
 
       {showOpponents ? <OpponentsSection opponents={opponents} /> : null}

@@ -57,7 +57,7 @@ function SortHeaderButton({
       aria-label={title}
       onClick={onSort}
       className={cn(
-        'inline-flex items-center gap-1 text-xs font-medium tracking-[0.02em] transition-colors hover:text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex items-center gap-1 text-xs font-medium tracking-[0.02em] transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         align === 'right' ? 'ml-auto justify-end' : 'justify-start',
         sortDirection ? 'text-brand-ink' : 'text-brand-muted',
       )}
@@ -414,7 +414,7 @@ export function TableFixtureLink({
   return (
     <Link
       className={cn(
-        'block font-medium text-foreground no-underline transition-colors hover:text-brand-accent hover:no-underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
+        'block font-medium text-foreground no-underline transition-colors duration-150 ease-state-change hover:text-brand-accent hover:no-underline motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
         className,
       )}
       {...props}
@@ -447,7 +447,7 @@ export function MatchHistoryRowLink({
     <Link
       href={href}
       aria-label={ariaLabel}
-      className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-sm text-brand-ink transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-sm text-brand-ink transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {children}
     </Link>
@@ -598,7 +598,7 @@ export function MatchHistoryHead({
 
 export function MatchHistoryRow({ children }: { children: React.ReactNode }) {
   return (
-    <TableRow className="border-b border-brand-border transition-colors duration-150 ease-out last:border-b-0 hover:bg-brand-surface-subtle/60">
+    <TableRow className="border-b border-brand-border transition-colors duration-150 ease-state-change last:border-b-0 hover:bg-brand-surface-subtle/60 motion-reduce:transition-none">
       {children}
     </TableRow>
   );
@@ -686,7 +686,7 @@ export function MatchHistoryMatchLink({
   return (
     <Link
       href={href}
-      className="text-brand-ink underline-offset-4 transition-colors duration-150 ease-out hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="text-brand-ink underline-offset-4 transition-colors duration-150 ease-state-change hover:underline motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {children}
     </Link>
@@ -751,7 +751,7 @@ export function MatchHistoryScoreLink({
     <Link
       href={href}
       aria-label={ariaLabel}
-      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {children}
     </Link>
