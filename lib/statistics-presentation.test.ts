@@ -10,6 +10,7 @@ import {
   computeVenueTableMetrics,
   formatAverage,
   formatNegativeHeatmapBg,
+  formatOpponentLastMatchDate,
   formatPositiveHeatmapBg,
   formatShortDate,
   formatWinPercentage,
@@ -87,6 +88,8 @@ describe('statistics-presentation helpers', () => {
     expect(formatWinPercentage(0, 0)).toBe('0%');
     expect(formatShortDate('2026-03-14')).toBe('14/03/26');
     expect(formatShortDate(null)).toBe('—');
+    expect(formatOpponentLastMatchDate('2026-03-14')).toBe('14/03/2026');
+    expect(formatOpponentLastMatchDate(null)).toBe('—');
   });
 
   it('computes ratios, clamped values, and heatmap colors', () => {

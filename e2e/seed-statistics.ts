@@ -108,6 +108,17 @@ try {
     },
   });
   await payload.create({
+    collection: 'matches',
+    data: {
+      title: 'Au Contraire unscored fixture',
+      date: '2021-01-24T19:00:00.000Z',
+      homeTeam: shortOpponent.id,
+      awayTeam: club.id,
+      status: 'scheduled',
+      season: season.id,
+    },
+  });
+  await payload.create({
     collection: 'albums',
     data: {
       title: 'Winteralbum',
