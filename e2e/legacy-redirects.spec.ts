@@ -9,10 +9,10 @@ const OK = 200;
 const PERMANENT_REDIRECT = 308;
 const NOT_FOUND = 404;
 const CALENDAR_FEED = '/wedstrijden/kalender.ics';
+const RSS_FEED = '/rss.xml';
 
 const LEGACY_PAGE_REDIRECTS = [
   ['/ploeg', '/team'],
-  ['/drupal/rss.xml', '/rss.xml'],
   ['/drupal', '/'],
   ['/drupal/nieuws', '/nieuws'],
   ['/drupal/fotos', '/fotos'],
@@ -48,6 +48,25 @@ LEGACY_PAGE_REDIRECTS.forEach(([source, destination]) => {
   }) => {
     await requestRedirect(request, source, destination);
   });
+});
+
+test('the legacy Drupal RSS URL redirects to the public RSS feed', async ({
+  request,
+}) => {
+  const response = await requestRedirect(request, '/drupal/rss.xml', RSS_FEED);
+  expect(response.headers()['content-type']).toMatch(
+    /^application\/rss\+xml\b/,
+  );
+
+  const body = await response.text();
+  expect(body).toContain('<rss version="2.0"');
+  expect(body).toContain('<channel>');
+  expect(body).toContain('<title>ZVC Goldgetters – Nieuws</title>');
+  expect(body).toMatch(
+    /<atom:link href="https?:\/\/[^"]+\/rss\.xml" rel="self" type="application\/rss\+xml"\/>/,
+  );
+  expect(body).toMatch(/<link>https?:\/\/[^<]+\/nieuws<\/link>/);
+  expect(body).toContain('</channel></rss>');
 });
 
 async function readCalendarEventIds(response: APIResponse) {
