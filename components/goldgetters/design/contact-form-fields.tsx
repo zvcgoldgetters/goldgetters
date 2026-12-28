@@ -2,7 +2,7 @@ import React from 'react';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
-import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -222,9 +222,7 @@ export function ContactStatusAlert({
         className="rounded-[var(--radius)] border-brand-success/40 bg-brand-surface-subtle text-brand-ink"
       >
         <CheckCircle2 aria-hidden="true" className="text-brand-success" />
-        <AlertDescription className="text-brand-ink">
-          {children}
-        </AlertDescription>
+        <AlertTitle>{children}</AlertTitle>
       </Alert>
     );
   }

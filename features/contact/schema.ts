@@ -1,9 +1,9 @@
 import {
   DEFAULT_CONTACT_CATEGORY,
   isContactCategory,
-  isValidContactEmail,
   type ContactCategory,
 } from '@/lib/contact/categories';
+import { isValidContactEmail } from '@/lib/contact/email-validation';
 
 export interface ContactFormData {
   name: string;

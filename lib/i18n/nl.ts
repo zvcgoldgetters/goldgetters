@@ -54,8 +54,10 @@ export const nl = {
       turnstileLoading: 'Verificatie laden...',
       turnstileLoadError:
         'De verificatie kon niet geladen worden. Probeer opnieuw of schakel blokkering uit.',
+      successTitle: 'Bericht verzonden',
       success:
-        'Bedankt voor uw bericht. We nemen zo snel mogelijk contact met u op.',
+        'We hebben uw bericht goed ontvangen. U hoeft het niet opnieuw te verzenden. We nemen zo snel mogelijk contact met u op.',
+      successButton: 'Bericht verzonden',
       failure: 'Uw bericht kon niet worden verzonden. Probeer het opnieuw.',
       privacy: 'We gebruiken uw gegevens enkel om op uw bericht te reageren.',
       submit: 'Verzend bericht',

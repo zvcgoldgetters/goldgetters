@@ -29,10 +29,12 @@ export class ContactPage {
     this.categoryWebsite = page.getByRole('radio', { name: 'Website' });
     this.subjectInput = page.getByRole('textbox', { name: /onderwerp/i });
     this.messageInput = page.getByRole('textbox', { name: /bericht/i });
-    this.submitButton = page.getByRole('button', { name: /verzend bericht/i });
+    this.submitButton = page
+      .getByRole('button')
+      .filter({ hasText: /verzend bericht|bericht verzonden/i });
     this.successStatus = page
       .getByRole('status')
-      .filter({ hasText: /bedankt voor uw bericht/i });
+      .filter({ hasText: /bericht verzonden/i });
     this.errorAlert = page
       .getByRole('alert')
       .filter({ hasText: /uw bericht kon niet worden verzonden/i });

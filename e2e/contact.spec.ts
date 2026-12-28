@@ -72,7 +72,7 @@ test('contact category radio group supports keyboard changes without clearing in
   await expect(contactPage.nameInput).toHaveValue('Test User');
 });
 
-test('contact form sends selected category, shows status message, and restores Algemeen on 200', async ({
+test('contact form confirms successful delivery and prevents accidental resend', async ({
   page,
 }) => {
   const contactPage = new ContactPage(page);
@@ -104,11 +104,24 @@ test('contact form sends selected category, shows status message, and restores A
   const payload = request.postDataJSON() as { category?: unknown };
   expect(payload.category).toBe('wedstrijdaanvraag');
   await expect(contactPage.successStatus).toBeVisible();
+  await expect(
+    contactPage.successStatus.getByText('Bericht verzonden'),
+  ).toBeVisible();
+  await expect(
+    contactPage.successStatus.getByText(
+      /u hoeft het niet opnieuw te verzenden/i,
+    ),
+  ).toBeVisible();
+  await expect(contactPage.submitButton).toBeDisabled();
   await expect(contactPage.nameInput).toHaveValue('');
   await expect(contactPage.emailInput).toHaveValue('');
   await expect(contactPage.subjectInput).toHaveValue('');
   await expect(contactPage.messageInput).toHaveValue('');
   await expect(contactPage.categoryAlgemeen).toBeChecked();
+
+  await contactPage.fillField(contactPage.nameInput, 'Another User');
+  await expect(contactPage.successStatus).toBeHidden();
+  await expect(contactPage.submitButton).toBeEnabled();
 });
 
 test('contact form preserves values and category when API request fails', async ({
