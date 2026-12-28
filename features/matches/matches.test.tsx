@@ -712,7 +712,7 @@ describe('MatchDetail', () => {
     expect(screen.queryByText('Geen uitslag')).toBeNull();
   });
 
-  it('links both teams across scoreboard, timeline, and head-to-head using canonical slugs', () => {
+  it('links scoreboard and timeline teams and makes head-to-head rows clickable', () => {
     const baseMatch = {
       id: 101,
       title: 'ZVC Clubfixture - FC Test',
@@ -773,18 +773,16 @@ describe('MatchDetail', () => {
       '/statistieken/tegenstanders/fc-test',
       '/statistieken/tegenstanders/fc-test',
       '/statistieken/tegenstanders/fc-test',
-      '/statistieken/tegenstanders/fc-test',
     ]);
     const clubLinks = screen.getAllByRole('link', { name: 'ZVC Clubfixture' });
     expect(clubLinks.map((link) => link.getAttribute('href'))).toEqual([
-      '/team',
       '/team',
       '/team',
     ]);
     expect(
       screen
         .getByRole('link', {
-          name: 'Wedstrijd ZVC Clubfixture tegen FC Test, 3-1',
+          name: /^Wedstrijd ZVC Clubfixture tegen FC Test, 3-1,/,
         })
         .getAttribute('href'),
     ).toBe('/wedstrijden/50');
@@ -792,6 +790,13 @@ describe('MatchDetail', () => {
     const headToHeadSection = screen.getByRole('region', {
       name: 'Onderlinge uitslagen',
     });
+    expect(
+      within(headToHeadSection)
+        .getByRole('link', {
+          name: /^Wedstrijd ZVC Clubfixture tegen FC Test, 3-1,/,
+        })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/50');
     const opponentSubtitle = within(headToHeadSection).getByText(
       /Onderlinge confrontaties tussen/,
     );
@@ -818,11 +823,20 @@ describe('MatchDetail', () => {
     const history = within(
       screen.getByRole('table', { name: 'Onderlinge uitslagen' }),
     );
-    expect(history.getByText('Thuis').closest('a')).toBeNull();
-    expect(history.getByText('Uit').closest('a')).toBeNull();
     expect(
-      history.getByRole('link', { name: 'FC Test' }).getAttribute('href'),
-    ).toBe('/statistieken/tegenstanders/fc-test');
+      history
+        .getByRole('link', {
+          name: /^Wedstrijd Thuis tegen FC Test, 3-1,/,
+        })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/50');
+    expect(
+      history
+        .getByRole('link', {
+          name: /^Wedstrijd ZVC Clubfixture tegen Uit, 3-1,/,
+        })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden/51');
 
     rerender(<MatchDetail match={{ ...baseMatch, opponentId: null }} />);
     expect(screen.queryByRole('link', { name: 'FC Test' })).toBeNull();

@@ -117,7 +117,7 @@ export function MatchTeamLinkLabel({
   return (
     <span
       className={cn(
-        'min-w-0 underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:decoration-current motion-reduce:transition-none',
+        'min-w-0 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink motion-reduce:transition-none',
         className,
         truncate ? 'truncate' : 'wrap-break-word whitespace-normal',
         isGoldgetters && 'text-brand-gold-ink',

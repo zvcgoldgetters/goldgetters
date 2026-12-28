@@ -1,20 +1,18 @@
-import Link from 'next/link';
 import { Fragment } from 'react';
 import {
   NumericHeatCell,
+  OpponentTableScrollRegion,
+  OpponentTableTeamCrest,
+  OpponentTableTeamLink,
+  OpponentTableTeamName,
+  RightAlignedHead,
+  StatisticsLegendTerm,
   StickyTextCell,
   StickyTextHead,
 } from '@/components/goldgetters/design/data-table';
-import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { BodyText } from '@/components/goldgetters/design/typography';
-import {
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
 import { buildOpponentStatsHref } from '@/lib/statistics';
 import {
   buildTopThreeMedalMap,
@@ -132,35 +130,29 @@ export function OpponentsTable({
 
   return (
     <GoldgettersStack gap="sm">
-      <BodyText size="base" tone="muted" className="text-sm leading-6">
+      <BodyText size="compact" tone="muted">
         {numericColumns.map(([abbreviation, label], index) => (
           <Fragment key={abbreviation}>
             {index > 0 ? ' · ' : null}
-            <span className="whitespace-nowrap">
+            <StatisticsLegendTerm>
               {`${abbreviation} = ${label.toLowerCase()}`}
-            </span>
+            </StatisticsLegendTerm>
           </Fragment>
         ))}
       </BodyText>
-      <div
-        role="region"
-        aria-label="Statistieken per tegenstander"
-        tabIndex={0}
-        className="overflow-x-auto rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-      >
-        <Table containerClassName="overflow-visible">
+      <OpponentTableScrollRegion label="Statistieken per tegenstander">
+        <Table>
           <TableHeader>
             <TableRow>
               <StickyTextHead>Tegenstander</StickyTextHead>
               {numericColumns.map(([abbreviation, label]) => (
-                <TableHead
+                <RightAlignedHead
                   key={abbreviation}
                   scope="col"
                   aria-label={label}
-                  className="text-right"
                 >
                   {abbreviation}
-                </TableHead>
+                </RightAlignedHead>
               ))}
             </TableRow>
           </TableHeader>
@@ -180,28 +172,20 @@ export function OpponentsTable({
 
               return (
                 <TableRow key={opponent.opponentId}>
-                  <StickyTextCell
-                    title={opponent.opponentName}
-                    className="max-w-none overflow-visible"
-                  >
-                    <Link
-                      href={buildOpponentHref(opponent)}
-                      className="group inline-flex max-w-26 items-center gap-1 rounded-sm font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    >
-                      <MediaFrame
+                  <StickyTextCell title={opponent.opponentName} expanded>
+                    <OpponentTableTeamLink href={buildOpponentHref(opponent)}>
+                      <OpponentTableTeamCrest
                         image={
                           opponent.opponentLogo
                             ? { ...opponent.opponentLogo, alt: '' }
                             : null
                         }
                         fallbackLabel={getTeamInitials(opponent.opponentName)}
-                        variant="crestSmall"
-                        className="hidden sm:flex"
                       />
-                      <span className="min-w-0 wrap-break-word whitespace-normal underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink group-hover:decoration-current motion-reduce:transition-none">
+                      <OpponentTableTeamName>
                         {opponent.opponentName}
-                      </span>
-                    </Link>
+                      </OpponentTableTeamName>
+                    </OpponentTableTeamLink>
                   </StickyTextCell>
                   <NumericHeatCell
                     ratio={computeRatio(
@@ -209,6 +193,7 @@ export function OpponentsTable({
                       maxValues.matchCount,
                     )}
                     isZero={opponent.matchCount === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(
                       opponent.matchCount,
                       medalMaps.matchCount,
@@ -219,6 +204,7 @@ export function OpponentsTable({
                   <NumericHeatCell
                     ratio={computeRatio(opponent.wins, maxValues.wins)}
                     isZero={opponent.wins === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(opponent.wins, medalMaps.wins)}
                   >
                     {opponent.wins}
@@ -226,6 +212,7 @@ export function OpponentsTable({
                   <NumericHeatCell
                     ratio={computeRatio(opponent.draws, maxValues.draws)}
                     isZero={opponent.draws === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(opponent.draws, medalMaps.draws)}
                   >
                     {opponent.draws}
@@ -234,12 +221,14 @@ export function OpponentsTable({
                     ratio={computeRatio(opponent.losses, maxValues.losses)}
                     tone="inverted"
                     isZero={opponent.losses === 0}
+                    zeroTone="muted"
                   >
                     {opponent.losses}
                   </NumericHeatCell>
                   <NumericHeatCell
                     ratio={computeRatio(opponent.goalsFor, maxValues.goalsFor)}
                     isZero={opponent.goalsFor === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(
                       opponent.goalsFor,
                       medalMaps.goalsFor,
@@ -254,12 +243,14 @@ export function OpponentsTable({
                     )}
                     tone="inverted"
                     isZero={opponent.goalsAgainst === 0}
+                    zeroTone="muted"
                   >
                     {opponent.goalsAgainst}
                   </NumericHeatCell>
                   <NumericHeatCell
                     ratio={computeRatio(winRate, maxValues.winRate)}
                     isZero={winRate === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(winRate, medalMaps.winRate)}
                   >
                     {formatWinPercentage(opponent.wins, opponent.matchCount)}
@@ -267,6 +258,7 @@ export function OpponentsTable({
                   <NumericHeatCell
                     ratio={computeRatio(goalsForAvg, maxValues.goalsForAvg)}
                     isZero={goalsForAvg === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(goalsForAvg, medalMaps.goalsForAvg)}
                   >
                     {formatAverage(opponent.goalsFor, opponent.matchCount)}
@@ -278,6 +270,7 @@ export function OpponentsTable({
                     )}
                     tone="inverted"
                     isZero={goalsAgainstAvg === 0}
+                    zeroTone="muted"
                   >
                     {formatAverage(opponent.goalsAgainst, opponent.matchCount)}
                   </NumericHeatCell>
@@ -289,6 +282,7 @@ export function OpponentsTable({
                     )}
                     tone={goalDiffAvg < 0 ? 'negative' : 'performance'}
                     isZero={goalDiffAvg === 0}
+                    zeroTone="muted"
                     medal={getMedalForValue(
                       goalDiffAvg,
                       medalMaps.goalDifferenceAvg,
@@ -301,7 +295,7 @@ export function OpponentsTable({
             })}
           </TableBody>
         </Table>
-      </div>
+      </OpponentTableScrollRegion>
     </GoldgettersStack>
   );
 }

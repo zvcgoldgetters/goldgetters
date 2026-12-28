@@ -80,10 +80,17 @@ describe('OpponentsTable', () => {
       name: 'Statistieken per tegenstander',
     });
     expect(region.getAttribute('tabindex')).toBe('0');
-    expect(region.className).toContain('focus-visible:outline');
+    expect(region.className).toContain('focus-visible:outline-primary');
+    expect(region.className).not.toContain('focus-visible:outline-ring');
+    expect(region.className).toContain(
+      '[&_[data-slot=table-container]]:overflow-visible',
+    );
     expect(
       region.querySelector('[data-slot="table-container"]')?.className,
-    ).toContain('overflow-visible');
+    ).toContain('overflow-x-auto');
+    const zeroText = within(region).getByText('0');
+    expect(zeroText.className).toContain('text-muted-foreground');
+    expect(zeroText.className).not.toContain('text-muted-foreground/30');
     const headers = screen.getAllByRole('columnheader');
     expect(headers.map((heading) => heading.textContent)).toEqual([
       'Tegenstander',
@@ -236,18 +243,14 @@ describe('OpponentDetailView', () => {
     );
     expect(matches.getByText('Verlies')).toBeTruthy();
     expect(matches.queryByRole('link', { name: 'Hocus Focus' })).toBeNull();
-    expect(
-      matches
-        .getByRole('link', { name: 'ZVC Goldgetters' })
-        .getAttribute('href'),
-    ).toBe('/team');
-    expect(
-      screen
-        .getByRole('link', {
-          name: 'Wedstrijd Hocus Focus tegen ZVC Goldgetters, 8-2',
-        })
-        .getAttribute('href'),
-    ).toBe('/wedstrijden/42');
+    const matchLink = matches.getByRole('link', {
+      name: /^Wedstrijd Hocus Focus tegen ZVC Goldgetters, 8-2, /,
+    });
+    expect(matchLink.getAttribute('href')).toBe('/wedstrijden/42');
+    expect(matchLink.textContent).toContain('8 – 2');
+    expect(matchLink.querySelector('a')).toBeNull();
+    expect(matchLink.className).toContain('focus-visible:outline-primary');
+    expect(matchLink.className).not.toContain('focus-visible:outline-ring');
   });
 });
 

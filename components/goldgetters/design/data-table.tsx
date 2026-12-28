@@ -18,6 +18,7 @@ import {
   type SortDirection,
 } from '@/lib/statistics-presentation';
 import { cn } from '@/lib/utils';
+import { MediaFrame } from './media-frame';
 import { MonoText } from './typography';
 
 export type { MedalRank, SortDirection };
@@ -146,6 +147,7 @@ const TOP_VALUE_RATIO_THRESHOLD = 0.67;
 
 type NumericCellTone =
   'performance' | 'warning' | 'danger' | 'negative' | 'inverted';
+type ZeroCellTone = 'faded' | 'muted';
 
 const MEDAL_CONFIG: Record<MedalRank, { color: string; label: string }> = {
   gold: { color: '#D4AF37', label: '1e plaats' },
@@ -157,10 +159,12 @@ function getNumericCellPresentation({
   ratio,
   tone,
   isZero,
+  zeroTone = 'faded',
 }: {
   ratio?: number;
   tone: NumericCellTone;
   isZero: boolean;
+  zeroTone?: ZeroCellTone;
 }): {
   cellClass: string;
   textClass: string;
@@ -169,7 +173,10 @@ function getNumericCellPresentation({
   if (isZero || ratio === 0) {
     return {
       cellClass: '',
-      textClass: 'text-muted-foreground/30',
+      textClass:
+        zeroTone === 'muted'
+          ? 'text-muted-foreground'
+          : 'text-muted-foreground/30',
     };
   }
 
@@ -237,12 +244,14 @@ export function NumericHeatCell({
   ratio,
   tone = 'performance',
   isZero = false,
+  zeroTone = 'faded',
   medal,
 }: {
   children: React.ReactNode;
   ratio?: number;
   tone?: NumericCellTone;
   isZero?: boolean;
+  zeroTone?: ZeroCellTone;
   medal?: MedalRank;
 }) {
   const clampedRatio = ratio !== undefined ? clampRatio(ratio) : undefined;
@@ -250,6 +259,7 @@ export function NumericHeatCell({
     ratio: clampedRatio,
     tone,
     isZero,
+    zeroTone,
   });
   const medalConfig = medal !== undefined ? MEDAL_CONFIG[medal] : undefined;
 
@@ -297,18 +307,20 @@ export function StickyTextHead({ children }: { children: React.ReactNode }) {
 export function StickyTextCell({
   children,
   title,
-  className,
+  expanded = false,
 }: {
   children: React.ReactNode;
   title?: string;
-  className?: string;
+  expanded?: boolean;
 }) {
   return (
     <TableCell
       title={title}
       className={cn(
-        'sticky left-0 z-10 max-w-36 truncate border-r border-border/40 bg-card px-2 font-medium whitespace-nowrap text-brand-ink md:static md:bg-transparent',
-        className,
+        'sticky left-0 z-10 border-r border-border/40 bg-card px-2 font-medium text-brand-ink md:static md:bg-transparent',
+        expanded
+          ? 'max-w-none overflow-visible whitespace-normal'
+          : 'max-w-36 truncate whitespace-nowrap',
       )}
     >
       {children}
@@ -387,7 +399,7 @@ export function TablePrimaryLink({
   return (
     <Link
       className={cn(
-        'font-medium text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-ring',
+        'font-medium text-foreground underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         className,
       )}
       {...props}
@@ -420,6 +432,136 @@ export function CompactTableFrame({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   );
+}
+
+export function MatchHistoryRowLink({
+  href,
+  ariaLabel,
+  children,
+}: {
+  href: string;
+  ariaLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={ariaLabel}
+      className="group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 rounded-sm text-brand-ink transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function MatchHistoryRowContent({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <span className="min-w-0">{children}</span>;
+}
+
+export function OpponentStatisticsList({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <dl aria-label={label} className="divide-y divide-brand-border">
+      {children}
+    </dl>
+  );
+}
+
+export function OpponentStatisticsRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <dt className="text-sm text-brand-copy">{label}</dt>
+      <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+export function OpponentTableScrollRegion({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      tabIndex={0}
+      className="overflow-x-auto rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_[data-slot=table-container]]:overflow-visible"
+    >
+      {children}
+    </div>
+  );
+}
+
+export function OpponentTableTeamLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="group inline-flex max-w-26 items-center gap-1 rounded-sm font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      {children}
+    </Link>
+  );
+}
+
+export function OpponentTableTeamCrest({
+  image,
+  fallbackLabel,
+}: {
+  image: React.ComponentProps<typeof MediaFrame>['image'];
+  fallbackLabel: string;
+}) {
+  return (
+    <MediaFrame
+      image={image}
+      fallbackLabel={fallbackLabel}
+      variant="crestSmall"
+      className="hidden sm:flex"
+    />
+  );
+}
+
+export function OpponentTableTeamName({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="min-w-0 wrap-break-word whitespace-normal underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink group-hover:decoration-current motion-reduce:transition-none">
+      {children}
+    </span>
+  );
+}
+
+export function StatisticsLegendTerm({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return <span className="whitespace-nowrap">{children}</span>;
 }
 
 export function MatchHistoryHeaderRow({
@@ -609,7 +751,7 @@ export function MatchHistoryScoreLink({
     <Link
       href={href}
       aria-label={ariaLabel}
-      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-out hover:text-brand-gold-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {children}
     </Link>

@@ -1,4 +1,5 @@
 import React from 'react';
+import Link from 'next/link';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
@@ -55,6 +56,7 @@ export const bodyTextVariants = cva('', {
       base: 'text-base leading-7',
       large: 'text-lg leading-8',
       detail: 'text-[0.98rem] leading-7',
+      compact: 'text-sm leading-6',
     },
     tone: {
       default: 'text-brand-copy',
@@ -235,10 +237,37 @@ export const editorialLinkClassName =
 export function EditorialLink({
   className,
   asChild = false,
+  wrapAnywhere = false,
   ...props
-}: ActionLinkProps) {
+}: ActionLinkProps & { wrapAnywhere?: boolean }) {
   const Comp = asChild ? Slot : 'a';
-  return <Comp className={cn(editorialLinkClassName, className)} {...props} />;
+  return (
+    <Comp
+      className={cn(
+        editorialLinkClassName,
+        wrapAnywhere && 'wrap-anywhere',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatchOpponentLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className="rounded-sm underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:decoration-current motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+    >
+      {children}
+    </Link>
+  );
 }
 
 export function EditorialBlockquote({

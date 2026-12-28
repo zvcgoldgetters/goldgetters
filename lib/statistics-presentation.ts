@@ -1,3 +1,5 @@
+import { formatDate } from '@/lib/date-formatting';
+
 export type SortDirection = 'asc' | 'desc';
 
 export type MedalRank = 'gold' | 'silver' | 'bronze';
@@ -99,6 +101,16 @@ export function formatWinPercentage(wins: number, matchCount: number): string {
     return '0%';
   }
   return `${Math.round((wins / matchCount) * PERCENT_SCALE)}%`;
+}
+
+export function formatOpponentLastMatchDate(value: string | null): string {
+  return (
+    formatDate(value, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }) ?? '—'
+  );
 }
 
 export function formatShortDate(isoDate: string | null): string {

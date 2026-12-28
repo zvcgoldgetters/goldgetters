@@ -5,14 +5,13 @@ import {
   MatchHistoryDate,
   MatchHistoryHead,
   MatchHistoryHeaderRow,
-  MatchHistoryMatchLink,
   MatchHistoryMeta,
   MatchHistoryMetaSeparator,
-  MatchHistoryResultGroup,
   MatchHistoryRow,
+  MatchHistoryRowContent,
+  MatchHistoryRowLink,
+  MatchHistoryResultGroup,
   MatchHistoryScore,
-  MatchHistoryScoreLink,
-  MatchHistoryTeamLink,
   MatchHistoryTeams,
   MatchHistoryTeamSeparator,
   MatchHistoryTeamText,
@@ -33,17 +32,11 @@ type MatchHistoryRowData = Pick<
 > & {
   date: string | null;
   outcome: ReturnType<typeof computeOutcome>;
-  homeTeamHref?: string;
-  awayTeamHref?: string;
 };
 
-function TeamName({ name, href }: { name: string; href?: string }) {
-  const isGoldgetters = href === '/team' || isGoldgettersTeam(name);
-  return href ? (
-    <MatchHistoryTeamLink href={href} isGoldgetters={isGoldgetters}>
-      {name}
-    </MatchHistoryTeamLink>
-  ) : (
+function TeamName({ name }: { name: string }) {
+  const isGoldgetters = isGoldgettersTeam(name);
+  return (
     <MatchHistoryTeamText isGoldgetters={isGoldgetters}>
       {name}
     </MatchHistoryTeamText>
@@ -63,7 +56,6 @@ export function MatchHistoryTable({
         <TableHeader>
           <MatchHistoryHeaderRow>
             <MatchHistoryHead>Wedstrijd</MatchHistoryHead>
-            <MatchHistoryHead align="right">Uitslag</MatchHistoryHead>
           </MatchHistoryHeaderRow>
         </TableHeader>
         <TableBody>
@@ -71,18 +63,6 @@ export function MatchHistoryTable({
             const home = match.homeTeamName ?? 'Thuis';
             const away = match.awayTeamName ?? 'Uit';
             const matchHref = `/wedstrijden/${encodeURIComponent(match.id)}`;
-            const homeTeamHref = match.homeTeamName
-              ? match.homeTeamHref
-              : undefined;
-            const awayTeamHref = match.awayTeamName
-              ? match.awayTeamHref
-              : undefined;
-            const linkScore = Boolean(
-              homeTeamHref ||
-              awayTeamHref ||
-              !match.homeTeamName ||
-              !match.awayTeamName,
-            );
             const date =
               formatDate(match.date, { dateStyle: 'short' }) ??
               match.date ??
@@ -95,49 +75,35 @@ export function MatchHistoryTable({
             return (
               <MatchHistoryRow key={match.id}>
                 <MatchHistoryCell>
-                  <MatchHistoryTeams>
-                    {linkScore ? (
-                      <>
-                        <TeamName name={home} href={homeTeamHref} />
-                        <MatchHistoryTeamSeparator />
-                        <TeamName name={away} href={awayTeamHref} />
-                      </>
-                    ) : (
-                      <MatchHistoryMatchLink href={matchHref}>
+                  <MatchHistoryRowLink
+                    href={matchHref}
+                    ariaLabel={`Wedstrijd ${home} tegen ${away}, ${score.replace(' – ', '-')}, ${date}`}
+                  >
+                    <MatchHistoryRowContent>
+                      <MatchHistoryTeams>
                         <TeamName name={home} />
                         <MatchHistoryTeamSeparator />
                         <TeamName name={away} />
-                      </MatchHistoryMatchLink>
-                    )}
-                  </MatchHistoryTeams>
-                  <MatchHistoryMeta>
-                    <MatchHistoryDate dateTime={match.date}>
-                      {date}
-                    </MatchHistoryDate>
-                    {match.venueName ? (
-                      <>
-                        <MatchHistoryMetaSeparator />
-                        <span>{match.venueName}</span>
-                      </>
-                    ) : null}
-                  </MatchHistoryMeta>
-                </MatchHistoryCell>
-                <MatchHistoryCell align="right">
-                  <MatchHistoryResultGroup>
-                    {linkScore ? (
-                      <MatchHistoryScoreLink
-                        href={matchHref}
-                        ariaLabel={`Wedstrijd ${home} tegen ${away}, ${score.replace(' – ', '-')}`}
-                      >
-                        {score}
-                      </MatchHistoryScoreLink>
-                    ) : (
+                      </MatchHistoryTeams>
+                      <MatchHistoryMeta>
+                        <MatchHistoryDate dateTime={match.date}>
+                          {date}
+                        </MatchHistoryDate>
+                        {match.venueName ? (
+                          <>
+                            <MatchHistoryMetaSeparator />
+                            <span>{match.venueName}</span>
+                          </>
+                        ) : null}
+                      </MatchHistoryMeta>
+                    </MatchHistoryRowContent>
+                    <MatchHistoryResultGroup>
                       <MatchHistoryScore>{score}</MatchHistoryScore>
-                    )}
-                    {match.outcome ? (
-                      <MatchResultBadge outcome={match.outcome} />
-                    ) : null}
-                  </MatchHistoryResultGroup>
+                      {match.outcome ? (
+                        <MatchResultBadge outcome={match.outcome} />
+                      ) : null}
+                    </MatchHistoryResultGroup>
+                  </MatchHistoryRowLink>
                 </MatchHistoryCell>
               </MatchHistoryRow>
             );

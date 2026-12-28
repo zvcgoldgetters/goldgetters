@@ -1,5 +1,4 @@
 import { formatDate } from '@/lib/date-formatting';
-import Link from 'next/link';
 import { MapPin } from 'lucide-react';
 import {
   GoldgettersBadge,
@@ -49,6 +48,7 @@ import {
   BodyText,
   DisplayTitle,
   InlineActionLink,
+  MatchOpponentLink,
   MonoText,
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
@@ -384,12 +384,9 @@ function MatchHeadToHeadSection({
           <BodyText size="detail" tone="muted">
             Onderlinge confrontaties tussen ZVC Goldgetters en{' '}
             {opponentHref ? (
-              <Link
-                href={opponentHref}
-                className="rounded-sm underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:decoration-current motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              >
+              <MatchOpponentLink href={opponentHref}>
                 {opponentName}
-              </Link>
+              </MatchOpponentLink>
             ) : (
               opponentName
             )}
