@@ -2,6 +2,25 @@ import { describe, expect, it } from 'vitest';
 import nextConfig from './next.config';
 
 describe('legacy route redirects', () => {
+  it('preserves the approved team and RSS entry URLs permanently', async () => {
+    const redirects = await nextConfig.redirects?.();
+
+    expect(redirects).toEqual(
+      expect.arrayContaining([
+        {
+          source: '/ploeg',
+          destination: '/team',
+          permanent: true,
+        },
+        {
+          source: '/drupal/rss.xml',
+          destination: '/rss.xml',
+          permanent: true,
+        },
+      ]),
+    );
+  });
+
   it('redirects both Drupal calendar feed URLs to the public iCal feed', async () => {
     const redirects = await nextConfig.redirects?.();
 

@@ -5,6 +5,11 @@ const nextConfig: NextConfig = {
   redirects() {
     return [
       {
+        source: '/drupal/rss.xml',
+        destination: '/rss.xml',
+        permanent: true,
+      },
+      {
         source: '/drupal',
         destination: '/',
         permanent: true,
@@ -54,6 +59,11 @@ const nextConfig: NextConfig = {
       {
         source: '/nieuwsarchief',
         destination: '/nieuws',
+        permanent: true,
+      },
+      {
+        source: '/ploeg',
+        destination: '/team',
         permanent: true,
       },
     ];
