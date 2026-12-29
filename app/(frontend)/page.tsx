@@ -3,6 +3,8 @@ import { HomeHeroSection } from '@/components/goldgetters/sections/home-hero-sec
 import { loadHomePageData } from '@/features/home/home-data';
 import { HomePageSections } from '@/features/home/home-page';
 
+export const revalidate = 3600;
+
 export default async function HomePage() {
   const data = await loadHomePageData();
 

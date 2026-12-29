@@ -183,21 +183,21 @@ export function LandingScorersGrid({ children }: { children: ReactNode }) {
 }
 
 export function LandingScorerItem({
-  rank,
   initials,
   name,
   summary,
 }: {
-  rank: number;
   initials: string;
   name: string;
   summary: string;
 }) {
   return (
     <li className="flex min-w-0 items-center gap-3 rounded-xl border border-brand-border bg-brand-surface p-3.5">
-      <span className="relative inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-brand-surface-subtle font-display text-xs font-semibold text-brand-ink">
-        <span aria-hidden="true">{initials}</span>
-        <span className="sr-only">{rank}.</span>
+      <span
+        aria-hidden="true"
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-brand-surface-subtle font-display text-xs font-semibold text-brand-ink"
+      >
+        {initials}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-display text-sm font-semibold text-brand-ink">
@@ -307,7 +307,7 @@ export function LandingAlbumCardLink({
 }
 
 export function LandingCardBody({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-2 p-4">{children}</div>;
+  return <div className="flex flex-col gap-2 p-4 sm:p-5">{children}</div>;
 }
 
 export function LandingActionStack({ children }: { children: ReactNode }) {

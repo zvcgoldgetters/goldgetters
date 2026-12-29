@@ -110,10 +110,16 @@ describe('HomePageSections', () => {
     expect(screen.getAllByText('JM Silver Liga').length).toBeGreaterThan(0);
     expect(screen.getByText('Dries Peeters')).toBeTruthy();
     expect(screen.getByText('7 doelp. · 2 assists')).toBeTruthy();
-    expect(screen.getByText('Jan Janssens')).toBeTruthy();
+    const playerNameHeading = screen.getByRole('heading', {
+      name: 'Jan Janssens',
+      level: 3,
+    });
+    expect(playerNameHeading.className).toContain('font-display');
+    expect(playerNameHeading.className).toContain('font-semibold');
+    expect(playerNameHeading.className).toContain('break-words');
     expect(screen.getByText('Kapitein')).toBeTruthy();
     expect(screen.getByText('Wintertoernooi')).toBeTruthy();
-    expect(screen.getByText('14 foto’s')).toBeTruthy();
+    expect(screen.getByText("14 foto's")).toBeTruthy();
 
     // Verify excluded content never appears on /
     const text = container.textContent;
@@ -153,5 +159,24 @@ describe('HomePageSections', () => {
     expect(
       screen.getByText('Er zijn nog geen gepubliceerde fotoalbums.'),
     ).toBeTruthy();
+    expect(screen.queryByText('Kernspelers')).toBeNull();
+  });
+
+  it('uses singular assist wording when a top scorer has exactly 1 assist', () => {
+    render(
+      <HomePageSections
+        data={{
+          ...SAMPLE_DATA,
+          topScorers: [
+            {
+              ...SAMPLE_DATA.topScorers[0],
+              assists: 1,
+            },
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText('7 doelp. · 1 assist')).toBeTruthy();
   });
 });

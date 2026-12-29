@@ -23,6 +23,7 @@ export const nl = {
         scorersTitle: 'Topscorers',
         scorersCta: 'Alle statistieken',
         goalsShort: 'doelp.',
+        assistSingular: 'assist',
         assistsShort: 'assists',
         scorersEmpty: 'Nog geen doelpunten geregistreerd.',
       },
@@ -49,7 +50,7 @@ export const nl = {
         cta: 'Alle albums',
         emptyBody: 'Er zijn nog geen gepubliceerde fotoalbums.',
         photoSingular: 'foto',
-        photoPlural: 'foto’s',
+        photoPlural: "foto's",
       },
       visit: {
         label: 'Langskomen',

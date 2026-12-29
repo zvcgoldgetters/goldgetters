@@ -99,7 +99,8 @@ function getPlayerBadgeLabel(player: PublicTeamPlayer): string | null {
 function formatScorerSummary(goals: number, assists: number): string {
   const copy = nl.frontend.home.matchCenter;
   if (assists > 0) {
-    return `${goals} ${copy.goalsShort} · ${assists} ${copy.assistsShort}`;
+    const assistLabel = assists === 1 ? copy.assistSingular : copy.assistsShort;
+    return `${goals} ${copy.goalsShort} · ${assists} ${assistLabel}`;
   }
   return `${goals} ${copy.goalsShort}`;
 }
@@ -229,10 +230,9 @@ function MatchCenterSection({
             </LandingScorersHeader>
             {topScorers.length > 0 ? (
               <LandingScorersGrid>
-                {topScorers.map((player, index) => (
+                {topScorers.map((player) => (
                   <LandingScorerItem
                     key={player.playerId}
-                    rank={index + 1}
                     initials={getInitials(player.playerName)}
                     name={player.playerName}
                     summary={formatScorerSummary(player.goals, player.assists)}
@@ -254,6 +254,7 @@ function MatchCenterSection({
 export function HomePageSections({ data }: { data: HomePageData }) {
   const copy = nl.frontend.home;
   const { matchState, topScorers, hero, corePlayers, albums } = data;
+  const showCoreCount = hero !== null || corePlayers.length > 0;
   const coreCount = hero ? hero.coreCount : corePlayers.length;
   const visitImage = hero?.image ?? albums[0]?.coverImage ?? null;
 
@@ -278,10 +279,12 @@ export function HomePageSections({ data }: { data: HomePageData }) {
                   value={copy.club.foundedValue}
                   label={copy.club.foundedLabel}
                 />
-                <LandingClubStat
-                  value={String(coreCount)}
-                  label={copy.club.corePlayersLabel}
-                />
+                {showCoreCount ? (
+                  <LandingClubStat
+                    value={String(coreCount)}
+                    label={copy.club.corePlayersLabel}
+                  />
+                ) : null}
                 {hero?.leagueName ? (
                   <LandingClubStat
                     value={hero.leagueName}
