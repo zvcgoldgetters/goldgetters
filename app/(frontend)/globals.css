@@ -335,7 +335,7 @@ html body[data-scroll-locked] {
   padding-right: 0 !important;
 }
 
-/* Gold animated text effect utility (preserved per user preference) */
+/* Static gold gradient utilities */
 @layer utilities {
   .text-gold {
     background-image: var(--brand-gradient);
@@ -343,7 +343,6 @@ html body[data-scroll-locked] {
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
-    animation: gold-move 5s ease-in-out infinite;
   }
 
   .progress-gold {
@@ -358,13 +357,11 @@ html body[data-scroll-locked] {
     background-image: var(--brand-gradient);
     background-size: 150%;
     border-radius: 9999px;
-    animation: gold-move 5s ease-in-out infinite;
   }
   .progress-gold::-moz-progress-bar {
     background-image: var(--brand-gradient);
     background-size: 150%;
     border-radius: 9999px;
-    animation: gold-move 5s ease-in-out infinite;
   }
 }
 
@@ -384,18 +381,6 @@ html body[data-scroll-locked] {
   }
 }
 
-@keyframes gold-move {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -406,10 +391,5 @@ html body[data-scroll-locked] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
-  }
-  .text-gold,
-  .progress-gold::-webkit-progress-value,
-  .progress-gold::-moz-progress-bar {
-    animation: none;
   }
 }

@@ -324,8 +324,15 @@ describe('GoldgettersButton accessibility', () => {
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)[\s\S]*transition-duration:\s*0\.01ms !important;/,
     );
+    expect(css).not.toContain('@keyframes gold-move');
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.text-gold,[\s\S]*\.progress-gold::-webkit-progress-value,[\s\S]*\.progress-gold::-moz-progress-bar\s*\{\s*animation:\s*none;/,
+      /\.text-gold\s*\{[^}]*background-image:\s*var\(--brand-gradient\);[^}]*\}/,
+    );
+    expect(css).toMatch(
+      /\.progress-gold::-webkit-progress-value\s*\{[^}]*background-image:\s*var\(--brand-gradient\);[^}]*\}/,
+    );
+    expect(css).not.toMatch(
+      /\.(?:text-gold|progress-gold)[\s\S]{0,160}?animation\s*:/,
     );
   });
 
