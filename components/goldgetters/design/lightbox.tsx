@@ -87,14 +87,14 @@ export function AlbumLightbox({
           <DialogDescription className="sr-only">
             Foto {currentIndex + 1} van {total}
           </DialogDescription>
-          <div className="flex shrink-0 items-center justify-between gap-4 border-b border-brand-border px-6 py-4">
-            <div className="min-w-0">
-              <DisplayTitle asChild size="detail">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-brand-border px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <DisplayTitle asChild size="detail" className="truncate">
                 <span>{albumTitle}</span>
               </DisplayTitle>
             </div>
-            <div className="flex items-center gap-3">
-              <MonoText>
+            <div className="flex shrink-0 items-center gap-3">
+              <MonoText className="whitespace-nowrap">
                 {currentIndex + 1} / {total}
               </MonoText>
               <GoldgettersButton
@@ -117,18 +117,24 @@ export function AlbumLightbox({
             />
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-brand-border px-6 py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-brand-border px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-4">
             <GoldgettersButton
               type="button"
               tone="secondary"
               disabled={total <= 1}
               onClick={handlePrev}
+              className="shrink-0 px-4 sm:px-6"
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
               Vorige
             </GoldgettersButton>
-            <div className="min-w-0 flex-1 text-center">
-              <BodyText size="detail" tone="muted">
+            <div className="order-first w-full min-w-0 overflow-hidden text-center sm:order-none sm:w-auto sm:flex-1">
+              <BodyText
+                size="detail"
+                tone="muted"
+                clamp="two"
+                className="break-words wrap-anywhere"
+              >
                 {current.caption || current.alt}
               </BodyText>
             </div>
@@ -137,6 +143,7 @@ export function AlbumLightbox({
               tone="secondary"
               disabled={total <= 1}
               onClick={handleNext}
+              className="shrink-0 px-4 sm:px-6"
             >
               Volgende
               <ChevronRight className="size-4" aria-hidden="true" />
