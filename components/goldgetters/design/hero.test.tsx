@@ -54,7 +54,7 @@ describe('GoldgettersHero motion', () => {
     render(
       <GoldgettersHero
         variant="landing"
-        eyebrow="Zaalvoetbalclub sinds 2007"
+        eyebrow="Zaalvoetbalclub sinds 2011"
         titleTemplate="ZVC Goldgetters"
         subtitle="Officiële website van ZVC Goldgetters."
         ctaLabel="Bekijk wedstrijden"

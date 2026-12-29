@@ -6,7 +6,7 @@ export const nl = {
         'Officiële website van ZVC Goldgetters. Volg ons nieuws, bekijk wedstrijden, ontdek onze ploeg en statistieken van de Goldgetters zaalvoetbalclub.',
     },
     homeHeroSection: {
-      eyebrow: 'Zaalvoetbalclub sinds 2007',
+      eyebrow: 'Zaalvoetbalclub sinds 2011',
       matchesCta: 'Bekijk wedstrijden',
       contactCta: 'Neem contact op',
     },
@@ -30,8 +30,8 @@ export const nl = {
       club: {
         label: 'De club',
         title: 'Zwart en goud op elk terrein.',
-        body: 'ZVC Goldgetters is een zaalvoetbalclub actief sinds 2007. Volg onze wedstrijden, ontdek de ploeg en blijf op de hoogte van de club.',
-        foundedValue: '2007',
+        body: 'ZVC Goldgetters is een zaalvoetbalclub actief sinds 2011. Volg onze wedstrijden, ontdek de ploeg en blijf op de hoogte van de club.',
+        foundedValue: '2011',
         foundedLabel: 'Opgericht',
         corePlayersLabel: 'Kernspelers',
         leagueLabel: 'Competitie',
