@@ -90,5 +90,14 @@ describe('AlbumLightbox focus management', () => {
     expect(img.className).toContain('object-contain');
     expect(img.parentElement?.className).toContain('min-h-0');
     expect(img.parentElement?.className).toContain('flex-1');
+    expect(
+      screen.getByRole('button', { name: 'Sluit foto' }).className,
+    ).toContain('size-11');
+    expect(screen.getByRole('button', { name: 'Vorige' }).className).toContain(
+      'min-h-11',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Volgende' }).className,
+    ).toContain('min-h-11');
   });
 });

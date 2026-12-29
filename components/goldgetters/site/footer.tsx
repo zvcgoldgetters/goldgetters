@@ -16,7 +16,7 @@ export function GoldgettersFooter() {
             href="/rss.xml"
             className={cn(
               textLinkVariants({ variant: 'footer' }),
-              'inline-flex items-center gap-1.5 rounded-sm text-sm tracking-[0.04em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm tracking-[0.04em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
             )}
           >
             <Rss aria-hidden="true" size={14} />
@@ -29,7 +29,10 @@ export function GoldgettersFooter() {
             href="https://www.cotersus.be/"
             target="_blank"
             rel="noopener noreferrer sponsored nofollow"
-            className={textLinkVariants({ variant: 'footer' })}
+            className={cn(
+              textLinkVariants({ variant: 'footer' }),
+              'inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            )}
           >
             Cotersus
           </a>
