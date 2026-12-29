@@ -89,9 +89,23 @@ describe('GoldgettersHero motion', () => {
     const watermark = container.querySelector('img[src*="logo-goldgetters"]');
     expect(watermark).toBeTruthy();
     expect(watermark?.getAttribute('alt')).toBe('');
-    expect(watermark?.parentElement?.getAttribute('aria-hidden')).toBe('true');
-    expect(watermark?.className).toContain('opacity-[0.05]');
-    expect(watermark?.className).toContain('dark:opacity-[0.07]');
+    const watermarkWrapper = watermark?.closest('div[aria-hidden="true"]');
+    expect(watermarkWrapper).toBeTruthy();
+    expect(watermark?.parentElement?.className).toContain('w-[16rem]');
+    expect(watermark?.parentElement?.className).toContain('lg:w-[20rem]');
+    expect(watermark?.className).toContain('opacity-[0.06]');
+    expect(watermark?.className).toContain('dark:opacity-[0.1]');
+    expect(watermark?.className).toContain('mask-image');
+    const stage = container.querySelector('section[data-home-hero]');
+    expect(stage?.className).toContain('border-b');
+    expect(stage?.className).toContain('border-brand-border');
+    expect(stage?.className).toContain('dark:bg-[image:radial-gradient');
+    const beams = container.querySelectorAll<HTMLElement>(
+      'div[aria-hidden="true"]',
+    );
+    expect(beams[0].className).toContain('hidden');
+    expect(beams[1].className).toContain('hidden');
+    expect(container.innerHTML).toContain('dark:before:bg-primary');
     expect(container.innerHTML).toContain('lg:min-h-[24rem]');
   });
 });

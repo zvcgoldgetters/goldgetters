@@ -3,7 +3,7 @@ export const nl = {
     metadata: {
       title: 'ZVC Goldgetters - Zaalvoetbalclub',
       description:
-        'Officiële website van ZVC Goldgetters. Volg ons nieuws, bekijk wedstrijden, ontdek onze ploeg en statistieken van de Goldgetters zaalvoetbalclub.',
+        'Volg wedstrijden, ontdek de kern, bekijk statistieken en lees het laatste nieuws.',
     },
     homeHeroSection: {
       eyebrow: 'Zaalvoetbalclub sinds 2011',
