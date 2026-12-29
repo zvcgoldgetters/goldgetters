@@ -43,7 +43,7 @@ export function GoldgettersFooter() {
               </span>
             </Link>
             <p className="max-w-sm text-sm leading-6 text-brand-muted">
-              Zaalvoetbalclub actief sinds 2007. Volg onze wedstrijden, ontdek
+              Zaalvoetbalclub actief sinds 2011. Volg onze wedstrijden, ontdek
               de ploeg en blijf op de hoogte van de club.
             </p>
           </div>
