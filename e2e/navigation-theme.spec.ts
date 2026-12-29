@@ -1,10 +1,7 @@
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { HomePage } from './pages/home-page';
 import { ContactPage } from './pages/contact-page';
-import { headerSingleItemLinkClassName } from '../components/goldgetters/design/header-nav-styles';
 
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({
@@ -18,6 +15,16 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 const MIN_TOUCH_TARGET_PX = 44;
+const MIN_MOBILE_VIEWPORT_PX = 320;
+const SINGLE_ITEM_LABEL_BREAKPOINT_PX = 370;
+const HEADER_WORDMARK_BREAKPOINT_PX = 430;
+const HEADER_TEST_WIDTHS = [
+  MIN_MOBILE_VIEWPORT_PX,
+  SINGLE_ITEM_LABEL_BREAKPOINT_PX - 1,
+  SINGLE_ITEM_LABEL_BREAKPOINT_PX,
+  HEADER_WORDMARK_BREAKPOINT_PX - 1,
+  HEADER_WORDMARK_BREAKPOINT_PX,
+];
 
 test('header navigation opens contact page and logo returns home', async ({
   page,
@@ -70,56 +77,48 @@ test('theme toggle updates html theme class', async ({ page }) => {
   await expect(html).toHaveClass(/\bdark\b/);
 });
 
-test('single-item mobile header link fits its label from 320px upward', async ({
+test('mobile header controls fit the real layout at responsive breakpoints', async ({
   page,
 }, testInfo) => {
   test.skip(!testInfo.project.use.isMobile, 'Mobile viewport coverage only');
 
   await page.goto('/');
-  const renderedLink = renderToStaticMarkup(
-    createElement(
-      'a',
-      {
-        href: '/contact',
-        className: headerSingleItemLinkClassName,
-      },
-      createElement('svg', { className: 'size-4 shrink-0' }),
-      createElement(
-        'span',
-        { className: 'ml-1 hidden min-[370px]:inline' },
-        'Contacteer ons',
-      ),
-    ),
-  );
-  await page.evaluate((markup) => {
-    const fixture = document.createElement('div');
-    fixture.setAttribute('data-testid', 'single-item-header-fixture');
-    fixture.insertAdjacentHTML('beforeend', markup);
-    fixture.querySelector('a')?.setAttribute('aria-label', 'Contacteer ons');
-    document.body.append(fixture);
-  }, renderedLink);
+  const menuToggle = page.getByRole('button', { name: 'Open menu' });
+  const brand = page.getByRole('link', { name: 'ZVC Goldgetters' });
+  const wordmark = page.getByText('ZVC Goldgetters', { exact: true });
+  const themeToggle = page.getByRole('button', { name: 'Toggle theme' });
 
-  const link = page.getByRole('link', { name: 'Contacteer ons' });
-  await page.setViewportSize({ width: 320, height: 900 });
-  await expect(link).toBeVisible();
-  await expect(link.locator('span')).toBeHidden();
-  const box320 = await link.boundingBox();
-  expect(box320).not.toBeNull();
-  expect(box320?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  expect(box320?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  await expectNoHorizontalOverflow(page);
+  await HEADER_TEST_WIDTHS.reduce<Promise<void>>(
+    (previous, width) =>
+      previous.then(async () => {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(menuToggle).toBeVisible();
+        await expect(brand).toBeVisible();
+        await expect(themeToggle).toBeVisible();
+        if (width < HEADER_WORDMARK_BREAKPOINT_PX) {
+          await expect(wordmark).toBeHidden();
+        } else {
+          await expect(wordmark).toBeVisible();
+        }
 
-  await page.setViewportSize({ width: 412, height: 900 });
-  await expect(link.locator('span')).toBeVisible();
-  const box412 = await link.boundingBox();
-  expect(box412).not.toBeNull();
-  expect(box412?.width).toBeGreaterThan(MIN_TOUCH_TARGET_PX);
-  expect(box412?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  const contentFits = await link.evaluate(
-    (element) => element.scrollWidth <= element.clientWidth,
+        const [brandBox, menuBox, themeBox] = await Promise.all([
+          brand.boundingBox(),
+          menuToggle.boundingBox(),
+          themeToggle.boundingBox(),
+        ]);
+        if (!brandBox || !menuBox || !themeBox) {
+          throw new Error('Expected all mobile header controls to have bounds');
+        }
+        expect(menuBox.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(menuBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(themeBox.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(themeBox.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+        expect(brandBox.x + brandBox.width).toBeLessThanOrEqual(menuBox.x);
+        expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(themeBox.x);
+        await expectNoHorizontalOverflow(page);
+      }),
+    Promise.resolve(),
   );
-  expect(contentFits).toBe(true);
-  await expectNoHorizontalOverflow(page);
 });
 
 test('mobile header controls have 44px touch targets without narrow-screen overflow', async ({
