@@ -62,6 +62,10 @@ describe('GoldgettersFooter', () => {
     );
 
     expect(
+      screen.getByText(/Zaalvoetbalclub actief sinds 2011\./),
+    ).toBeTruthy();
+
+    expect(
       screen.getByText(`© ${new Date().getFullYear()} ZVC Goldgetters.`),
     ).toBeTruthy();
 
