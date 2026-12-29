@@ -4,7 +4,6 @@ import { findPublicStatistics } from '@/features/statistics/data';
 import { findPublicTeamRoster } from '@/features/team/data';
 import {
   MAX_ALBUM_PREVIEW,
-  MAX_ROSTER_PREVIEW,
   selectLandingMatchState,
   selectTopScorers,
   type HomePageData,
@@ -41,7 +40,7 @@ export async function loadHomePageData(): Promise<HomePageData> {
     matchState: selectLandingMatchState(matches),
     topScorers: selectTopScorers(stats),
     hero: roster?.hero ?? null,
-    corePlayers: (roster?.corePlayers ?? []).slice(0, MAX_ROSTER_PREVIEW),
+    corePlayers: roster?.corePlayers ?? [],
     albums: (albumPage?.albums ?? []).slice(0, MAX_ALBUM_PREVIEW),
   };
 }
