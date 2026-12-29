@@ -83,9 +83,10 @@ test('mobile header controls fit the real layout at responsive breakpoints', asy
   test.skip(!testInfo.project.use.isMobile, 'Mobile viewport coverage only');
 
   await page.goto('/');
+  const header = page.locator('header');
   const menuToggle = page.getByRole('button', { name: 'Open menu' });
-  const brand = page.getByRole('link', { name: 'ZVC Goldgetters' });
-  const wordmark = page.getByText('ZVC Goldgetters', { exact: true });
+  const brand = header.getByRole('link', { name: 'ZVC Goldgetters' });
+  const wordmark = brand.getByText('ZVC Goldgetters', { exact: true });
   const themeToggle = page.getByRole('button', { name: 'Toggle theme' });
 
   await HEADER_TEST_WIDTHS.reduce<Promise<void>>(
@@ -444,7 +445,7 @@ ESCAPE_MOTION_MODES.forEach((reducedMotion) => {
   });
 });
 
-const SHORT_PAGE_VIEWPORT_HEIGHT = 1400;
+const SHORT_PAGE_VIEWPORT_HEIGHT = 1900;
 const SCROLLBAR_CENTER = 0.5;
 const SCROLLBAR_TRACK_CLICK_FRACTION = 0.85;
 const SCROLLBAR_PAGE_SCROLL_SETTLE_MS = 350;

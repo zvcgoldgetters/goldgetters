@@ -15,12 +15,13 @@ export class HomePage {
       name: /zvc goldgetters/i,
       level: 1,
     });
-    this.contactNavLink = page.getByRole('link', { name: /^contact$/i });
+    const header = page.locator('header');
+    this.contactNavLink = header.getByRole('link', { name: /^contact$/i });
     this.navMenuToggle = page.getByRole('button', { name: /open menu/i });
     this.heroContactCtaLink = page.getByRole('link', {
       name: /neem contact op/i,
     });
-    this.logoLink = page.getByRole('link', { name: /zvc goldgetters/i });
+    this.logoLink = header.getByRole('link', { name: /zvc goldgetters/i });
     this.themeToggle = page.getByRole('button', { name: /toggle theme/i });
   }
 
