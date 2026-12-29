@@ -13,12 +13,15 @@ const RSS_FEED = '/rss.xml';
 
 const LEGACY_PAGE_REDIRECTS = [
   ['/ploeg', '/team'],
+  ['/drupal/ploeg', '/team'],
   ['/drupal', '/'],
   ['/drupal/nieuws', '/nieuws'],
+  ['/drupal/nieuwsarchief', '/nieuws'],
   ['/drupal/fotos', '/fotos'],
   ['/drupal/contact', '/contact'],
   ['/drupal/contact/algemeen', '/contact'],
   ['/drupal/wedstrijden', '/wedstrijden'],
+  ['/drupal/statistieken/tegenstanders', '/statistieken/all#tegenstanders'],
   ['/calendar/month', '/wedstrijden'],
   ['/calendar/week', '/wedstrijden'],
   ['/calendar/day', '/wedstrijden'],
@@ -32,6 +35,9 @@ const LEGACY_PAGE_REDIRECTS = [
 const LEGACY_CALENDAR_ALIASES = [
   '/ical/wedstrijden.ics',
   '/calendar/ical/calendar.ics',
+  '/r/ical/calendar.ics',
+  '/drupal/r/ical/calendar.ics',
+  '/drupal/ical/wedstrijden.ics',
 ] as const;
 
 async function requestRedirect(

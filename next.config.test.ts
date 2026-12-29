@@ -13,6 +13,11 @@ describe('legacy route redirects', () => {
           permanent: true,
         },
         {
+          source: '/drupal/ploeg',
+          destination: '/team',
+          permanent: true,
+        },
+        {
           source: '/drupal/rss.xml',
           destination: '/rss.xml',
           permanent: true,
@@ -33,6 +38,21 @@ describe('legacy route redirects', () => {
         },
         {
           source: '/calendar/ical/calendar.ics',
+          destination: '/wedstrijden/kalender.ics',
+          permanent: true,
+        },
+        {
+          source: '/r/ical/calendar.ics',
+          destination: '/wedstrijden/kalender.ics',
+          permanent: true,
+        },
+        {
+          source: '/drupal/r/ical/calendar.ics',
+          destination: '/wedstrijden/kalender.ics',
+          permanent: true,
+        },
+        {
+          source: '/drupal/ical/wedstrijden.ics',
           destination: '/wedstrijden/kalender.ics',
           permanent: true,
         },
@@ -68,6 +88,21 @@ describe('legacy route redirects', () => {
     expect(redirects).toContainEqual({
       source: '/nieuwsarchief',
       destination: '/nieuws',
+      permanent: true,
+    });
+    expect(redirects).toContainEqual({
+      source: '/drupal/nieuwsarchief',
+      destination: '/nieuws',
+      permanent: true,
+    });
+  });
+
+  it('redirects Drupal opponent statistics to the current all-seasons section', async () => {
+    const redirects = await nextConfig.redirects?.();
+
+    expect(redirects).toContainEqual({
+      source: '/drupal/statistieken/tegenstanders',
+      destination: '/statistieken/all#tegenstanders',
       permanent: true,
     });
   });

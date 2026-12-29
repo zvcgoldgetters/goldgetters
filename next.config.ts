@@ -28,6 +28,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: '/drupal/nieuwsarchief',
+        destination: '/nieuws',
+        permanent: true,
+      },
+      {
         source: '/drupal/fotos',
         destination: '/fotos',
         permanent: true,
@@ -45,6 +50,31 @@ const nextConfig: NextConfig = {
       {
         source: '/drupal/wedstrijden',
         destination: '/wedstrijden',
+        permanent: true,
+      },
+      {
+        source: '/drupal/statistieken/tegenstanders',
+        destination: '/statistieken/all#tegenstanders',
+        permanent: true,
+      },
+      {
+        source: '/drupal/ploeg',
+        destination: '/team',
+        permanent: true,
+      },
+      {
+        source: '/r/ical/calendar.ics',
+        destination: '/wedstrijden/kalender.ics',
+        permanent: true,
+      },
+      {
+        source: '/drupal/r/ical/calendar.ics',
+        destination: '/wedstrijden/kalender.ics',
+        permanent: true,
+      },
+      {
+        source: '/drupal/ical/wedstrijden.ics',
+        destination: '/wedstrijden/kalender.ics',
         permanent: true,
       },
       {
