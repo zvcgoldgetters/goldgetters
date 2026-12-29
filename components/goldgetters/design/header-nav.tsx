@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Menu, MessageSquare, X } from 'lucide-react';
+import { headerSingleItemLinkClassName } from './header-nav-styles';
 import type { ComponentProps, ReactNode } from 'react';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
@@ -50,9 +51,9 @@ export function HeaderSingleItemLink({ href, label }: SiteNavItem) {
     <Link
       href={href}
       aria-label={label}
-      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+      className={headerSingleItemLinkClassName}
     >
-      <MessageSquare className="size-4" />
+      <MessageSquare className="size-4 shrink-0" />
       <span className="ml-1 hidden min-[370px]:inline">{label}</span>
     </Link>
   );
@@ -109,7 +110,7 @@ export function HeaderMobileToggle(
   return (
     <button
       type="button"
-      className="inline-flex h-10 min-w-10 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-brand-border bg-brand-control text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden"
       {...buttonProps}
     >
       {open ? <X className="size-4" /> : <Menu className="size-4" />}

@@ -70,7 +70,7 @@ export function ThemeToggle() {
       aria-label="Toggle theme"
       variant="outline"
       size="icon-lg"
-      className="rounded-full sm:size-11"
+      className="size-11 rounded-full"
     >
       <Icon data-icon="inline-start" aria-hidden="true" />
     </Button>

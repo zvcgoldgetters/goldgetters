@@ -1,7 +1,10 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import { HomePage } from './pages/home-page';
 import { ContactPage } from './pages/contact-page';
+import { headerSingleItemLinkClassName } from '../components/goldgetters/design/header-nav-styles';
 
 async function expectNoHorizontalOverflow(page: Page) {
   const widths = await page.evaluate(() => ({
@@ -13,6 +16,8 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(widths.docScrollWidth).toBeLessThanOrEqual(widths.innerWidth + 1);
   expect(widths.bodyScrollWidth).toBeLessThanOrEqual(widths.innerWidth + 1);
 }
+
+const MIN_TOUCH_TARGET_PX = 44;
 
 test('header navigation opens contact page and logo returns home', async ({
   page,
@@ -63,6 +68,90 @@ test('theme toggle updates html theme class', async ({ page }) => {
   }
 
   await expect(html).toHaveClass(/\bdark\b/);
+});
+
+test('single-item mobile header link fits its label from 320px upward', async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.use.isMobile, 'Mobile viewport coverage only');
+
+  await page.goto('/');
+  const renderedLink = renderToStaticMarkup(
+    createElement(
+      'a',
+      {
+        href: '/contact',
+        className: headerSingleItemLinkClassName,
+      },
+      createElement('svg', { className: 'size-4 shrink-0' }),
+      createElement(
+        'span',
+        { className: 'ml-1 hidden min-[370px]:inline' },
+        'Contacteer ons',
+      ),
+    ),
+  );
+  await page.evaluate((markup) => {
+    const fixture = document.createElement('div');
+    fixture.setAttribute('data-testid', 'single-item-header-fixture');
+    fixture.insertAdjacentHTML('beforeend', markup);
+    fixture.querySelector('a')?.setAttribute('aria-label', 'Contacteer ons');
+    document.body.append(fixture);
+  }, renderedLink);
+
+  const link = page.getByRole('link', { name: 'Contacteer ons' });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect(link).toBeVisible();
+  await expect(link.locator('span')).toBeHidden();
+  const box320 = await link.boundingBox();
+  expect(box320).not.toBeNull();
+  expect(box320?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(box320?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 412, height: 900 });
+  await expect(link.locator('span')).toBeVisible();
+  const box412 = await link.boundingBox();
+  expect(box412).not.toBeNull();
+  expect(box412?.width).toBeGreaterThan(MIN_TOUCH_TARGET_PX);
+  expect(box412?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  const contentFits = await link.evaluate(
+    (element) => element.scrollWidth <= element.clientWidth,
+  );
+  expect(contentFits).toBe(true);
+  await expectNoHorizontalOverflow(page);
+});
+
+test('mobile header controls have 44px touch targets without narrow-screen overflow', async ({
+  page,
+}, testInfo) => {
+  test.skip(!testInfo.project.use.isMobile, 'Mobile viewport coverage only');
+
+  await page.goto('/');
+  const controls = [
+    page.getByRole('button', { name: 'Open menu' }),
+    page.getByRole('button', { name: 'Toggle theme' }),
+  ];
+
+  await Promise.all(
+    controls.map(async (control) => {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+      expect(box?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    }),
+  );
+
+  await expectNoHorizontalOverflow(page);
+
+  await controls[0].click();
+  const closeMenu = page.getByRole('button', { name: 'Sluit menu' });
+  await expect(closeMenu).toBeVisible();
+  const openBox = await closeMenu.boundingBox();
+  expect(openBox).not.toBeNull();
+  expect(openBox?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  expect(openBox?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
 });
 
 const EASE_OUT_CSS_VALUES = new Set([
