@@ -52,11 +52,15 @@ describe('GoldgettersFooter', () => {
         .getByRole('link', { name: 'Contact' })
         .getAttribute('href'),
     ).toBe('/contact');
+    expect(within(contactNav).queryByRole('link', { name: 'RSS' })).toBeNull();
 
-    const rssLink = within(contactNav).getByRole('link', { name: 'RSS' });
+    const rssLink = screen.getByRole('link', { name: 'RSS' });
     expect(rssLink.getAttribute('href')).toBe('/rss.xml');
+    expect(rssLink.closest('nav')).toBeNull();
     expect(rssLink.className).toContain('min-h-11');
+    expect(rssLink.className).toContain('min-w-11');
     expect(rssLink.className).toContain('focus-visible:outline-2');
+    expect(rssLink.className).toContain('motion-reduce:transition-none');
     expect(rssLink.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
       'true',
     );
