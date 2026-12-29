@@ -81,6 +81,37 @@ class UrlManifestTests(unittest.TestCase):
         self.assertEqual(entry["expected_status"], 404)
         self.assertEqual(node_entry["source"], "node")
 
+    def test_redirect_manifest_keeps_route_metadata_without_private_fields(self):
+        dump = """INSERT INTO `redirect`
+        (`rid`, `hash`, `type`, `uid`, `source`, `source_options`, `redirect`,
+         `redirect_options`, `language`, `status_code`, `last_used`, `count`)
+        VALUES (4, 'synthetic-hash-secret', 'redirect', 73, 'old/news',
+        'a:0:{}', 'node/9', 'a:0:{}', 'en', 301, 123456, 2);
+        """
+        with TemporaryDirectory() as directory:
+            sql_path = Path(directory) / "dump.sql.gz"
+            with gzip.open(sql_path, "wt", encoding="utf-8") as output:
+                output.write(dump)
+
+            manifest = build_manifest(sql_path)
+
+        self.assertEqual(manifest["sources"], ["sql"])
+        self.assertEqual(len(manifest["entries"]), 1)
+        redirect = manifest["entries"][0]
+        self.assertEqual(redirect["legacy_path"], "/old/news")
+        self.assertEqual(redirect["target_drupal_id"], "node/9")
+        self.assertEqual(redirect["expected_status"], 301)
+        self.assertTrue(redirect["redirect_required"])
+        self.assertNotIn("uid", redirect)
+        self.assertNotIn("hash", redirect)
+        self.assertNotIn("last_used", redirect)
+        self.assertNotIn("count", redirect)
+        serialized = json.dumps(manifest)
+        self.assertNotIn("synthetic-hash-secret", serialized)
+        self.assertNotIn("73", serialized)
+        self.assertNotIn("123456", serialized)
+        self.assertNotIn('"count"', serialized)
+
 
 if __name__ == "__main__":
     unittest.main()
