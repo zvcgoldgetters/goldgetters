@@ -201,7 +201,7 @@ test('applies state-change and surface-enter motion tokens with zero layout shif
   const homePage = new HomePage(page);
   await homePage.goto();
 
-  const cta = homePage.heroContactCtaLink;
+  const cta = homePage.heroPrimaryCtaLink;
   await expect(cta).toBeVisible();
   const ctaStyles = await cta.evaluate((el) => {
     const computed = getComputedStyle(el);

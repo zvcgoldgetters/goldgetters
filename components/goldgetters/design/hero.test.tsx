@@ -49,4 +49,29 @@ describe('GoldgettersHero motion', () => {
     expect(css).not.toContain('@keyframes beam-sway');
     expect(css).not.toContain('.hero-glow-motion');
   });
+
+  it('renders optional subtitle and secondary CTA with 44px mobile targets', () => {
+    render(
+      <GoldgettersHero
+        variant="landing"
+        eyebrow="Zaalvoetbalclub sinds 2007"
+        titleTemplate="ZVC Goldgetters"
+        subtitle="Officiële website van ZVC Goldgetters."
+        ctaLabel="Bekijk wedstrijden"
+        ctaHref="/wedstrijden"
+        secondaryCtaLabel="Neem contact op"
+        secondaryCtaHref="/contact"
+      />,
+    );
+
+    expect(
+      screen.getByText('Officiële website van ZVC Goldgetters.'),
+    ).toBeTruthy();
+    const primary = screen.getByRole('link', { name: 'Bekijk wedstrijden' });
+    const secondary = screen.getByRole('link', { name: 'Neem contact op' });
+    expect(primary.getAttribute('href')).toBe('/wedstrijden');
+    expect(primary.className).toContain('min-h-11');
+    expect(secondary.getAttribute('href')).toBe('/contact');
+    expect(secondary.className).toContain('min-h-11');
+  });
 });

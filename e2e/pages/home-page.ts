@@ -5,6 +5,7 @@ export class HomePage {
   readonly mainHeading: Locator;
   readonly contactNavLink: Locator;
   readonly navMenuToggle: Locator;
+  readonly heroPrimaryCtaLink: Locator;
   readonly heroContactCtaLink: Locator;
   readonly logoLink: Locator;
   readonly themeToggle: Locator;
@@ -18,8 +19,13 @@ export class HomePage {
     const header = page.locator('header');
     this.contactNavLink = header.getByRole('link', { name: /^contact$/i });
     this.navMenuToggle = page.getByRole('button', { name: /open menu/i });
+    this.heroPrimaryCtaLink = page.getByRole('link', {
+      name: 'Bekijk wedstrijden',
+      exact: true,
+    });
     this.heroContactCtaLink = page.getByRole('link', {
-      name: /neem contact op/i,
+      name: 'Neem contact op',
+      exact: true,
     });
     this.logoLink = header.getByRole('link', { name: /zvc goldgetters/i });
     this.themeToggle = page.getByRole('button', { name: /toggle theme/i });
