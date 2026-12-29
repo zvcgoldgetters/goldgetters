@@ -59,15 +59,19 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
 
 ## Approved launch route dispositions
 
-- `/ploeg` permanently redirects to `/team`; `/drupal/rss.xml` permanently
+- `/ploeg` and its Drupal-mounted `/drupal/ploeg` alias permanently redirect to
+  `/team`; `/drupal/rss.xml` permanently
   redirects to the public `/rss.xml` feed. The E2E route checks assert a 308
   response and the final destination for both paths.
 - `/nieuwsarchief` permanently redirects to `/nieuws`; the current news listing
   is the replacement for the legacy archive.
 - Drupal's `/drupal?q=nieuwsarchief` alias permanently redirects to the same
   `/nieuws` listing.
+- Drupal-mounted `/drupal/nieuwsarchief` permanently redirects to `/nieuws`.
 - Legacy calendar feed paths `/ical/wedstrijden.ics` and
-  `/calendar/ical/calendar.ics` permanently redirect to
+  `/calendar/ical/calendar.ics`, plus `/r/ical/calendar.ics` and its Drupal
+  mounted variants `/drupal/r/ical/calendar.ics` and
+  `/drupal/ical/wedstrijden.ics`, permanently redirect to
   `/wedstrijden/kalender.ics`.
 - Legacy HTML calendar displays `/calendar/month`, `/calendar/week`,
   `/calendar/day`, and `/calendar/year` permanently redirect to
@@ -80,6 +84,8 @@ Build the manifest from SQL, Drupal source code, the live-site crawl, and web-se
   seasons are selected (`#tegenstanders`), derived only from played matches with
   published team names and scores. `/statistieken/tegenstanders` permanently
   redirects to `/statistieken/all#tegenstanders`.
+  The Drupal-mounted `/drupal/statistieken/tegenstanders` path follows the same
+  redirect.
 - Each adversary team has a public detail page at
   `/statistieken/tegenstanders/[slug]` (falling back to team ID when no slug is
   set), showing team name, photo, logo, website (when present), head-to-head
