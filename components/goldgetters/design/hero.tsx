@@ -184,7 +184,7 @@ export function GoldgettersHero({
       data-home-hero={variant === 'landing' ? '' : undefined}
       className={
         variant === 'landing'
-          ? 'not-dark:border-b not-dark:border-brand-border not-dark:bg-[image:radial-gradient(ellipse_at_88%_22%,#efe8d9,transparent_63%),linear-gradient(115deg,#faf8f3,#f7f4ed)]'
+          ? 'border-b border-brand-border not-dark:bg-[image:radial-gradient(ellipse_at_88%_22%,#efe8d9,transparent_63%),linear-gradient(115deg,#faf8f3,#f7f4ed)] dark:bg-[image:radial-gradient(ellipse_at_76%_50%,rgb(212_175_55/0.12),transparent_56%),linear-gradient(135deg,#0c0b09_0%,#14120e_52%,#0b0a08_100%)]'
           : undefined
       }
     >
@@ -192,25 +192,29 @@ export function GoldgettersHero({
         className={variant === 'landing' ? 'not-dark:hidden' : undefined}
       />
       <GoldgettersHeroBeamLeft
-        className={variant === 'landing' ? 'not-dark:hidden' : undefined}
+        className={variant === 'landing' ? 'hidden' : undefined}
         aria-hidden="true"
       />
       <GoldgettersHeroBeamRight
-        className={variant === 'landing' ? 'not-dark:hidden' : undefined}
+        className={variant === 'landing' ? 'hidden' : undefined}
         aria-hidden="true"
       />
       {variant === 'landing' ? (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute right-[-4rem] top-1/2 hidden w-[26rem] -translate-y-1/2 select-none sm:block lg:right-[-2rem] lg:w-[32rem]"
+          className="pointer-events-none absolute inset-0 select-none"
         >
-          <Image
-            src="/logo-goldgetters.png"
-            alt=""
-            width={512}
-            height={512}
-            className="h-auto w-full object-contain opacity-[0.05] dark:opacity-[0.07]"
-          />
+          <GoldgettersContainer className="relative h-full">
+            <div className="absolute right-5 top-1/2 hidden w-[16rem] -translate-y-1/2 sm:right-8 sm:block lg:w-[20rem]">
+              <Image
+                src="/logo-goldgetters.png"
+                alt=""
+                width={512}
+                height={512}
+                className="h-auto w-full object-contain opacity-[0.06] [mask-image:radial-gradient(ellipse_at_center,black_62%,transparent_100%)] dark:opacity-[0.1]"
+              />
+            </div>
+          </GoldgettersContainer>
         </div>
       ) : null}
 
@@ -219,7 +223,7 @@ export function GoldgettersHero({
           <SectionLabel
             className={
               variant === 'landing'
-                ? 'not-dark:flex not-dark:items-center not-dark:gap-3 not-dark:before:h-px not-dark:before:w-6 not-dark:before:shrink-0 not-dark:before:bg-[#a47730]'
+                ? 'flex items-center gap-3 before:h-px before:w-6 before:shrink-0 before:bg-[#a47730] dark:before:bg-primary'
                 : undefined
             }
           >
