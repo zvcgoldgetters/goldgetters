@@ -74,7 +74,18 @@ const heroActionsClass = cva('flex flex-col gap-4 sm:flex-row', {
     variant: 'default',
   },
 });
-const heroTitleAccentClass = cva('block break-all text-gold sm:break-normal');
+const heroTitleAccentClass = cva('block break-all text-gold sm:break-normal', {
+  variants: {
+    variant: {
+      default: '',
+      landing:
+        'not-dark:break-normal not-dark:bg-none not-dark:text-[#715516] not-dark:[-webkit-text-fill-color:currentColor] not-dark:animate-none lg:inline',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
 
 export function GoldgettersHeroStage({
   className,
@@ -154,9 +165,15 @@ export function GoldgettersHeroActions({
 
 export function GoldgettersHeroTitleAccent({
   className,
+  variant,
   ...props
-}: React.ComponentProps<'span'>) {
-  return <span className={cn(heroTitleAccentClass(), className)} {...props} />;
+}: React.ComponentProps<'span'> & VariantProps<typeof heroTitleAccentClass>) {
+  return (
+    <span
+      className={cn(heroTitleAccentClass({ variant }), className)}
+      {...props}
+    />
+  );
 }
 
 type GoldgettersHeroProps = {

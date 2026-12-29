@@ -1,7 +1,7 @@
 /* eslint-disable functional/immutable-data */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LandingRosterCarousel } from './landing-roster-carousel';
+import { CardCarousel } from './card-carousel';
 
 const DEFAULT_STEP_PX = 260;
 
@@ -40,7 +40,7 @@ function mockCarouselMetrics(
   });
 }
 
-describe('LandingRosterCarousel', () => {
+describe('CardCarousel', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'matchMedia',
@@ -57,10 +57,10 @@ describe('LandingRosterCarousel', () => {
     render(
       <>
         <h2 id="roster-heading">De kern van dit seizoen</h2>
-        <LandingRosterCarousel headingId="roster-heading">
+        <CardCarousel headingId="roster-heading">
           <div>Speler 1</div>
           <div>Speler 2</div>
-        </LandingRosterCarousel>
+        </CardCarousel>
       </>,
     );
 
@@ -90,13 +90,13 @@ describe('LandingRosterCarousel', () => {
     const { rerender } = render(
       <>
         <h2 id="roster-heading">De kern van dit seizoen</h2>
-        <LandingRosterCarousel headingId="roster-heading">
+        <CardCarousel headingId="roster-heading">
           <div>Speler 1</div>
           <div>Speler 2</div>
           <div>Speler 3</div>
           <div>Speler 4</div>
           <div>Speler 5</div>
-        </LandingRosterCarousel>
+        </CardCarousel>
       </>,
     );
 
@@ -128,13 +128,13 @@ describe('LandingRosterCarousel', () => {
     rerender(
       <>
         <h2 id="roster-heading">De kern van dit seizoen</h2>
-        <LandingRosterCarousel headingId="roster-heading">
+        <CardCarousel headingId="roster-heading">
           <div>Speler 1</div>
           <div>Speler 2</div>
           <div>Speler 3</div>
           <div>Speler 4</div>
           <div>Speler 5</div>
-        </LandingRosterCarousel>
+        </CardCarousel>
       </>,
     );
     mockCarouselMetrics(list, {
