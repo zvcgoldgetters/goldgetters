@@ -9,7 +9,7 @@ export function GoldgettersSelectTrigger({
   return (
     <SelectTrigger
       className={cn(
-        'transition-colors duration-150 ease-state-change motion-reduce:transition-none',
+        'min-h-11 transition-colors duration-150 ease-state-change data-[size=default]:h-auto data-[size=sm]:h-auto motion-reduce:transition-none',
         className,
       )}
       {...props}

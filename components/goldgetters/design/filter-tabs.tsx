@@ -35,7 +35,7 @@ export function FilterButtonGroup<T extends string>({
           <button
             aria-pressed={selected}
             className={cn(
-              'flex-none rounded-sm px-4 py-1 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none',
+              'min-h-11 flex-none rounded-sm px-4 py-2 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none',
               'data-[selected=true]:bg-brand-surface data-[selected=true]:text-brand-ink data-[selected=true]:shadow-xs dark:data-[selected=true]:border-transparent dark:data-[selected=true]:bg-brand-surface dark:data-[selected=true]:text-brand-ink',
             )}
             data-selected={selected}
@@ -92,7 +92,7 @@ export function FilterTabs<T extends string>({
         {options.map((option) => (
           <TabsTrigger
             aria-controls={getPanelId?.(option.value) ?? panelId}
-            className="flex-none rounded-sm px-4 py-1 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink"
+            className="h-auto min-h-11 flex-none rounded-sm px-4 py-2 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink"
             id={getFilterTabId(idPrefix, option.value)}
             key={option.value}
             value={option.value}

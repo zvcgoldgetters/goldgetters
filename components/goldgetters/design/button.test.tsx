@@ -343,4 +343,26 @@ describe('GoldgettersButton accessibility', () => {
     expect(button.className).toContain('p-0');
     expect(button.className).toContain('focus-visible:outline-primary');
   });
+
+  it('meets 44px mobile touch target sizing across action and icon tones', () => {
+    const cases = [
+      { tone: 'primary', expected: ['min-h-11', 'h-auto'] },
+      { tone: 'secondary', expected: ['min-h-11', 'h-auto'] },
+      { tone: 'control', expected: ['min-h-11', 'h-auto'] },
+      { tone: 'icon', expected: ['size-11'] },
+    ] as const;
+
+    cases.forEach(({ tone, expected }) => {
+      const { unmount } = render(
+        <GoldgettersButton tone={tone}>{tone}</GoldgettersButton>,
+      );
+
+      const button = screen.getByRole('button', { name: tone });
+      expected.forEach((cls) => {
+        expect(button.className).toContain(cls);
+      });
+
+      unmount();
+    });
+  });
 });
