@@ -6,9 +6,13 @@ import { cn } from '@/lib/utils';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { textLinkVariants } from '@/components/goldgetters/design/typography';
 
+const footerTouchTargetClassName = 'min-h-11 min-w-11';
+
 const footerLinkClassName = cn(
   textLinkVariants({ variant: 'footer' }),
-  'inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm leading-5 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:min-h-0 md:py-1',
+  footerTouchTargetClassName,
+  'inline-flex items-center gap-1.5 rounded-sm text-sm leading-5 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  'md:[@media(pointer:fine)_and_(not_(any-pointer:coarse))]:min-h-0 md:[@media(pointer:fine)_and_(not_(any-pointer:coarse))]:min-w-0 md:[@media(pointer:fine)_and_(not_(any-pointer:coarse))]:py-1',
 );
 
 const footerHeadingClassName =
@@ -22,11 +26,14 @@ export function GoldgettersFooter() {
           <div className="flex flex-col gap-3 sm:col-span-3 lg:col-span-4">
             <Link
               href="/"
-              className="inline-flex min-h-11 w-fit items-center gap-3 rounded-sm text-brand-ink transition-opacity duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className={cn(
+                footerTouchTargetClassName,
+                'inline-flex w-fit items-center gap-3 rounded-sm text-brand-ink transition-opacity duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              )}
             >
               <Image
                 src="/logo-goldgetters.png"
-                alt="ZVC Goldgetters"
+                alt=""
                 width={40}
                 height={40}
                 className="size-10 shrink-0 object-contain"
@@ -42,7 +49,7 @@ export function GoldgettersFooter() {
           </div>
 
           <div className="flex flex-col gap-2 md:gap-3 lg:col-span-3">
-            <h3 className={footerHeadingClassName}>Competitie</h3>
+            <h2 className={footerHeadingClassName}>Competitie</h2>
             <nav aria-label="Competitie" className="flex flex-col items-start">
               <Link href="/wedstrijden" className={footerLinkClassName}>
                 Wedstrijden
@@ -54,7 +61,7 @@ export function GoldgettersFooter() {
           </div>
 
           <div className="flex flex-col gap-2 md:gap-3 lg:col-span-3">
-            <h3 className={footerHeadingClassName}>De club</h3>
+            <h2 className={footerHeadingClassName}>De club</h2>
             <nav aria-label="De club" className="flex flex-col items-start">
               <Link href="/nieuws" className={footerLinkClassName}>
                 Nieuws
@@ -69,7 +76,7 @@ export function GoldgettersFooter() {
           </div>
 
           <div className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
-            <h3 className={footerHeadingClassName}>Contact</h3>
+            <h2 className={footerHeadingClassName}>Contact</h2>
             <nav aria-label="Contact" className="flex flex-col items-start">
               <Link href="/contact" className={footerLinkClassName}>
                 Contact
@@ -96,7 +103,8 @@ export function GoldgettersFooter() {
               rel="noopener noreferrer sponsored nofollow"
               className={cn(
                 textLinkVariants({ variant: 'footer' }),
-                'inline-flex min-h-11 items-center rounded-sm px-1 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                footerTouchTargetClassName,
+                'inline-flex items-center rounded-sm px-1 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
               )}
             >
               Cotersus

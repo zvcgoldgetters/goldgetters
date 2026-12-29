@@ -6,11 +6,16 @@ describe('GoldgettersFooter', () => {
   it('renders the 4-column Stitch footer with real routes, RSS, copyright, and Cotersus credit', () => {
     render(<GoldgettersFooter />);
 
-    const brandLink = screen.getByRole('link', { name: /ZVC Goldgetters/i });
+    const brandLink = screen.getByRole('link', { name: 'ZVC Goldgetters' });
     expect(brandLink.getAttribute('href')).toBe('/');
+    expect(brandLink.querySelector('img')?.getAttribute('alt')).toBe('');
     expect(brandLink.className).toContain('min-h-11');
     expect(brandLink.className).toContain('focus-visible:outline-2');
     expect(brandLink.className).toContain('motion-reduce:transition-none');
+
+    ['Competitie', 'De club', 'Contact'].forEach((name) => {
+      expect(screen.getByRole('heading', { name, level: 2 })).toBeTruthy();
+    });
 
     const competitieNav = screen.getByRole('navigation', {
       name: 'Competitie',
@@ -79,7 +84,8 @@ describe('GoldgettersFooter', () => {
       const href = link.getAttribute('href') ?? '';
       expect(href).not.toBe('#');
       expect(href).not.toContain('mailto:info@goldgetters.be');
-      expect(link.className).toContain('min-h-11');
+      expect(link.classList.contains('min-h-11')).toBe(true);
+      expect(link.classList.contains('min-w-11')).toBe(true);
       expect(link.className).toContain('focus-visible:outline-2');
       expect(link.className).toContain('motion-reduce:transition-none');
     });
@@ -88,8 +94,11 @@ describe('GoldgettersFooter', () => {
       .getAllByRole('navigation')
       .flatMap((nav) => within(nav).getAllByRole('link'));
     navLinks.forEach((link) => {
-      expect(link.className).toContain('md:min-h-0');
-      expect(link.className).toContain('md:py-1');
+      const compactPointer =
+        'md:[@media(pointer:fine)_and_(not_(any-pointer:coarse))]';
+      expect(link.classList.contains(`${compactPointer}:min-h-0`)).toBe(true);
+      expect(link.classList.contains(`${compactPointer}:min-w-0`)).toBe(true);
+      expect(link.classList.contains(`${compactPointer}:py-1`)).toBe(true);
       expect(link.className).not.toContain('px-1');
     });
   });
