@@ -1,43 +1,109 @@
+import Image from 'next/image';
+import Link from 'next/link';
 import { Rss } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
 import { cn } from '@/lib/utils';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { textLinkVariants } from '@/components/goldgetters/design/typography';
 
+const footerLinkClassName = cn(
+  textLinkVariants({ variant: 'footer' }),
+  'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+);
+
+const footerHeadingClassName =
+  'text-xs font-medium uppercase tracking-[0.06em] text-brand-muted';
+
 export function GoldgettersFooter() {
   return (
     <footer className="border-t border-brand-border bg-brand-surface text-brand-copy">
-      <GoldgettersContainer className="flex flex-col items-center justify-between gap-2 py-8 text-center md:flex-row md:text-left">
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 md:justify-start">
+      <GoldgettersContainer className="py-12">
+        <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 lg:grid-cols-12 lg:gap-10">
+          <div className="flex flex-col gap-3 sm:col-span-3 lg:col-span-4">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 w-fit items-center gap-3 rounded-sm px-1 text-brand-ink transition-opacity duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <Image
+                src="/logo-goldgetters.png"
+                alt="ZVC Goldgetters"
+                width={40}
+                height={40}
+                className="size-10 shrink-0 object-contain"
+              />
+              <span className="font-display text-base font-semibold tracking-[-0.015em]">
+                ZVC Goldgetters
+              </span>
+            </Link>
+            <p className="max-w-sm text-sm leading-6 text-brand-muted">
+              Zaalvoetbalclub actief sinds 2007. Volg onze wedstrijden, ontdek
+              de ploeg en blijf op de hoogte van de club.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2 lg:col-span-3">
+            <h3 className={footerHeadingClassName}>Competitie</h3>
+            <nav aria-label="Competitie" className="flex flex-col items-start">
+              <Link href="/wedstrijden" className={footerLinkClassName}>
+                Wedstrijden
+              </Link>
+              <Link href="/statistieken" className={footerLinkClassName}>
+                Statistieken
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex flex-col gap-2 lg:col-span-3">
+            <h3 className={footerHeadingClassName}>De club</h3>
+            <nav aria-label="De club" className="flex flex-col items-start">
+              <Link href="/nieuws" className={footerLinkClassName}>
+                Nieuws
+              </Link>
+              <Link href="/team" className={footerLinkClassName}>
+                Team
+              </Link>
+              <Link href="/fotos" className={footerLinkClassName}>
+                Foto&apos;s
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex flex-col gap-2 lg:col-span-2">
+            <h3 className={footerHeadingClassName}>Contact</h3>
+            <nav aria-label="Contact" className="flex flex-col items-start">
+              <Link href="/contact" className={footerLinkClassName}>
+                Contact
+              </Link>
+              <a href="/rss.xml" className={footerLinkClassName}>
+                <Rss aria-hidden="true" size={14} />
+                RSS
+              </a>
+            </nav>
+          </div>
+        </div>
+      </GoldgettersContainer>
+
+      <div className="border-t border-brand-border">
+        <GoldgettersContainer className="flex flex-col items-center justify-between gap-2 py-5 text-center sm:flex-row sm:text-left">
           <p className="text-sm tracking-[0.04em] text-brand-muted">
             &copy; {new Date().getFullYear()} ZVC Goldgetters.
           </p>
-          <a
-            href="/rss.xml"
-            className={cn(
-              textLinkVariants({ variant: 'footer' }),
-              'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm tracking-[0.04em] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-            )}
-          >
-            <Rss aria-hidden="true" size={14} />
-            RSS
-          </a>
-        </div>
-        <span className="text-sm tracking-[0.04em] text-brand-muted">
-          {nl.footer.websiteBy}{' '}
-          <a
-            href="https://www.cotersus.be/"
-            target="_blank"
-            rel="noopener noreferrer sponsored nofollow"
-            className={cn(
-              textLinkVariants({ variant: 'footer' }),
-              'inline-flex min-h-11 items-center rounded-sm px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-            )}
-          >
-            Cotersus
-          </a>
-        </span>
-      </GoldgettersContainer>
+          <span className="text-sm tracking-[0.04em] text-brand-muted">
+            {nl.footer.websiteBy}{' '}
+            <a
+              href="https://www.cotersus.be/"
+              target="_blank"
+              rel="noopener noreferrer sponsored nofollow"
+              className={cn(
+                textLinkVariants({ variant: 'footer' }),
+                'inline-flex min-h-11 items-center rounded-sm px-1 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              )}
+            >
+              Cotersus
+            </a>
+          </span>
+        </GoldgettersContainer>
+      </div>
     </footer>
   );
 }
