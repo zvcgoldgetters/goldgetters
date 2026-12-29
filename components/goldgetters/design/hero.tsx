@@ -35,6 +35,8 @@ const heroContainerLayoutClass = cva('', {
       xl: 'min-h-[30rem] pb-8 pt-12 sm:min-h-[calc(100dvh-5rem)] sm:pb-9 sm:pt-16 lg:pb-8 lg:pt-16 [@media(max-height:900px)]:pt-12 [@media(max-height:900px)]:pb-6 [@media(max-height:780px)]:pt-10 [@media(max-height:780px)]:pb-4',
       compact:
         'min-h-[28rem] pb-5 pt-10 sm:min-h-[calc(100dvh-5rem)] lg:pb-4 lg:pt-10 [@media(max-height:900px)]:pt-8 [@media(max-height:900px)]:pb-4 [@media(max-height:780px)]:pt-7 [@media(max-height:780px)]:pb-3',
+      landing:
+        'min-h-[26rem] pb-12 pt-14 sm:min-h-[30rem] sm:pb-14 sm:pt-16 lg:min-h-[32rem] lg:pb-16 lg:pt-20',
     },
   },
   defaultVariants: {
@@ -51,6 +53,7 @@ const heroTitleClass = cva('', {
       default: 'mt-4',
       xl: 'mt-5',
       compact: 'mt-3',
+      landing: 'mt-4',
     },
   },
   defaultVariants: {
@@ -63,6 +66,7 @@ const heroActionsClass = cva('flex flex-col gap-4 sm:flex-row', {
       default: 'mt-6 [@media(max-height:900px)]:mt-4',
       xl: 'mt-7 [@media(max-height:900px)]:mt-5',
       compact: 'mt-4 [@media(max-height:900px)]:mt-3',
+      landing: 'mt-7',
     },
   },
   defaultVariants: {
@@ -157,15 +161,21 @@ export function GoldgettersHeroTitleAccent({
 type GoldgettersHeroProps = {
   eyebrow: string;
   titleTemplate: React.ReactNode;
+  subtitle?: string;
   ctaLabel: string;
   ctaHref: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaHref?: string;
 } & VariantProps<typeof heroContainerLayoutClass>;
 
 export function GoldgettersHero({
   eyebrow,
   titleTemplate,
+  subtitle,
   ctaLabel,
   ctaHref,
+  secondaryCtaLabel,
+  secondaryCtaHref,
   variant = 'default',
 }: GoldgettersHeroProps) {
   return (
@@ -182,13 +192,32 @@ export function GoldgettersHero({
               <h1 className="max-w-full break-words">{titleTemplate}</h1>
             </DisplayTitle>
           </GoldgettersHeroTitle>
+          {subtitle ? (
+            <p className="mt-5 max-w-2xl text-base leading-7 text-brand-copy sm:text-lg sm:leading-8">
+              {subtitle}
+            </p>
+          ) : null}
           <GoldgettersHeroActions variant={variant}>
-            <GoldgettersButton asChild size="lg" className="w-full sm:w-auto">
+            <GoldgettersButton
+              asChild
+              size="lg"
+              className="min-h-11 w-full sm:w-auto"
+            >
               <Link href={ctaHref}>
                 {ctaLabel}
                 <ArrowRight data-icon="inline-end" />
               </Link>
             </GoldgettersButton>
+            {secondaryCtaLabel && secondaryCtaHref ? (
+              <GoldgettersButton
+                asChild
+                tone="secondary"
+                size="lg"
+                className="min-h-11 w-full sm:w-auto"
+              >
+                <Link href={secondaryCtaHref}>{secondaryCtaLabel}</Link>
+              </GoldgettersButton>
+            ) : null}
           </GoldgettersHeroActions>
         </GoldgettersHeroContent>
       </GoldgettersHeroContainer>

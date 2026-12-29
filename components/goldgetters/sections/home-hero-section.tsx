@@ -7,7 +7,7 @@ import {
 export function HomeHeroSection() {
   return (
     <GoldgettersHero
-      variant="xl"
+      variant="landing"
       eyebrow={nl.frontend.homeHeroSection.eyebrow}
       titleTemplate={
         <>
@@ -15,8 +15,11 @@ export function HomeHeroSection() {
           <GoldgettersHeroTitleAccent>Goldgetters</GoldgettersHeroTitleAccent>
         </>
       }
-      ctaLabel={nl.frontend.homeHeroSection.contactCta}
-      ctaHref="/contact"
+      subtitle={nl.frontend.metadata.description}
+      ctaLabel={nl.frontend.homeHeroSection.matchesCta}
+      ctaHref="/wedstrijden"
+      secondaryCtaLabel={nl.frontend.homeHeroSection.contactCta}
+      secondaryCtaHref="/contact"
     />
   );
 }
