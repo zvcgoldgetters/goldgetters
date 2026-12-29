@@ -100,4 +100,60 @@ describe('AlbumLightbox focus management', () => {
       screen.getByRole('button', { name: 'Volgende' }).className,
     ).toContain('min-h-11');
   });
+
+  it('prevents long unbroken captions and header titles from overlapping controls on narrow viewports', () => {
+    render(
+      <AlbumLightbox
+        albumTitle="Bowling met een zeer lange albumtitel voor mobiel"
+        items={[
+          {
+            id: '1',
+            src: '/api/media/file/one.webp',
+            alt: 'SAM_1030_1.JPG',
+            caption: 'SAM_1030_1.JPG',
+          },
+          {
+            id: '2',
+            src: '/api/media/file/two.webp',
+            alt: 'Foto twee',
+          },
+        ]}
+        activeIndex={0}
+        returnFocusTarget={null}
+        onClose={() => undefined}
+        onChangeIndex={() => undefined}
+      />,
+    );
+
+    const counter = screen.getByText('1 / 2');
+    expect(counter.className).toContain('whitespace-nowrap');
+    expect(counter.parentElement?.className).toContain('shrink-0');
+
+    const title = screen.getByText(
+      'Bowling met een zeer lange albumtitel voor mobiel',
+      { selector: 'span' },
+    );
+    expect(title.className).toContain('truncate');
+
+    const caption = screen.getByText('SAM_1030_1.JPG');
+    expect(caption.className).toContain('wrap-anywhere');
+    expect(caption.className).toContain('line-clamp-2');
+    const captionWrapper = caption.parentElement as HTMLElement;
+    expect(captionWrapper.className).toContain('order-first');
+    expect(captionWrapper.className).toContain('w-full');
+    expect(captionWrapper.className).toContain('min-w-0');
+    expect(captionWrapper.className).toContain('overflow-hidden');
+    expect(captionWrapper.className).toContain('sm:order-none');
+    expect(captionWrapper.className).toContain('sm:flex-1');
+
+    const prevButton = screen.getByRole('button', { name: 'Vorige' });
+    const nextButton = screen.getByRole('button', { name: 'Volgende' });
+    expect(prevButton.className).toContain('shrink-0');
+    expect(nextButton.className).toContain('shrink-0');
+    expect(prevButton.className).toContain('px-4');
+    expect(nextButton.className).toContain('px-4');
+    const footer = prevButton.closest('.border-t') as HTMLElement;
+    expect(footer.className).toContain('flex-wrap');
+    expect(footer.className).toContain('sm:flex-nowrap');
+  });
 });
