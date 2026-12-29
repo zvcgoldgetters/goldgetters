@@ -45,6 +45,24 @@ deterministic manifest and never writes SQL row values, credentials, tokens, or
 crawl response bodies. Keep the generated file outside Git with the private
 exports.
 
+For crawl records, the generator stores only the URL path and query parameter
+names. It drops the host, fragment, and query values so invitation tokens or
+other private values cannot enter the manifest. Crawl status values must be
+integer HTTP status codes from 100 through 599; status `0` is an invalid crawl
+result and stops generation instead of being recorded as a route response.
+Explicit crawl query-parameter entries are reduced to safe parameter names;
+empty names and values are discarded. Path-matrix parameters (for example,
+session identifiers after `;`) are removed as well.
+
+SQL route sources must be local paths. Absolute external URLs and non-HTTP
+schemes such as `mailto:` are skipped, so they cannot become fake local routes
+or collide with local paths. Redirect destinations retain only a local Drupal
+route path; query values, fragments, and path-matrix parameters are omitted,
+and external destinations do not produce a target ID. Drupal Redirect
+`status_code = 0` means its default status and is recorded as `301`. Other SQL
+redirect statuses must be integer HTTP status codes from 100 through 599;
+malformed or out-of-range values stop generation.
+
 Create a generated `legacy-url-manifest.json` containing, for every discovered URL:
 
 - legacy path and query parameters
