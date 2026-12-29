@@ -12,7 +12,7 @@ export function HomeHeroSection() {
       titleTemplate={
         <>
           ZVC{' '}
-          <GoldgettersHeroTitleAccent className="not-dark:break-normal not-dark:bg-none not-dark:text-[#715516] not-dark:[-webkit-text-fill-color:currentColor] not-dark:animate-none lg:inline">
+          <GoldgettersHeroTitleAccent variant="landing">
             Goldgetters
           </GoldgettersHeroTitleAccent>
         </>

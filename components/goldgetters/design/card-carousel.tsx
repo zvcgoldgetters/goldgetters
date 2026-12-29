@@ -17,7 +17,7 @@ const PERCENT_SCALE = 100;
 const MIN_THUMB_PERCENT = 18;
 const DESKTOP_VISIBLE_CARDS = 4;
 
-export function LandingRosterCarousel({
+export function CardCarousel({
   children,
   headingId,
 }: {
