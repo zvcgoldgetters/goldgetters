@@ -1,0 +1,2 @@
+export const headerSingleItemLinkClassName =
+  'inline-flex h-11 min-w-11 items-center justify-center rounded-full border border-brand-border bg-brand-control px-2.5 text-[0.62rem] font-semibold uppercase tracking-[0.12em] text-brand-control-foreground transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-hover hover:text-brand-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:hidden';
