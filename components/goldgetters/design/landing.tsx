@@ -179,7 +179,11 @@ export function LandingScorersHeader({ children }: { children: ReactNode }) {
 }
 
 export function LandingScorersGrid({ children }: { children: ReactNode }) {
-  return <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">{children}</ol>;
+  return (
+    <ol role="list" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {children}
+    </ol>
+  );
 }
 
 export function LandingScorerItem({

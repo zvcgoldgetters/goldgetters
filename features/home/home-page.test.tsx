@@ -108,7 +108,9 @@ describe('HomePageSections', () => {
     expect(screen.getByText('2007')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getAllByText('JM Silver Liga').length).toBeGreaterThan(0);
-    expect(screen.getByText('Dries Peeters')).toBeTruthy();
+    const scorerName = screen.getByText('Dries Peeters');
+    expect(scorerName.closest('ol')?.getAttribute('role')).toBe('list');
+    expect(screen.getAllByRole('listitem')).toContain(scorerName.closest('li'));
     expect(screen.getByText('7 doelp. · 2 assists')).toBeTruthy();
     const playerNameHeading = screen.getByRole('heading', {
       name: 'Jan Janssens',
