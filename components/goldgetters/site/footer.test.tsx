@@ -83,5 +83,14 @@ describe('GoldgettersFooter', () => {
       expect(link.className).toContain('focus-visible:outline-2');
       expect(link.className).toContain('motion-reduce:transition-none');
     });
+
+    const navLinks = screen
+      .getAllByRole('navigation')
+      .flatMap((nav) => within(nav).getAllByRole('link'));
+    navLinks.forEach((link) => {
+      expect(link.className).toContain('md:min-h-0');
+      expect(link.className).toContain('md:py-1');
+      expect(link.className).not.toContain('px-1');
+    });
   });
 });

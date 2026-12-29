@@ -8,7 +8,7 @@ import { textLinkVariants } from '@/components/goldgetters/design/typography';
 
 const footerLinkClassName = cn(
   textLinkVariants({ variant: 'footer' }),
-  'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-1 text-sm motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+  'inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm leading-5 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:min-h-0 md:py-1',
 );
 
 const footerHeadingClassName =
@@ -22,7 +22,7 @@ export function GoldgettersFooter() {
           <div className="flex flex-col gap-3 sm:col-span-3 lg:col-span-4">
             <Link
               href="/"
-              className="inline-flex min-h-11 w-fit items-center gap-3 rounded-sm px-1 text-brand-ink transition-opacity duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex min-h-11 w-fit items-center gap-3 rounded-sm text-brand-ink transition-opacity duration-150 ease-state-change hover:opacity-80 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <Image
                 src="/logo-goldgetters.png"
@@ -41,7 +41,7 @@ export function GoldgettersFooter() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2 lg:col-span-3">
+          <div className="flex flex-col gap-2 md:gap-3 lg:col-span-3">
             <h3 className={footerHeadingClassName}>Competitie</h3>
             <nav aria-label="Competitie" className="flex flex-col items-start">
               <Link href="/wedstrijden" className={footerLinkClassName}>
@@ -53,7 +53,7 @@ export function GoldgettersFooter() {
             </nav>
           </div>
 
-          <div className="flex flex-col gap-2 lg:col-span-3">
+          <div className="flex flex-col gap-2 md:gap-3 lg:col-span-3">
             <h3 className={footerHeadingClassName}>De club</h3>
             <nav aria-label="De club" className="flex flex-col items-start">
               <Link href="/nieuws" className={footerLinkClassName}>
@@ -68,7 +68,7 @@ export function GoldgettersFooter() {
             </nav>
           </div>
 
-          <div className="flex flex-col gap-2 lg:col-span-2">
+          <div className="flex flex-col gap-2 md:gap-3 lg:col-span-2">
             <h3 className={footerHeadingClassName}>Contact</h3>
             <nav aria-label="Contact" className="flex flex-col items-start">
               <Link href="/contact" className={footerLinkClassName}>
