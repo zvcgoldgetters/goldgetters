@@ -51,6 +51,12 @@ describe('GoldgettersHeader', () => {
     expect(desktopNav.querySelectorAll('a')).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Contact' }).length).toBe(2);
     expect(screen.queryByRole('button', { name: 'Open menu' })).toBeNull();
+
+    const singleItemLink = document.querySelector('a[href="/contact"]');
+    const label = singleItemLink?.querySelector('span');
+    expect(singleItemLink?.className).toContain('h-11');
+    expect(singleItemLink?.className).toContain('min-w-11');
+    expect(label?.className).toContain('min-[370px]:inline');
   });
 
   it('renders all enabled siteNavItems and toggles mobile menu when multiple items exist', () => {
