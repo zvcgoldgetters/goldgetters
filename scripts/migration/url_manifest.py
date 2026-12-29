@@ -13,6 +13,7 @@ import json
 import re
 from pathlib import Path
 from typing import Iterable
+from urllib.parse import parse_qsl, unquote_plus, urlsplit
 
 from inventory import CREATE_TABLE_RE, parse_columns, selected_rows, sql_statements
 
@@ -35,15 +36,97 @@ def table_rows(dump: str, table: str, columns: list[str]) -> list[dict]:
     return selected_rows(dump, table, columns)
 
 
-def normalize_path(value: object) -> str | None:
+def normalize_path(
+    value: object,
+    *,
+    allow_absolute_http: bool = False,
+    query_only_as_root: bool = False,
+) -> str | None:
     if not isinstance(value, str):
         return None
-    path = value.strip()
-    if not path:
+    location = value.strip()
+    if not location:
         return None
-    if not path.startswith(("/", "?")):
+    try:
+        parsed = urlsplit(location)
+    except ValueError:
+        return None
+    if parsed.scheme or parsed.netloc:
+        if not allow_absolute_http or parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+            return None
+    if not parsed.path and not parsed.query and not parsed.netloc:
+        return None
+    if not parsed.path and parsed.query and not query_only_as_root:
+        return None
+    path = parsed.path or "/"
+    # Matrix/path parameters can carry session identifiers, so keep only the route path.
+    path = "/".join(re.split(r";|%3b", segment, maxsplit=1, flags=re.IGNORECASE)[0] for segment in path.split("/"))
+    if not path.startswith("/"):
         path = "/" + path
     return path
+
+
+def safe_query_parameter_name(value: str) -> str | None:
+    candidate = value.strip().lstrip("?").split("&", 1)[0].split("=", 1)[0]
+    name = unquote_plus(candidate)
+    if not name or not re.fullmatch(r"[A-Za-z0-9_.~\-\[\]]+", name):
+        return None
+    return name
+
+
+def crawl_query_parameters(value: object, explicit: object) -> list[str]:
+    """Keep query names for route coverage; never persist query values."""
+    parameters = set()
+    if isinstance(value, str):
+        try:
+            query = urlsplit(value.strip()).query
+        except ValueError:
+            query = ""
+        parameters.update(
+            name
+            for raw_name, _ in parse_qsl(query, keep_blank_values=True)
+            if (name := safe_query_parameter_name(raw_name)) is not None
+        )
+    if explicit is not None:
+        if not isinstance(explicit, list) or not all(isinstance(name, str) for name in explicit):
+            raise ValueError("crawl query_parameters must be a list of strings")
+        parameters.update(
+            name
+            for raw_name in explicit
+            if (name := safe_query_parameter_name(raw_name)) is not None
+        )
+    return sorted(parameters)
+
+
+def crawl_status(record: dict) -> int:
+    status = record.get("status", record.get("expected_status", 200))
+    return validate_http_status(status)
+
+
+def validate_http_status(status: object) -> int:
+    if isinstance(status, bool) or not isinstance(status, int) or not 100 <= status <= 599:
+        raise ValueError("status must be an HTTP status code from 100 to 599")
+    return status
+
+
+def sql_redirect_status(status: object) -> int:
+    """Map Drupal Redirect's 0 default to 301; reject malformed explicit values."""
+    if isinstance(status, int) and not isinstance(status, bool) and status == 0:
+        return 301
+    try:
+        return validate_http_status(status)
+    except ValueError as error:
+        raise ValueError(
+            "redirect status_code must be Drupal default 0 or an HTTP status code from 100 to 599"
+        ) from error
+
+
+def sanitize_target_drupal_id(value: object) -> str | None:
+    """Retain only a local Drupal route identifier without URL components."""
+    path = normalize_path(value)
+    if path in (None, "/"):
+        return None
+    return path.lstrip("/")
 
 
 def entry(
@@ -56,8 +139,14 @@ def entry(
     redirect_required: bool = False,
     replacement_route: str | None = None,
     query_parameters: list[str] | None = None,
+    allow_absolute_http: bool = False,
+    query_only_as_root: bool = False,
 ) -> dict | None:
-    normalized = normalize_path(path)
+    normalized = normalize_path(
+        path,
+        allow_absolute_http=allow_absolute_http,
+        query_only_as_root=query_only_as_root,
+    )
     if normalized is None:
         return None
     return {
@@ -91,7 +180,7 @@ def sql_entries(dump: str) -> list[dict]:
         item = entry(
             row["alias"],
             "alias",
-            target_drupal_id=str(row["source"]),
+            target_drupal_id=sanitize_target_drupal_id(row["source"]),
             redirect_required=True,
         )
         if item:
@@ -116,11 +205,11 @@ def sql_entries(dump: str) -> list[dict]:
         ],
     )
     for row in redirect_rows:
-        status = row["status_code"] if isinstance(row["status_code"], int) else 301
+        status = sql_redirect_status(row["status_code"])
         item = entry(
             row["source"],
             "redirect",
-            target_drupal_id=str(row["redirect"]),
+            target_drupal_id=sanitize_target_drupal_id(row["redirect"]),
             expected_status=status,
             redirect_required=True,
         )
@@ -223,12 +312,17 @@ def crawl_entries(path: Path | None) -> list[dict]:
     for record in records:
         if not isinstance(record, dict):
             continue
+        location = record.get("path") or record.get("url")
         item = entry(
-            record.get("path", record.get("url")),
+            location,
             "crawl",
-            expected_status=record.get("status", record.get("expected_status", 200)),
+            expected_status=crawl_status(record),
             access_level=record.get("access_level", "crawl"),
-            query_parameters=record.get("query_parameters", []),
+            query_parameters=crawl_query_parameters(location, record.get("query_parameters")),
+            # Crawl origins are intentionally discarded after validating HTTP(S).
+            # SQL route sources, by contrast, must be local paths.
+            allow_absolute_http=True,
+            query_only_as_root=True,
         )
         if item:
             entries.append(item)
