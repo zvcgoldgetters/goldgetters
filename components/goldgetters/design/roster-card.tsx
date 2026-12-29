@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
 import { TableCell, TableHead } from '@/components/ui/table';
 import { MediaFrame, type MediaFrameVariant } from './media-frame';
 
@@ -43,8 +44,16 @@ export function RosterCardTitleRow({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-center gap-2">{children}</div>;
 }
 
-export function RosterCardPlayerName({ children }: { children: ReactNode }) {
-  return <h3 className="min-w-0 max-w-full break-words">{children}</h3>;
+export function RosterCardPlayerName({
+  className,
+  children,
+  ...props
+}: HTMLAttributes<HTMLHeadingElement>) {
+  return (
+    <h3 className={cn('min-w-0 max-w-full break-words', className)} {...props}>
+      {children}
+    </h3>
+  );
 }
 
 export function RosterCardMetaRow({ children }: { children: ReactNode }) {
