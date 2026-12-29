@@ -123,7 +123,7 @@ describe('HomePageSections', () => {
       }),
     ).toBeTruthy();
 
-    expect(screen.getByText('2007')).toBeTruthy();
+    expect(screen.getByText('2011')).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
     expect(screen.getAllByText('JM Silver Liga').length).toBeGreaterThan(0);
     const scorerName = screen.getByText('Dries Peeters');
