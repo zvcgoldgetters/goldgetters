@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 type GoldgettersButtonTone =
-  'brand' | 'primary' | 'control' | 'secondary' | 'icon' | 'photo';
+  'brand' | 'primary' | 'gold' | 'control' | 'secondary' | 'icon' | 'photo';
 
 type GoldgettersButtonProps = Omit<
   React.ComponentProps<typeof Button>,
@@ -26,6 +26,7 @@ const toneClasses: Record<GoldgettersButtonTone, string> = {
   ].join(' '),
   primary:
     'inline-flex h-auto min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-2 text-sm font-normal text-primary-foreground shadow-none transition-[color,background-color,border-color,opacity] duration-150 ease-state-change hover:bg-brand-copy dark:hover:opacity-90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
+  gold: 'inline-flex h-auto min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-accent px-6 py-2 text-sm font-semibold text-brand-accent-foreground shadow-none transition-[color,background-color,border-color,opacity] duration-150 ease-state-change hover:bg-brand-accent/90 motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
   control:
     'inline-flex h-auto min-h-11 items-center justify-center rounded-lg border border-brand-border bg-brand-surface px-4 py-2 text-sm font-medium text-brand-ink transition-colors duration-150 ease-state-change hover:border-brand-outline hover:bg-brand-surface-subtle motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
   secondary:

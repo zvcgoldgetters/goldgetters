@@ -1,4 +1,5 @@
 import type React from 'react';
+import Image from 'next/image';
 import { cva, type VariantProps } from 'class-variance-authority';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -36,7 +37,7 @@ const heroContainerLayoutClass = cva('', {
       compact:
         'min-h-[28rem] pb-5 pt-10 sm:min-h-[calc(100dvh-5rem)] lg:pb-4 lg:pt-10 [@media(max-height:900px)]:pt-8 [@media(max-height:900px)]:pb-4 [@media(max-height:780px)]:pt-7 [@media(max-height:780px)]:pb-3',
       landing:
-        'min-h-[26rem] pb-12 pt-14 sm:min-h-[30rem] sm:pb-14 sm:pt-16 lg:min-h-[32rem] lg:pb-16 lg:pt-20',
+        'min-h-[20rem] pb-8 pt-10 sm:min-h-[22rem] sm:pb-10 sm:pt-12 lg:min-h-[24rem] lg:pb-12 lg:pt-14',
     },
   },
   defaultVariants: {
@@ -198,8 +199,22 @@ export function GoldgettersHero({
         className={variant === 'landing' ? 'not-dark:hidden' : undefined}
         aria-hidden="true"
       />
+      {variant === 'landing' ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute right-[-4rem] top-1/2 hidden w-[26rem] -translate-y-1/2 select-none sm:block lg:right-[-2rem] lg:w-[32rem]"
+        >
+          <Image
+            src="/logo-goldgetters.png"
+            alt=""
+            width={512}
+            height={512}
+            className="h-auto w-full object-contain opacity-[0.05] dark:opacity-[0.07]"
+          />
+        </div>
+      ) : null}
 
-      <GoldgettersHeroContainer variant={variant}>
+      <GoldgettersHeroContainer variant={variant} className="relative z-10">
         <GoldgettersHeroContent>
           <SectionLabel
             className={
@@ -231,6 +246,7 @@ export function GoldgettersHero({
           <GoldgettersHeroActions variant={variant}>
             <GoldgettersButton
               asChild
+              tone={variant === 'landing' ? 'gold' : 'primary'}
               size="lg"
               className="min-h-11 w-full sm:w-auto"
             >

@@ -1,4 +1,5 @@
-import { LandingRosterCarousel } from '@/components/goldgetters/design/landing-roster-carousel';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
 import { formatDate } from '@/lib/date-formatting';
 import { getInitials } from '@/lib/text-formatting';
@@ -6,10 +7,8 @@ import {
   GoldgettersBadge,
   MatchResultBadge,
 } from '@/components/goldgetters/design/badge';
-import {
-  GoldgettersCard,
-  GoldgettersCardBody,
-} from '@/components/goldgetters/design/card';
+import { GoldgettersButton } from '@/components/goldgetters/design/button';
+import { GoldgettersCard } from '@/components/goldgetters/design/card';
 import {
   LandingAccentBar,
   LandingActionCard,
@@ -24,22 +23,33 @@ import {
   LandingClubStats,
   LandingFormBadges,
   LandingFormRow,
-  LandingMatchMeta,
-  LandingMatchRow,
+  LandingMatchCrestRing,
+  LandingMatchFooter,
+  LandingMatchGrid,
   LandingMatchScoreBlock,
   LandingMatchScoreValue,
+  LandingMatchSidePanel,
+  LandingMatchSideStack,
+  LandingMatchSpotlightCard,
   LandingMatchTeam,
   LandingMatchTeamName,
+  LandingMatchTopMeta,
   LandingMatchVersus,
+  LandingNewsCardLink,
+  LandingNewsExcerpt,
+  LandingNewsGrid,
+  LandingPanelHeader,
   LandingScorerItem,
-  LandingScorersGrid,
-  LandingScorersHeader,
-  LandingScorersPanel,
+  LandingScorersList,
   LandingSectionHeader,
   LandingSectionLink,
   LandingSplitColumn,
   LandingSplitGrid,
+  LandingUpcomingItem,
+  LandingUpcomingList,
+  LandingUpcomingSection,
 } from '@/components/goldgetters/design/landing';
+import { LandingRosterCarousel } from '@/components/goldgetters/design/landing-roster-carousel';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
   RosterCardHeaderRow,
@@ -59,6 +69,7 @@ import {
   getTeamInitials,
   isGoldgettersTeam,
 } from '@/features/matches/matches-list-utils';
+import type { PublicMatchSummary } from '@/features/matches/data';
 import type { PublicTeamPlayer } from '@/features/team/data';
 import type { HomePageData } from './home-selectors';
 
@@ -110,30 +121,138 @@ function formatPhotoCount(count: number): string {
   return `${count} ${count === 1 ? copy.photoSingular : copy.photoPlural}`;
 }
 
+function formatShortFixtureDate(date: string): string {
+  return (
+    formatDate(date, {
+      day: '2-digit',
+      month: '2-digit',
+    }) ?? ''
+  );
+}
+
+function formatFixtureMeta(match: PublicMatchSummary): string {
+  const time = formatDate(match.date, { hour: '2-digit', minute: '2-digit' });
+  const parts = [match.venueName, time].filter(Boolean);
+  return parts.join(' · ');
+}
+
+function getFixtureTitle(match: PublicMatchSummary): string {
+  if (match.homeTeamName && match.awayTeamName) {
+    return `${match.homeTeamName} – ${match.awayTeamName}`;
+  }
+  return match.title;
+}
+
+function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
+  const copy = nl.frontend.home.matchCenter;
+  const isPlayed =
+    featured.status === 'played' &&
+    featured.homeScore !== null &&
+    featured.awayScore !== null;
+  const matchDateLabel = formatDate(featured.date, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+  const matchTimeLabel = formatDate(featured.date, {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  const kickoffSummary = [matchDateLabel, matchTimeLabel]
+    .filter(Boolean)
+    .join(' · ');
+  const homeIsGoldgetters = isGoldgettersTeam(featured.homeTeamName);
+  const awayIsGoldgetters = isGoldgettersTeam(featured.awayTeamName);
+
+  return (
+    <>
+      <LandingMatchTopMeta>
+        <GoldgettersBadge tone="gold">
+          {isPlayed ? copy.latestResultBadge : copy.nextMatchBadge}
+        </GoldgettersBadge>
+        {featured.leagueName ? (
+          <GoldgettersBadge tone="subtle">
+            {featured.leagueName}
+          </GoldgettersBadge>
+        ) : null}
+      </LandingMatchTopMeta>
+
+      <LandingMatchVersus>
+        <LandingMatchTeam>
+          <LandingMatchCrestRing>
+            <MediaFrame
+              variant="crest"
+              image={featured.homeTeamImage}
+              fallbackLabel={getTeamInitials(featured.homeTeamName)}
+              className="size-full"
+            />
+          </LandingMatchCrestRing>
+          <LandingMatchTeamName isGoldgetters={homeIsGoldgetters}>
+            {featured.homeTeamName ?? featured.title}
+          </LandingMatchTeamName>
+        </LandingMatchTeam>
+
+        <LandingMatchScoreBlock>
+          {isPlayed &&
+          featured.homeScore !== null &&
+          featured.awayScore !== null ? (
+            <LandingMatchScoreValue
+              homeScore={featured.homeScore}
+              awayScore={featured.awayScore}
+            />
+          ) : (
+            <DisplayTitle asChild size="panel">
+              <span>vs</span>
+            </DisplayTitle>
+          )}
+          {kickoffSummary ? <MonoText>{kickoffSummary}</MonoText> : null}
+        </LandingMatchScoreBlock>
+
+        <LandingMatchTeam>
+          <LandingMatchCrestRing>
+            <MediaFrame
+              variant="crest"
+              image={featured.awayTeamImage}
+              fallbackLabel={getTeamInitials(featured.awayTeamName)}
+              className="size-full"
+            />
+          </LandingMatchCrestRing>
+          <LandingMatchTeamName isGoldgetters={awayIsGoldgetters}>
+            {featured.awayTeamName ?? ''}
+          </LandingMatchTeamName>
+        </LandingMatchTeam>
+      </LandingMatchVersus>
+
+      <LandingMatchFooter>
+        <span>{featured.venueName ?? ''}</span>
+        <GoldgettersButton asChild tone="gold">
+          <Link href={`/wedstrijden/${featured.id}`}>
+            {isPlayed ? copy.matchReportCta : copy.matchDetailsCta}
+            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Link>
+        </GoldgettersButton>
+      </LandingMatchFooter>
+    </>
+  );
+}
+
 function MatchCenterSection({
   matchState,
   topScorers,
 }: Pick<HomePageData, 'matchState' | 'topScorers'>) {
   const copy = nl.frontend.home.matchCenter;
   const featured = matchState.featuredMatch;
-  const matchDateLabel = featured
-    ? formatDate(featured.date, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      })
-    : null;
-  const matchTimeLabel = featured
-    ? formatDate(featured.date, { hour: '2-digit', minute: '2-digit' })
-    : null;
+  const sidebarUpcoming = featured
+    ? matchState.upcomingMatches.filter((match) => match.id !== featured.id)
+    : matchState.upcomingMatches;
 
   return (
     <LandingBand headingId="home-match-center-heading">
       <LandingSectionHeader
         headingId="home-match-center-heading"
         label={copy.label}
-        title={matchState.isOffseason ? copy.offseasonTitle : copy.title}
+        title={copy.title}
         action={
           <LandingSectionLink href="/wedstrijden">
             {copy.calendarCta}
@@ -141,62 +260,10 @@ function MatchCenterSection({
         }
       />
 
-      <GoldgettersCard variant="warm">
-        <GoldgettersCardBody>
+      <LandingMatchGrid>
+        <LandingMatchSpotlightCard>
           {featured ? (
-            <LandingMatchRow>
-              <LandingMatchVersus>
-                <LandingMatchTeam align="left">
-                  <MediaFrame
-                    variant="crest"
-                    image={featured.homeTeamImage}
-                    fallbackLabel={getTeamInitials(featured.homeTeamName)}
-                  />
-                  <LandingMatchTeamName
-                    isGoldgetters={isGoldgettersTeam(featured.homeTeamName)}
-                  >
-                    {featured.homeTeamName ?? featured.title}
-                  </LandingMatchTeamName>
-                </LandingMatchTeam>
-
-                <LandingMatchScoreBlock>
-                  {featured.homeScore !== null &&
-                  featured.awayScore !== null ? (
-                    <LandingMatchScoreValue>
-                      {featured.homeScore}–{featured.awayScore}
-                    </LandingMatchScoreValue>
-                  ) : (
-                    <MonoText>vs</MonoText>
-                  )}
-                  {matchTimeLabel ? (
-                    <MonoText>{matchTimeLabel}</MonoText>
-                  ) : null}
-                </LandingMatchScoreBlock>
-
-                <LandingMatchTeam align="right">
-                  <MediaFrame
-                    variant="crest"
-                    image={featured.awayTeamImage}
-                    fallbackLabel={getTeamInitials(featured.awayTeamName)}
-                  />
-                  <LandingMatchTeamName
-                    isGoldgetters={isGoldgettersTeam(featured.awayTeamName)}
-                  >
-                    {featured.awayTeamName ?? ''}
-                  </LandingMatchTeamName>
-                </LandingMatchTeam>
-              </LandingMatchVersus>
-
-              <LandingMatchMeta>
-                {matchDateLabel ? <MonoText>{matchDateLabel}</MonoText> : null}
-                {featured.venueName ? <span>{featured.venueName}</span> : null}
-                {featured.leagueName ? (
-                  <GoldgettersBadge tone="subtle">
-                    {featured.leagueName}
-                  </GoldgettersBadge>
-                ) : null}
-              </LandingMatchMeta>
-            </LandingMatchRow>
+            <MatchSpotlightContent featured={featured} />
           ) : (
             <div>
               <DisplayTitle asChild size="panel">
@@ -207,29 +274,64 @@ function MatchCenterSection({
               </BodyText>
             </div>
           )}
+        </LandingMatchSpotlightCard>
 
-          {matchState.recentForm.length > 0 ? (
-            <LandingFormRow>
-              <MonoText>{copy.recentFormLabel}</MonoText>
-              <LandingFormBadges>
-                {matchState.recentForm.map((item) => (
-                  <MatchResultBadge key={item.id} outcome={item.outcome} />
-                ))}
-              </LandingFormBadges>
-            </LandingFormRow>
-          ) : null}
+        <LandingMatchSideStack>
+          <LandingMatchSidePanel>
+            {matchState.recentForm.length > 0 ? (
+              <LandingFormRow>
+                <DisplayTitle asChild size="detail">
+                  <h3>{copy.recentFormLabel}</h3>
+                </DisplayTitle>
+                <LandingFormBadges>
+                  {matchState.recentForm.map((item) => (
+                    <MatchResultBadge key={item.id} outcome={item.outcome} />
+                  ))}
+                </LandingFormBadges>
+              </LandingFormRow>
+            ) : null}
 
-          <LandingScorersPanel>
-            <LandingScorersHeader>
-              <DisplayTitle asChild size="detail">
-                <h3>{copy.scorersTitle}</h3>
-              </DisplayTitle>
+            <LandingUpcomingSection>
+              <LandingPanelHeader>
+                <SectionLabel>{copy.upcomingTitle}</SectionLabel>
+                <LandingSectionLink href="/wedstrijden">
+                  {copy.calendarShortCta}
+                </LandingSectionLink>
+              </LandingPanelHeader>
+              {sidebarUpcoming.length > 0 ? (
+                <LandingUpcomingList>
+                  {sidebarUpcoming.map((match) => (
+                    <LandingUpcomingItem
+                      key={match.id}
+                      href={`/wedstrijden/${match.id}`}
+                      dateLabel={formatShortFixtureDate(match.date)}
+                      title={getFixtureTitle(match)}
+                      meta={formatFixtureMeta(match)}
+                      badge={
+                        isGoldgettersTeam(match.homeTeamName)
+                          ? copy.homeBadge
+                          : copy.awayBadge
+                      }
+                    />
+                  ))}
+                </LandingUpcomingList>
+              ) : (
+                <BodyText size="compact" tone="muted">
+                  {copy.upcomingEmpty}
+                </BodyText>
+              )}
+            </LandingUpcomingSection>
+          </LandingMatchSidePanel>
+
+          <LandingMatchSidePanel>
+            <LandingPanelHeader>
+              <SectionLabel>{copy.scorersTitle}</SectionLabel>
               <LandingSectionLink href="/statistieken">
-                {copy.scorersCta}
+                {copy.scorersShortCta}
               </LandingSectionLink>
-            </LandingScorersHeader>
+            </LandingPanelHeader>
             {topScorers.length > 0 ? (
-              <LandingScorersGrid>
+              <LandingScorersList>
                 {topScorers.map((player) => (
                   <LandingScorerItem
                     key={player.playerId}
@@ -238,22 +340,30 @@ function MatchCenterSection({
                     summary={formatScorerSummary(player.goals, player.assists)}
                   />
                 ))}
-              </LandingScorersGrid>
+              </LandingScorersList>
             ) : (
               <BodyText size="compact" tone="muted">
                 {copy.scorersEmpty}
               </BodyText>
             )}
-          </LandingScorersPanel>
-        </GoldgettersCardBody>
-      </GoldgettersCard>
+          </LandingMatchSidePanel>
+        </LandingMatchSideStack>
+      </LandingMatchGrid>
     </LandingBand>
   );
 }
 
 export function HomePageSections({ data }: { data: HomePageData }) {
   const copy = nl.frontend.home;
-  const { matchState, topScorers, hero, corePlayers, albums } = data;
+  const {
+    matchState,
+    topScorers,
+    clubTotals,
+    hero,
+    corePlayers,
+    news,
+    albums,
+  } = data;
   const showCoreCount = hero !== null || corePlayers.length > 0;
   const coreCount = hero ? hero.coreCount : corePlayers.length;
   const visitImage = hero?.image ?? albums[0]?.coverImage ?? null;
@@ -285,13 +395,24 @@ export function HomePageSections({ data }: { data: HomePageData }) {
                     label={copy.club.corePlayersLabel}
                   />
                 ) : null}
-                {hero?.leagueName ? (
-                  <LandingClubStat
-                    value={hero.leagueName}
-                    label={copy.club.leagueLabel}
-                  />
+                {clubTotals ? (
+                  <>
+                    <LandingClubStat
+                      value={String(clubTotals.matchCount)}
+                      label={copy.club.matchesPlayedLabel}
+                    />
+                    <LandingClubStat
+                      value={String(clubTotals.totalGoalsFor)}
+                      label={copy.club.goalsLabel}
+                    />
+                  </>
                 ) : null}
               </LandingClubStats>
+              {clubTotals ? (
+                <BodyText size="compact" tone="muted">
+                  {copy.club.statsScopeNote}
+                </BodyText>
+              ) : null}
             </LandingClubCopy>
           </LandingSplitColumn>
 
@@ -364,7 +485,71 @@ export function HomePageSections({ data }: { data: HomePageData }) {
         )}
       </LandingBand>
 
-      <LandingBand headingId="home-albums-heading" tone="subtle">
+      <LandingBand headingId="home-news-heading" tone="subtle">
+        <LandingSectionHeader
+          headingId="home-news-heading"
+          label={copy.news.label}
+          title={copy.news.title}
+          action={
+            <LandingSectionLink href="/nieuws">
+              {copy.news.cta}
+            </LandingSectionLink>
+          }
+        />
+
+        {news.length > 0 ? (
+          <LandingNewsGrid single={news.length === 1}>
+            {news.map((article) => {
+              const publishedLabel = article.publishedAt
+                ? formatDate(article.publishedAt, {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })
+                : null;
+
+              return (
+                <LandingNewsCardLink
+                  key={article.id}
+                  href={`/nieuws/${article.slug}`}
+                >
+                  <GoldgettersCard variant="flush" interactive>
+                    <MediaFrame
+                      variant="video"
+                      image={article.image}
+                      fallbackLabel="ZG"
+                      sizes={
+                        news.length === 1
+                          ? '(max-width: 768px) 100vw, 576px'
+                          : '(max-width: 768px) 100vw, 33vw'
+                      }
+                    />
+                    <LandingCardBody>
+                      {publishedLabel ? (
+                        <MonoText>{publishedLabel}</MonoText>
+                      ) : null}
+                      <DisplayTitle asChild size="detail">
+                        <h3>{article.title}</h3>
+                      </DisplayTitle>
+                      {article.excerpt ? (
+                        <LandingNewsExcerpt>
+                          {article.excerpt}
+                        </LandingNewsExcerpt>
+                      ) : null}
+                    </LandingCardBody>
+                  </GoldgettersCard>
+                </LandingNewsCardLink>
+              );
+            })}
+          </LandingNewsGrid>
+        ) : (
+          <BodyText size="base" tone="muted">
+            {copy.news.emptyBody}
+          </BodyText>
+        )}
+      </LandingBand>
+
+      <LandingBand headingId="home-albums-heading">
         <LandingSectionHeader
           headingId="home-albums-heading"
           label={copy.albums.label}
@@ -424,7 +609,7 @@ export function HomePageSections({ data }: { data: HomePageData }) {
         )}
       </LandingBand>
 
-      <LandingBand headingId="home-visit-heading">
+      <LandingBand headingId="home-visit-heading" tone="subtle">
         <LandingSplitGrid>
           <LandingSplitColumn>
             <MediaFrame

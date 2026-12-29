@@ -4,6 +4,7 @@ import {
   computeOutcome,
   isTrainingOrPlaceholder,
 } from '@/features/matches/matches-list-utils';
+import type { PublicNewsSummary } from '@/features/news/list-data';
 import type {
   PublicPlayerStatsRow,
   PublicStatisticsData,
@@ -11,7 +12,9 @@ import type {
 import type { PublicTeamPlayer, TeamHeroData } from '@/features/team/data';
 
 export const MAX_RECENT_FORM_ITEMS = 5;
+export const MAX_UPCOMING_FIXTURES = 3;
 export const MAX_TOP_SCORERS = 3;
+export const MAX_NEWS_PREVIEW = 3;
 export const MAX_ALBUM_PREVIEW = 3;
 
 export type LandingMatchFormItem = {
@@ -21,15 +24,24 @@ export type LandingMatchFormItem = {
 
 export type LandingMatchState = {
   featuredMatch: PublicMatchSummary | null;
+  latestResult: PublicMatchSummary | null;
+  upcomingMatches: PublicMatchSummary[];
   isOffseason: boolean;
   recentForm: LandingMatchFormItem[];
+};
+
+export type HomeClubTotals = {
+  matchCount: number;
+  totalGoalsFor: number;
 };
 
 export type HomePageData = {
   matchState: LandingMatchState;
   topScorers: PublicPlayerStatsRow[];
+  clubTotals: HomeClubTotals | null;
   hero: TeamHeroData | null;
   corePlayers: PublicTeamPlayer[];
+  news: PublicNewsSummary[];
   albums: PublicAlbumSummary[];
 };
 
@@ -52,12 +64,16 @@ export function selectLandingMatchState(
     .sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
 
   const playedMatches = realMatches
-    .filter(
-      (match) =>
-        match.status === 'played' &&
-        match.homeScore !== null &&
-        match.awayScore !== null,
-    )
+    .filter((match) => {
+      if (
+        match.status !== 'played' ||
+        match.homeScore === null ||
+        match.awayScore === null
+      ) {
+        return false;
+      }
+      return Number.isFinite(Date.parse(match.date));
+    })
     .sort((first, second) => Date.parse(second.date) - Date.parse(first.date));
 
   const recentForm: LandingMatchFormItem[] = playedMatches.flatMap((match) => {
@@ -65,16 +81,23 @@ export function selectLandingMatchState(
     return outcome !== null ? [{ id: match.id, outcome }] : [];
   });
 
+  const latestResult = playedMatches[0] ?? null;
+  const boundedUpcoming = upcomingMatches.slice(0, MAX_UPCOMING_FIXTURES);
+
   if (upcomingMatches[0]) {
     return {
-      featuredMatch: upcomingMatches[0],
+      featuredMatch: latestResult !== null ? latestResult : upcomingMatches[0],
+      latestResult,
+      upcomingMatches: boundedUpcoming,
       isOffseason: false,
       recentForm: recentForm.slice(0, MAX_RECENT_FORM_ITEMS),
     };
   }
 
   return {
-    featuredMatch: playedMatches[0] ?? null,
+    featuredMatch: latestResult,
+    latestResult,
+    upcomingMatches: [],
     isOffseason: playedMatches.length > 0,
     recentForm: recentForm.slice(0, MAX_RECENT_FORM_ITEMS),
   };

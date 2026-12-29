@@ -277,6 +277,7 @@ describe('GoldgettersButton accessibility', () => {
     const tones = [
       'brand',
       'primary',
+      'gold',
       'control',
       'secondary',
       'icon',
@@ -347,6 +348,7 @@ describe('GoldgettersButton accessibility', () => {
   it('meets 44px mobile touch target sizing across action and icon tones', () => {
     const cases = [
       { tone: 'primary', expected: ['min-h-11', 'h-auto'] },
+      { tone: 'gold', expected: ['min-h-11', 'h-auto'] },
       { tone: 'secondary', expected: ['min-h-11', 'h-auto'] },
       { tone: 'control', expected: ['min-h-11', 'h-auto'] },
       { tone: 'icon', expected: ['size-11'] },
@@ -364,5 +366,9 @@ describe('GoldgettersButton accessibility', () => {
 
       unmount();
     });
+  });
+
+  it('maintains accessible contrast on gold buttons', () => {
+    expect(contrastRatio('#111111', '#d4af37')).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -74,4 +74,24 @@ describe('GoldgettersHero motion', () => {
     expect(secondary.getAttribute('href')).toBe('/contact');
     expect(secondary.className).toContain('min-h-11');
   });
+
+  it('renders a decorative club logo watermark and tighter height on the landing hero', () => {
+    const { container } = render(
+      <GoldgettersHero
+        variant="landing"
+        eyebrow="Zaalvoetbalclub sinds 2011"
+        titleTemplate="ZVC Goldgetters"
+        ctaLabel="Bekijk wedstrijden"
+        ctaHref="/wedstrijden"
+      />,
+    );
+
+    const watermark = container.querySelector('img[src*="logo-goldgetters"]');
+    expect(watermark).toBeTruthy();
+    expect(watermark?.getAttribute('alt')).toBe('');
+    expect(watermark?.parentElement?.getAttribute('aria-hidden')).toBe('true');
+    expect(watermark?.className).toContain('opacity-[0.05]');
+    expect(watermark?.className).toContain('dark:opacity-[0.07]');
+    expect(container.innerHTML).toContain('lg:min-h-[24rem]');
+  });
 });
