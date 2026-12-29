@@ -23,3 +23,24 @@ test('has title', async ({ page }) => {
 
   await expect(page).toHaveTitle(/Goldgetters|ZVC/);
 });
+
+test('renders the landing hero and footer RSS link together', async ({
+  page,
+}) => {
+  const homePage = new HomePage(page);
+  await homePage.goto();
+  await expect(homePage.heroPrimaryCtaLink).toHaveAttribute(
+    'href',
+    '/wedstrijden',
+  );
+
+  const footer = page.getByRole('contentinfo');
+  await expect(
+    footer.getByRole('link', { name: 'RSS', exact: true }),
+  ).toHaveAttribute('href', '/rss.xml');
+  await expect(
+    footer
+      .getByRole('navigation', { name: 'Contact' })
+      .getByRole('link', { name: 'RSS', exact: true }),
+  ).toHaveCount(0);
+});
