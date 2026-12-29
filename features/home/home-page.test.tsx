@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { HomePageSections } from './home-page';
 import type { HomePageData } from './home-selectors';
@@ -77,6 +77,24 @@ const SAMPLE_DATA: HomePageData = {
 };
 
 describe('HomePageSections', () => {
+  it('renders the whole core roster in its existing order', () => {
+    const corePlayers = Array.from({ length: 7 }, (_, index) => ({
+      ...SAMPLE_DATA.corePlayers[0],
+      id: index + 1,
+      name: `Speler ${index + 1}`,
+    }));
+    render(<HomePageSections data={{ ...SAMPLE_DATA, corePlayers }} />);
+
+    const roster = screen.getByRole('list', {
+      name: 'De kern van dit seizoen',
+    });
+    expect(
+      within(roster)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(corePlayers.map((player) => player.name));
+  });
+
   it('renders sections 2-6 with real data, links, and no excluded Stitch placeholders', () => {
     const { container } = render(<HomePageSections data={SAMPLE_DATA} />);
 

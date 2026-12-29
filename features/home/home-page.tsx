@@ -1,3 +1,4 @@
+import { LandingRosterCarousel } from '@/components/goldgetters/design/landing-roster-carousel';
 import { nl } from '@/lib/i18n/nl';
 import { formatDate } from '@/lib/date-formatting';
 import { getInitials } from '@/lib/text-formatting';
@@ -30,7 +31,6 @@ import {
   LandingMatchTeam,
   LandingMatchTeamName,
   LandingMatchVersus,
-  LandingRosterGrid,
   LandingScorerItem,
   LandingScorersGrid,
   LandingScorersHeader,
@@ -321,7 +321,7 @@ export function HomePageSections({ data }: { data: HomePageData }) {
         />
 
         {corePlayers.length > 0 ? (
-          <LandingRosterGrid>
+          <LandingRosterCarousel headingId="home-roster-heading">
             {corePlayers.map((player) => {
               const badgeLabel = getPlayerBadgeLabel(player);
 
@@ -356,7 +356,7 @@ export function HomePageSections({ data }: { data: HomePageData }) {
                 </GoldgettersCard>
               );
             })}
-          </LandingRosterGrid>
+          </LandingRosterCarousel>
         ) : (
           <BodyText size="base" tone="muted">
             {copy.roster.emptyBody}

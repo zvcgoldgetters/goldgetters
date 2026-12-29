@@ -413,3 +413,10 @@ html body[data-scroll-locked] {
     animation: none;
   }
 }
+
+:root:not(.dark):has([data-home-hero]) [data-header-wordmark] {
+  color: var(--brand-ink);
+  -webkit-text-fill-color: currentColor;
+  background-image: none;
+  animation: none;
+}

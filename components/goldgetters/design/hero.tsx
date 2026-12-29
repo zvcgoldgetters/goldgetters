@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
@@ -179,16 +179,47 @@ export function GoldgettersHero({
   variant = 'default',
 }: GoldgettersHeroProps) {
   return (
-    <GoldgettersHeroStage>
-      <GoldgettersHeroOverlayGrid />
-      <GoldgettersHeroBeamLeft aria-hidden="true" />
-      <GoldgettersHeroBeamRight aria-hidden="true" />
+    <GoldgettersHeroStage
+      data-home-hero={variant === 'landing' ? '' : undefined}
+      className={
+        variant === 'landing'
+          ? 'not-dark:border-b not-dark:border-brand-border not-dark:bg-[image:radial-gradient(ellipse_at_88%_22%,#efe8d9,transparent_63%),linear-gradient(115deg,#faf8f3,#f7f4ed)]'
+          : undefined
+      }
+    >
+      <GoldgettersHeroOverlayGrid
+        className={variant === 'landing' ? 'not-dark:hidden' : undefined}
+      />
+      <GoldgettersHeroBeamLeft
+        className={variant === 'landing' ? 'not-dark:hidden' : undefined}
+        aria-hidden="true"
+      />
+      <GoldgettersHeroBeamRight
+        className={variant === 'landing' ? 'not-dark:hidden' : undefined}
+        aria-hidden="true"
+      />
 
       <GoldgettersHeroContainer variant={variant}>
         <GoldgettersHeroContent>
-          <SectionLabel>{eyebrow}</SectionLabel>
+          <SectionLabel
+            className={
+              variant === 'landing'
+                ? 'not-dark:flex not-dark:items-center not-dark:gap-3 not-dark:before:h-px not-dark:before:w-6 not-dark:before:shrink-0 not-dark:before:bg-[#a47730]'
+                : undefined
+            }
+          >
+            {eyebrow}
+          </SectionLabel>
           <GoldgettersHeroTitle variant={variant}>
-            <DisplayTitle asChild size="hero" className="max-w-full">
+            <DisplayTitle
+              asChild
+              size="hero"
+              className={cn(
+                'max-w-full',
+                variant === 'landing' &&
+                  'not-dark:text-[2.5rem] not-dark:leading-[1.1] not-dark:sm:text-[3.75rem]',
+              )}
+            >
               <h1 className="max-w-full break-words">{titleTemplate}</h1>
             </DisplayTitle>
           </GoldgettersHeroTitle>

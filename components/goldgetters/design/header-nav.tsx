@@ -38,7 +38,7 @@ export function HeaderBrandLink() {
           preload
           className="size-10 object-contain sm:size-12"
         />
-        <Wordmark className="hidden min-[430px]:block">
+        <Wordmark data-header-wordmark className="hidden min-[430px]:block">
           ZVC Goldgetters
         </Wordmark>
       </GoldgettersGrid>

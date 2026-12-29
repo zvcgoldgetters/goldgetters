@@ -12,7 +12,6 @@ import type { PublicTeamPlayer, TeamHeroData } from '@/features/team/data';
 
 export const MAX_RECENT_FORM_ITEMS = 5;
 export const MAX_TOP_SCORERS = 3;
-export const MAX_ROSTER_PREVIEW = 4;
 export const MAX_ALBUM_PREVIEW = 3;
 
 export type LandingMatchFormItem = {
