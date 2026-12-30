@@ -1,5 +1,6 @@
 'use client';
 
+import { useId } from 'react';
 import {
   Bar,
   BarChart,
@@ -10,12 +11,15 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  GOLDGETTERS_MONO_CHART_TICK,
+  GoldgettersChartFrame,
+  OutsideBarValueLabel,
   BreakdownDonutChart,
   type BreakdownDonutItem,
 } from '@/components/goldgetters/design/charts';
-import { BodyText } from '@/components/goldgetters/design/typography';
+import { VisuallyHidden } from '@/components/goldgetters/design/accessibility';
+import { BodyText, MonoText } from '@/components/goldgetters/design/typography';
 import {
-  ChartContainer,
   ChartLegend,
   ChartLegendContent,
   ChartTooltip,
@@ -26,10 +30,22 @@ import type {
   PlayerAssistPartnerRow,
   PlayerGoalTimingBucket,
   PlayerSeasonRow,
-} from './player-stats';
+} from '@/lib/player-stats';
+import {
+  buildSymmetricAxis,
+  formatButterflyLabel,
+  formatButterflyTick,
+  formatDecimalTick,
+  formatPercentTick,
+  getSeasonChartAriaLabel,
+  type AssistChartMode,
+  type SeasonChartMode,
+} from '@/lib/player-chart-formatting';
 
-export type SeasonChartMode = 'total' | 'perMatch' | 'teamShare';
-export type AssistChartMode = 'count' | 'percent';
+export type {
+  AssistChartMode,
+  SeasonChartMode,
+} from '@/lib/player-chart-formatting';
 
 export const MIN_ASSIST_CHEMISTRY_TOTAL = 3;
 
@@ -122,24 +138,6 @@ const seasonTeamShareConfig = {
   },
 } satisfies ChartConfig;
 
-function formatPercentTick(value: number): string {
-  return `${Math.abs(value)}%`;
-}
-
-function formatDecimalTick(value: number): string {
-  return value.toFixed(1).replace('.', ',');
-}
-
-function getSeasonChartAriaLabel(mode: SeasonChartMode): string {
-  if (mode === 'perMatch') {
-    return 'Gemiddeld aantal doelpunten en assists per wedstrijd per seizoen';
-  }
-  if (mode === 'teamShare') {
-    return 'Aandeel van speler in teamgoals per seizoen';
-  }
-  return 'Doelpunten en assists per seizoen';
-}
-
 export function PlayerSeasonTrendChart({
   seasons,
   mode = 'total',
@@ -164,10 +162,9 @@ export function PlayerSeasonTrendChart({
 
   if (mode === 'teamShare') {
     return (
-      <ChartContainer
+      <GoldgettersChartFrame
         config={seasonTeamShareConfig}
-        className="aspect-auto h-56 w-full"
-        aria-label={getSeasonChartAriaLabel(mode)}
+        ariaLabel={getSeasonChartAriaLabel(mode)}
       >
         <BarChart data={chronological} accessibilityLayer>
           <CartesianGrid vertical={false} />
@@ -204,10 +201,10 @@ export function PlayerSeasonTrendChart({
                   const teamGoals = payload?.teamGoalsPlayed ?? 0;
                   const label = isAssist ? 'Assists' : 'Doelpunten';
                   return (
-                    <span className="font-mono tabular-nums">
+                    <MonoText>
                       {label}: {Number(value)}% ({count} van {teamGoals}{' '}
                       teamgoals)
-                    </span>
+                    </MonoText>
                   );
                 }}
               />
@@ -227,16 +224,15 @@ export function PlayerSeasonTrendChart({
             isAnimationActive={false}
           />
         </BarChart>
-      </ChartContainer>
+      </GoldgettersChartFrame>
     );
   }
 
   if (mode === 'perMatch') {
     return (
-      <ChartContainer
+      <GoldgettersChartFrame
         config={seasonPerMatchConfig}
-        className="aspect-auto h-56 w-full"
-        aria-label={getSeasonChartAriaLabel(mode)}
+        ariaLabel={getSeasonChartAriaLabel(mode)}
       >
         <BarChart data={chronological} accessibilityLayer>
           <CartesianGrid vertical={false} />
@@ -258,9 +254,9 @@ export function PlayerSeasonTrendChart({
                 formatter={(value, name) => {
                   const label = name === 'goalsPerMatch' ? 'D/W' : 'A/W';
                   return (
-                    <span className="font-mono tabular-nums">
+                    <MonoText>
                       {label}: {Number(value).toFixed(1).replace('.', ',')}
-                    </span>
+                    </MonoText>
                   );
                 }}
               />
@@ -280,15 +276,14 @@ export function PlayerSeasonTrendChart({
             isAnimationActive={false}
           />
         </BarChart>
-      </ChartContainer>
+      </GoldgettersChartFrame>
     );
   }
 
   return (
-    <ChartContainer
+    <GoldgettersChartFrame
       config={seasonTrendConfig}
-      className="aspect-auto h-56 w-full"
-      aria-label={getSeasonChartAriaLabel(mode)}
+      ariaLabel={getSeasonChartAriaLabel(mode)}
     >
       <BarChart data={chronological} accessibilityLayer>
         <CartesianGrid vertical={false} />
@@ -314,7 +309,7 @@ export function PlayerSeasonTrendChart({
           isAnimationActive={false}
         />
       </BarChart>
-    </ChartContainer>
+    </GoldgettersChartFrame>
   );
 }
 
@@ -328,74 +323,6 @@ const butterflyConfig = {
     color: GOALS_COLOR,
   },
 } satisfies ChartConfig;
-
-function buildSymmetricAxis(rawMax: number): { max: number; ticks: number[] } {
-  const safeMax = Math.max(1, rawMax);
-  const candidates = [1, 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100];
-  const step =
-    candidates.find((candidate) => candidate * 3 >= safeMax) ??
-    Math.ceil(safeMax / 3 / 10) * 10;
-  const halfTickCount = Math.ceil(safeMax / step);
-  const max = halfTickCount * step;
-  const ticks = Array.from(
-    { length: halfTickCount * 2 + 1 },
-    (_, index) => -max + index * step,
-  );
-  return { max, ticks };
-}
-
-function formatButterflyTick(value: number, mode: AssistChartMode): string {
-  const abs = Math.abs(value);
-  return mode === 'percent' ? `${abs}%` : String(abs);
-}
-
-function formatButterflyLabel(value: unknown, mode: AssistChartMode): string {
-  const abs = Math.abs(Number(value ?? 0));
-  if (abs === 0) {
-    return '';
-  }
-  return mode === 'percent' ? `${abs}%` : String(abs);
-}
-
-type ButterflyLabelProps = {
-  x?: number | string;
-  y?: number | string;
-  width?: number | string;
-  height?: number | string;
-  value?: unknown;
-};
-
-function renderOutsideButterflyLabel(
-  props: ButterflyLabelProps,
-  side: 'left' | 'right',
-  mode: AssistChartMode,
-) {
-  const label = formatButterflyLabel(props.value, mode);
-  if (!label) {
-    return null;
-  }
-  const posX = Number(props.x ?? 0);
-  const posY = Number(props.y ?? 0);
-  const width = Number(props.width ?? 0);
-  const height = Number(props.height ?? 0);
-  const anchorX =
-    side === 'left'
-      ? Math.min(posX, posX + width) - 6
-      : Math.max(posX, posX + width) + 6;
-  const centerY = posY + height / 2;
-
-  return (
-    <text
-      x={anchorX}
-      y={centerY}
-      dy="0.35em"
-      textAnchor={side === 'left' ? 'end' : 'start'}
-      className="fill-foreground font-mono text-xs tabular-nums"
-    >
-      {label}
-    </text>
-  );
-}
 
 type ButterflyDatum = {
   partnerName: string;
@@ -416,6 +343,7 @@ export function PlayerAssistButterflyChart({
   partners: readonly PlayerAssistPartnerRow[];
   mode?: AssistChartMode;
 }) {
+  const assistSummaryId = useId();
   const filteredPartners =
     mode === 'percent'
       ? partners
@@ -464,101 +392,122 @@ export function PlayerAssistButterflyChart({
     ]),
   );
   const { max: axisMax, ticks } = buildSymmetricAxis(rawMax);
+  const assistSummary = chartData
+    .map(
+      (partner) =>
+        `${partner.partnerName}: Assist van ${partner.assistedByPct}% (${partner.assistedBy} van ${partner.playerReceivedTotal} assists); Assist aan ${partner.assistsGivenPct}% (${partner.assistsGivenCount} van ${partner.partnerReceivedTotal} assists)`,
+    )
+    .join('. ');
 
   return (
-    <ChartContainer
-      config={butterflyConfig}
-      className="aspect-auto h-64 w-full"
-      aria-label={
-        mode === 'percent'
-          ? `Top assistpartners in procenten (min. ${MIN_ASSIST_CHEMISTRY_TOTAL} assists): links aandeel van mijn assists via partner, rechts aandeel van partners assists via mij`
-          : 'Top assistpartners: links assist van, rechts assist aan'
-      }
-    >
-      <BarChart
-        data={chartData}
-        layout="vertical"
-        stackOffset="sign"
-        margin={{ top: 8, right: 48, bottom: 8, left: 48 }}
-        accessibilityLayer
+    <>
+      <VisuallyHidden id={assistSummaryId}>
+        Assistpartnerwaarden: {assistSummary}.
+      </VisuallyHidden>
+      <GoldgettersChartFrame
+        config={butterflyConfig}
+        size="wide"
+        ariaDescribedBy={assistSummaryId}
+        ariaLabel={
+          mode === 'percent'
+            ? `Top assistpartners in procenten (min. ${MIN_ASSIST_CHEMISTRY_TOTAL} assists): links aandeel van mijn assists via partner, rechts aandeel van partners assists via mij`
+            : 'Top assistpartners: links assist van, rechts assist aan'
+        }
       >
-        <CartesianGrid horizontal={false} />
-        <XAxis
-          type="number"
-          domain={[-axisMax, axisMax]}
-          ticks={ticks}
-          allowDecimals={false}
-          tickFormatter={(value) => formatButterflyTick(Number(value), mode)}
-          tick={{ className: 'font-mono tabular-nums' }}
-          tickLine={false}
-          axisLine={false}
-        />
-        <YAxis
-          type="category"
-          dataKey="partnerName"
-          width={110}
-          tickLine={false}
-          axisLine={false}
-        />
-        <ReferenceLine x={0} stroke="var(--border)" />
-        <ChartTooltip
-          content={
-            <ChartTooltipContent
-              formatter={(_value, name, item) => {
-                const payload = item.payload as ButterflyDatum | undefined;
-                if (!payload) {
-                  return null;
-                }
-                if (name === 'assistedByNeg') {
+        <BarChart
+          data={chartData}
+          layout="vertical"
+          stackOffset="sign"
+          margin={{ top: 8, right: 48, bottom: 8, left: 48 }}
+          accessibilityLayer
+        >
+          <CartesianGrid horizontal={false} />
+          <XAxis
+            type="number"
+            domain={[-axisMax, axisMax]}
+            ticks={ticks}
+            allowDecimals={false}
+            tickFormatter={(value) => formatButterflyTick(Number(value), mode)}
+            tick={GOLDGETTERS_MONO_CHART_TICK}
+            tickLine={false}
+            axisLine={false}
+          />
+          <YAxis
+            type="category"
+            dataKey="partnerName"
+            width={110}
+            tickLine={false}
+            axisLine={false}
+          />
+          <ReferenceLine x={0} stroke="var(--border)" />
+          <ChartTooltip
+            content={
+              <ChartTooltipContent
+                formatter={(_value, name, item) => {
+                  const payload = item.payload as ButterflyDatum | undefined;
+                  if (!payload) {
+                    return null;
+                  }
+                  if (name === 'assistedByNeg') {
+                    return (
+                      <MonoText>
+                        Assist van: {payload.assistedByPct}% (
+                        {payload.assistedBy}/{payload.playerReceivedTotal}{' '}
+                        assists)
+                      </MonoText>
+                    );
+                  }
                   return (
-                    <span className="font-mono tabular-nums">
-                      Assist van: {payload.assistedByPct}% ({payload.assistedBy}
-                      /{payload.playerReceivedTotal} assists)
-                    </span>
+                    <MonoText>
+                      Assist aan: {payload.assistsGivenPct}% (
+                      {payload.assistsGivenCount}/{payload.partnerReceivedTotal}{' '}
+                      assists)
+                    </MonoText>
                   );
-                }
-                return (
-                  <span className="font-mono tabular-nums">
-                    Assist aan: {payload.assistsGivenPct}% (
-                    {payload.assistsGivenCount}/{payload.partnerReceivedTotal}{' '}
-                    assists)
-                  </span>
-                );
-              }}
-            />
-          }
-        />
-        <ChartLegend content={<ChartLegendContent />} />
-        <Bar
-          dataKey="assistedByNeg"
-          stackId="assists"
-          fill={butterflyConfig.assistedByNeg.color}
-          radius={[4, 0, 0, 4]}
-          isAnimationActive={false}
-        >
-          <LabelList
+                }}
+              />
+            }
+          />
+          <ChartLegend content={<ChartLegendContent />} />
+          <Bar
             dataKey="assistedByNeg"
-            content={(props) =>
-              renderOutsideButterflyLabel(props, 'left', mode)
-            }
-          />
-        </Bar>
-        <Bar
-          dataKey="assistsGiven"
-          stackId="assists"
-          fill={butterflyConfig.assistsGiven.color}
-          radius={[0, 4, 4, 0]}
-          isAnimationActive={false}
-        >
-          <LabelList
+            stackId="assists"
+            fill={butterflyConfig.assistedByNeg.color}
+            radius={[4, 0, 0, 4]}
+            isAnimationActive={false}
+          >
+            <LabelList
+              dataKey="assistedByNeg"
+              content={(props) => (
+                <OutsideBarValueLabel
+                  {...props}
+                  label={formatButterflyLabel(props.value, mode)}
+                  side="left"
+                />
+              )}
+            />
+          </Bar>
+          <Bar
             dataKey="assistsGiven"
-            content={(props) =>
-              renderOutsideButterflyLabel(props, 'right', mode)
-            }
-          />
-        </Bar>
-      </BarChart>
-    </ChartContainer>
+            stackId="assists"
+            fill={butterflyConfig.assistsGiven.color}
+            radius={[0, 4, 4, 0]}
+            isAnimationActive={false}
+          >
+            <LabelList
+              dataKey="assistsGiven"
+              content={(props) => (
+                <OutsideBarValueLabel
+                  {...props}
+                  label={formatButterflyLabel(props.value, mode)}
+                  side="right"
+                />
+              )}
+            />
+          </Bar>
+        </BarChart>
+      </GoldgettersChartFrame>
+    </>
   );
 }
 
@@ -582,10 +531,9 @@ export function PlayerGoalTimingChart({
   }
 
   return (
-    <ChartContainer
+    <GoldgettersChartFrame
       config={goalTimingConfig}
-      className="aspect-auto h-56 w-full"
-      aria-label={`Tijdstip van doelpunten per 5 minuten, inclusief 55+ overflow; ${sampleSize} doelpunten in totaal`}
+      ariaLabel={`Tijdstip van doelpunten per 5 minuten, inclusief 55+ overflow; ${sampleSize} doelpunten in totaal`}
     >
       <BarChart data={[...buckets]} accessibilityLayer>
         <CartesianGrid vertical={false} />
@@ -604,6 +552,6 @@ export function PlayerGoalTimingChart({
           isAnimationActive={false}
         />
       </BarChart>
-    </ChartContainer>
+    </GoldgettersChartFrame>
   );
 }

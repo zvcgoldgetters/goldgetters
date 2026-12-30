@@ -11,7 +11,7 @@ import type {
   PlayerAssistPartnerRow,
   PlayerGoalTimingBucket,
   PlayerSeasonRow,
-} from './player-stats';
+} from '@/lib/player-stats';
 
 vi.mock('recharts', () => ({
   Bar: ({ children }: { children?: ReactNode }) => <>{children}</>,
@@ -45,6 +45,25 @@ vi.mock('recharts', () => ({
 }));
 
 vi.mock('@/components/goldgetters/design/charts', () => ({
+  GOLDGETTERS_MONO_CHART_TICK: {},
+  GoldgettersChartFrame: ({
+    children,
+    ariaLabel,
+    ariaDescribedBy,
+  }: {
+    children: ReactNode;
+    ariaLabel: string;
+    ariaDescribedBy?: string;
+  }) => (
+    <section
+      role="img"
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+    >
+      {children}
+    </section>
+  ),
+  OutsideBarValueLabel: ({ label }: { label: string }) => <text>{label}</text>,
   BreakdownDonutChart: ({
     title,
     subtitle,
@@ -56,7 +75,7 @@ vi.mock('@/components/goldgetters/design/charts', () => ({
     centerValue: number;
     ariaLabel: string;
   }) => (
-    <section aria-label={ariaLabel}>
+    <section role="img" aria-label={ariaLabel}>
       <h2>{title}</h2>
       <span>{subtitle}</span>
       <output>{centerValue}</output>
@@ -66,6 +85,7 @@ vi.mock('@/components/goldgetters/design/charts', () => ({
 
 vi.mock('@/components/goldgetters/design/typography', () => ({
   BodyText: ({ children }: { children: ReactNode }) => <p>{children}</p>,
+  MonoText: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 
 vi.mock('@/components/ui/chart', () => ({
@@ -196,14 +216,12 @@ describe('player charts', () => {
     const { rerender } = render(<PlayerRatioDonut goals={8} assists={6} />);
 
     expect(
-      screen.getByRole('region', { name: /8 doelpunten, 6 assists/ })
-        .textContent,
+      screen.getByRole('img', { name: /8 doelpunten, 6 assists/ }).textContent,
     ).toContain('14 doelpunten + assists');
 
     rerender(<PlayerRatioDonut goals={0} assists={0} />);
     expect(
-      screen.getByRole('region', { name: /0 doelpunten, 0 assists/ })
-        .textContent,
+      screen.getByRole('img', { name: /0 doelpunten, 0 assists/ }).textContent,
     ).toContain('0 doelpunten + assists');
   });
 
@@ -212,14 +230,14 @@ describe('player charts', () => {
       <PlayerSeasonTrendChart seasons={seasonRows} />,
     );
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: 'Doelpunten en assists per seizoen',
       }),
     ).toBeTruthy();
 
     rerender(<PlayerSeasonTrendChart seasons={seasonRows} mode="perMatch" />);
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: 'Gemiddeld aantal doelpunten en assists per wedstrijd per seizoen',
       }),
     ).toBeTruthy();
@@ -227,7 +245,7 @@ describe('player charts', () => {
 
     rerender(<PlayerSeasonTrendChart seasons={seasonRows} mode="teamShare" />);
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: 'Aandeel van speler in teamgoals per seizoen',
       }),
     ).toBeTruthy();
@@ -244,10 +262,19 @@ describe('player charts', () => {
       <PlayerAssistButterflyChart partners={[partner]} />,
     );
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: 'Top assistpartners: links assist van, rechts assist aan',
       }),
     ).toBeTruthy();
+    const assistChart = screen.getByRole('img', {
+      name: 'Top assistpartners: links assist van, rechts assist aan',
+    });
+    const assistDescription = document.getElementById(
+      assistChart.getAttribute('aria-describedby') ?? '',
+    );
+    expect(assistDescription?.textContent).toContain(
+      'Bjorn Oud: Assist van 40% (4 van 10 assists); Assist aan 50% (3 van 6 assists)',
+    );
     expect(screen.getByTestId('x-axis-tick').textContent).toBe('2');
 
     rerender(
@@ -257,7 +284,7 @@ describe('player charts', () => {
       />,
     );
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: /Top assistpartners in procenten/,
       }),
     ).toBeTruthy();
@@ -275,11 +302,11 @@ describe('player charts', () => {
         mode="percent"
       />,
     );
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
     expect(screen.getByText(/minstens 3 assists/)).toBeTruthy();
 
     rerender(<PlayerAssistButterflyChart partners={[]} />);
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 
   it('renders goal timing only when there are goals', () => {
@@ -291,7 +318,7 @@ describe('player charts', () => {
       <PlayerGoalTimingChart buckets={buckets} sampleSize={1} />,
     );
     expect(
-      screen.getByRole('region', {
+      screen.getByRole('img', {
         name: /Tijdstip van doelpunten per 5 minuten.*1 doelpunten in totaal/,
       }),
     ).toBeTruthy();
@@ -302,6 +329,6 @@ describe('player charts', () => {
         sampleSize={0}
       />,
     );
-    expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 });

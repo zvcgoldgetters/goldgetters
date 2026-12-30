@@ -3,11 +3,22 @@ import {
   buildGoalTimingBuckets,
   classifyPlayerStatLeague,
   computePlayerMatchOutcome,
+  createEmptyPlayerCategoryStats,
   derivePlayerCategoryStats,
   type PlayerMatchInput,
-} from './player-stats';
+} from '@/lib/player-stats';
 
 describe('player-stats', () => {
+  it('creates empty category stats for categories without matches', () => {
+    expect(createEmptyPlayerCategoryStats()).toMatchObject({
+      totals: { matches: 0, goals: 0, assists: 0, teamGoalSharePct: null },
+      seasons: [],
+      matches: [],
+      assistPartners: [],
+      goalTimingBuckets: [],
+    });
+  });
+
   it('excludes Training and maps Liga Zemst / Beker to competition and Vriendschappelijk / Tornooi to friendly', () => {
     expect(
       classifyPlayerStatLeague({ name: 'Training', type: 'Training' }),
@@ -208,6 +219,12 @@ describe('player-stats', () => {
       teamGoalSharePct: 0,
       teamAssistSharePct: 0,
     });
+    expect(stats.matches[0]).toMatchObject({
+      goals: 2,
+      assists: 1,
+      teamGoals: 5,
+      teamGoalSharePct: 60,
+    });
     expect(stats.assistPartners).toEqual([
       {
         partnerId: '2',
@@ -223,6 +240,82 @@ describe('player-stats', () => {
     ]);
     expect(stats.goalTimingBuckets[2]?.goals).toBe(1);
     expect(stats.goalTimingBuckets[11]?.goals).toBe(1);
+  });
+
+  it('includes assists in the per-match share of team goals', () => {
+    const stats = derivePlayerCategoryStats(
+      [
+        {
+          id: 'assist-only',
+          date: '2026-09-10T20:00:00Z',
+          seasonId: 's1',
+          seasonName: '2026-2027',
+          leagueName: 'Liga Zemst',
+          leagueType: 'Liga Zemst',
+          homeTeamName: 'ZVC Goldgetters',
+          homeTeamSlug: 'goldgetters',
+          awayTeamName: 'FC Opponent',
+          awayTeamSlug: 'fc-opponent',
+          homeScore: 6,
+          awayScore: 2,
+          appearancePlayerIds: ['1'],
+          events: [
+            {
+              eventType: 'goal',
+              ownGoal: 'none',
+              minute: 12,
+              playerId: '2',
+              assistPlayerId: '1',
+            },
+          ],
+        },
+      ],
+      '1',
+      new Map([['1', 'Robin']]),
+    );
+
+    expect(stats.matches[0]).toMatchObject({
+      goals: 0,
+      assists: 1,
+      teamGoals: 6,
+      teamGoalSharePct: 17,
+    });
+  });
+
+  it('uses D+A for one- and three-involvement examples', () => {
+    const stats = derivePlayerCategoryStats(
+      [
+        { teamGoals: 2, assists: 1 },
+        { teamGoals: 12, assists: 3 },
+      ].map(({ teamGoals, assists }, index) => ({
+        id: `assist-share-${index}`,
+        date: '2026-09-10T20:00:00Z',
+        seasonId: 's1',
+        seasonName: '2026-2027',
+        leagueName: 'Liga Zemst',
+        leagueType: 'Liga Zemst',
+        homeTeamName: 'ZVC Goldgetters',
+        homeTeamSlug: 'goldgetters',
+        awayTeamName: 'FC Opponent',
+        awayTeamSlug: 'fc-opponent',
+        homeScore: teamGoals,
+        awayScore: 0,
+        appearancePlayerIds: ['1'],
+        events: Array.from({ length: assists }, (_, eventIndex) => ({
+          eventType: 'goal' as const,
+          ownGoal: 'none' as const,
+          minute: eventIndex + 1,
+          playerId: String(eventIndex + 2),
+          assistPlayerId: '1',
+        })),
+      })),
+      '1',
+      new Map([['1', 'Robin']]),
+    );
+
+    expect(stats.matches.map((match) => match.teamGoalSharePct)).toEqual([
+      50, 25,
+    ]);
   });
 
   it('computes assist chemistry percentages using all matches in the category, including non-participated matches', () => {
@@ -392,6 +485,8 @@ describe('player-stats', () => {
       awayTeamName: 'Bezoekers',
       leagueName: null,
       outcome: null,
+      teamGoals: 1,
+      teamGoalSharePct: 100,
     });
     expect(stats.seasons[0]).toMatchObject({
       seasonId: 'unknown',

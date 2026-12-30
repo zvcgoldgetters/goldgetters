@@ -23,7 +23,6 @@ import {
   MatchHistoryRow,
   MatchHistoryScore,
   NumericHeatCell,
-  WideDataTable,
 } from '@/components/goldgetters/design/data-table';
 import {
   FilterTabPanel,
@@ -39,8 +38,11 @@ import {
   PlayerIdentityPortrait,
   PlayerIdentityRow,
   PlayerInlineLink,
+  PlayerChartInset,
   PlayerKpiGrid,
   PlayerKpiItem,
+  PlayerMatchTable,
+  PlayerMatchTableColumns,
   PlayerTableScrollRegion,
   StretchedMatchRowLink,
 } from '@/components/goldgetters/design/player-detail';
@@ -72,6 +74,7 @@ import { formatDate } from '@/lib/date-formatting';
 import {
   buildTopThreeMedalMap,
   computeRatio,
+  formatPerMatchAverage,
   getMedalForValue,
 } from '@/lib/statistics-presentation';
 import type {
@@ -87,7 +90,11 @@ import {
   type AssistChartMode,
   type SeasonChartMode,
 } from './player-charts';
-import type { PlayerCategoryStats, PlayerStatCategory } from './player-stats';
+import {
+  getMatchTeamGoalSharePct,
+  type PlayerCategoryStats,
+  type PlayerStatCategory,
+} from '@/lib/player-stats';
 
 const STATUS_LABELS: Record<PublicDetailPlayerStatus, string> = {
   active: 'Kern',
@@ -128,17 +135,6 @@ const ASSIST_CHART_MODE_OPTIONS: FilterTabOption<AssistChartMode>[] = [
   { value: 'count', label: 'Aantal' },
   { value: 'percent', label: '%' },
 ];
-
-function formatMatchDate(date: string): string {
-  return formatDate(date, { dateStyle: 'medium' }) ?? date;
-}
-
-function formatPerMatchOneDecimal(value: number, matches: number): string {
-  if (matches <= 0) {
-    return '—';
-  }
-  return (value / matches).toFixed(1).replace('.', ',');
-}
 
 function PlayerHero({
   data,
@@ -317,204 +313,224 @@ function SeasonsSection({ stats }: { stats: PlayerCategoryStats }) {
           />
         </GoldgettersToolbar>
 
-        <GoldgettersCard variant="default" density="compact">
-          <GoldgettersCardContent spacing="compact">
-            <GoldgettersStack gap="lg">
-              <FilterTabPanel
-                focusable
-                id={seasonPanelId}
-                labelledBy={getFilterTabId(seasonFilterIdPrefix, chartMode)}
-              >
-                <PlayerSeasonTrendChart
-                  seasons={stats.seasons}
-                  mode={chartMode}
-                />
-              </FilterTabPanel>
-
-              <CompactTableFrame>
-                <PlayerTableScrollRegion label="Seizoensstatistieken">
-                  <Table>
-                    <TableHeader>
-                      <MatchHistoryHeaderRow>
-                        <MatchHistoryHead>Seizoen</MatchHistoryHead>
-                        <MatchHistoryHead align="right">Wed.</MatchHistoryHead>
-                        <MatchHistoryHead align="right">D</MatchHistoryHead>
-                        <MatchHistoryHead align="right">A</MatchHistoryHead>
-                        <MatchHistoryHead align="right">D/W</MatchHistoryHead>
-                        <MatchHistoryHead align="right">A/W</MatchHistoryHead>
-                        <MatchHistoryHead align="right">
-                          % team D
-                        </MatchHistoryHead>
-                        <MatchHistoryHead align="right">
-                          % team A
-                        </MatchHistoryHead>
-                        <MatchHistoryHead align="right">GK</MatchHistoryHead>
-                        <MatchHistoryHead align="right">RK</MatchHistoryHead>
-                      </MatchHistoryHeaderRow>
-                    </TableHeader>
-                    <TableBody>
-                      {visibleSeasons.map((season) => {
-                        const goalSharePct = season.teamGoalSharePct;
-                        const assistSharePct = season.teamAssistSharePct;
-                        const goalShareTooltip =
-                          season.teamGoalsPlayed > 0
-                            ? `${season.goals} van ${season.teamGoalsPlayed} teamgoals`
-                            : undefined;
-                        const assistShareTooltip =
-                          season.teamGoalsPlayed > 0
-                            ? `${season.assists} van ${season.teamGoalsPlayed} teamgoals`
-                            : undefined;
-
-                        return (
-                          <MatchHistoryRow key={season.seasonId}>
-                            <MatchHistoryCell>
-                              <BodyText size="detail">
-                                {season.seasonName}
-                              </BodyText>
-                            </MatchHistoryCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(season.matches, maxMatches)}
-                              isZero={season.matches === 0}
-                            >
-                              {season.matches}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(season.goals, maxGoals)}
-                              isZero={season.goals === 0}
-                              medal={getMedalForValue(
-                                season.goals,
-                                goalsMedals,
-                              )}
-                            >
-                              {season.goals}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(season.assists, maxAssists)}
-                              isZero={season.assists === 0}
-                              medal={getMedalForValue(
-                                season.assists,
-                                assistsMedals,
-                              )}
-                            >
-                              {season.assists}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(
-                                season.goalsPerMatch,
-                                maxGoalsPerMatch,
-                              )}
-                              isZero={
-                                season.matches === 0 || season.goals === 0
-                              }
-                            >
-                              {formatPerMatchOneDecimal(
-                                season.goals,
-                                season.matches,
-                              )}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(
-                                season.assistsPerMatch,
-                                maxAssistsPerMatch,
-                              )}
-                              isZero={
-                                season.matches === 0 || season.assists === 0
-                              }
-                            >
-                              {formatPerMatchOneDecimal(
-                                season.assists,
-                                season.matches,
-                              )}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              title={goalShareTooltip}
-                              ratio={
-                                goalSharePct !== null
-                                  ? computeRatio(goalSharePct, maxTeamGoalShare)
-                                  : undefined
-                              }
-                              isZero={
-                                goalSharePct === null || goalSharePct === 0
-                              }
-                              medal={
-                                goalSharePct !== null
-                                  ? getMedalForValue(
-                                      goalSharePct,
-                                      teamGoalShareMedals,
-                                    )
-                                  : undefined
-                              }
-                            >
-                              {goalSharePct !== null ? `${goalSharePct}%` : '—'}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              title={assistShareTooltip}
-                              ratio={
-                                assistSharePct !== null
-                                  ? computeRatio(
-                                      assistSharePct,
-                                      maxTeamAssistShare,
-                                    )
-                                  : undefined
-                              }
-                              isZero={
-                                assistSharePct === null || assistSharePct === 0
-                              }
-                              medal={
-                                assistSharePct !== null
-                                  ? getMedalForValue(
-                                      assistSharePct,
-                                      teamAssistShareMedals,
-                                    )
-                                  : undefined
-                              }
-                            >
-                              {assistSharePct !== null
-                                ? `${assistSharePct}%`
-                                : '—'}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(
-                                season.yellowCards,
-                                maxYellowCards,
-                              )}
-                              tone="negative"
-                              isZero={season.yellowCards === 0}
-                            >
-                              {season.yellowCards}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(season.redCards, maxRedCards)}
-                              tone="negative"
-                              isZero={season.redCards === 0}
-                            >
-                              {season.redCards}
-                            </NumericHeatCell>
-                          </MatchHistoryRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </PlayerTableScrollRegion>
-              </CompactTableFrame>
-
-              {hasHiddenSeasons ? (
-                <div>
-                  <GoldgettersButton
-                    type="button"
-                    tone="secondary"
-                    size="sm"
-                    onClick={() => setShowAllSeasons((current) => !current)}
+        <Collapsible open={showAllSeasons} onOpenChange={setShowAllSeasons}>
+          <GoldgettersCard variant="default" density="compact">
+            <GoldgettersCardContent spacing="compact">
+              <GoldgettersStack gap="lg">
+                <PlayerChartInset>
+                  <FilterTabPanel
+                    focusable
+                    id={seasonPanelId}
+                    labelledBy={getFilterTabId(seasonFilterIdPrefix, chartMode)}
                   >
-                    {showAllSeasons
-                      ? 'Toon minder seizoenen'
-                      : `Toon eerdere seizoenen (${stats.seasons.length - INITIAL_SEASONS_SHOWN})`}
-                  </GoldgettersButton>
-                </div>
-              ) : null}
-            </GoldgettersStack>
-          </GoldgettersCardContent>
-        </GoldgettersCard>
+                    <PlayerSeasonTrendChart
+                      seasons={stats.seasons}
+                      mode={chartMode}
+                    />
+                  </FilterTabPanel>
+                </PlayerChartInset>
+
+                <CompactTableFrame>
+                  <PlayerTableScrollRegion label="Seizoensstatistieken">
+                    <Table>
+                      <TableHeader>
+                        <MatchHistoryHeaderRow>
+                          <MatchHistoryHead>Seizoen</MatchHistoryHead>
+                          <MatchHistoryHead align="right">
+                            Wed.
+                          </MatchHistoryHead>
+                          <MatchHistoryHead align="right">D</MatchHistoryHead>
+                          <MatchHistoryHead align="right">A</MatchHistoryHead>
+                          <MatchHistoryHead align="right">D/W</MatchHistoryHead>
+                          <MatchHistoryHead align="right">A/W</MatchHistoryHead>
+                          <MatchHistoryHead align="right">
+                            % team D
+                          </MatchHistoryHead>
+                          <MatchHistoryHead align="right">
+                            % team A
+                          </MatchHistoryHead>
+                          <MatchHistoryHead align="right">GK</MatchHistoryHead>
+                          <MatchHistoryHead align="right">RK</MatchHistoryHead>
+                        </MatchHistoryHeaderRow>
+                      </TableHeader>
+                      <TableBody>
+                        {visibleSeasons.map((season) => {
+                          const goalSharePct = season.teamGoalSharePct;
+                          const assistSharePct = season.teamAssistSharePct;
+                          const goalShareTooltip =
+                            season.teamGoalsPlayed > 0
+                              ? `${season.goals} van ${season.teamGoalsPlayed} teamgoals`
+                              : undefined;
+                          const assistShareTooltip =
+                            season.teamGoalsPlayed > 0
+                              ? `${season.assists} van ${season.teamGoalsPlayed} teamgoals`
+                              : undefined;
+
+                          return (
+                            <MatchHistoryRow key={season.seasonId}>
+                              <MatchHistoryCell>
+                                <BodyText size="detail">
+                                  {season.seasonName}
+                                </BodyText>
+                              </MatchHistoryCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(season.matches, maxMatches)}
+                                isZero={season.matches === 0}
+                              >
+                                {season.matches}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(season.goals, maxGoals)}
+                                isZero={season.goals === 0}
+                                medal={getMedalForValue(
+                                  season.goals,
+                                  goalsMedals,
+                                )}
+                              >
+                                {season.goals}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(season.assists, maxAssists)}
+                                isZero={season.assists === 0}
+                                medal={getMedalForValue(
+                                  season.assists,
+                                  assistsMedals,
+                                )}
+                              >
+                                {season.assists}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(
+                                  season.goalsPerMatch,
+                                  maxGoalsPerMatch,
+                                )}
+                                isZero={
+                                  season.matches === 0 || season.goals === 0
+                                }
+                              >
+                                {formatPerMatchAverage(
+                                  season.goals,
+                                  season.matches,
+                                )}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(
+                                  season.assistsPerMatch,
+                                  maxAssistsPerMatch,
+                                )}
+                                isZero={
+                                  season.matches === 0 || season.assists === 0
+                                }
+                              >
+                                {formatPerMatchAverage(
+                                  season.assists,
+                                  season.matches,
+                                )}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                title={goalShareTooltip}
+                                ratio={
+                                  goalSharePct !== null
+                                    ? computeRatio(
+                                        goalSharePct,
+                                        maxTeamGoalShare,
+                                      )
+                                    : undefined
+                                }
+                                isZero={
+                                  goalSharePct === null || goalSharePct === 0
+                                }
+                                medal={
+                                  goalSharePct !== null
+                                    ? getMedalForValue(
+                                        goalSharePct,
+                                        teamGoalShareMedals,
+                                      )
+                                    : undefined
+                                }
+                              >
+                                {goalSharePct !== null
+                                  ? `${goalSharePct}%`
+                                  : '—'}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                title={assistShareTooltip}
+                                ratio={
+                                  assistSharePct !== null
+                                    ? computeRatio(
+                                        assistSharePct,
+                                        maxTeamAssistShare,
+                                      )
+                                    : undefined
+                                }
+                                isZero={
+                                  assistSharePct === null ||
+                                  assistSharePct === 0
+                                }
+                                medal={
+                                  assistSharePct !== null
+                                    ? getMedalForValue(
+                                        assistSharePct,
+                                        teamAssistShareMedals,
+                                      )
+                                    : undefined
+                                }
+                              >
+                                {assistSharePct !== null
+                                  ? `${assistSharePct}%`
+                                  : '—'}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(
+                                  season.yellowCards,
+                                  maxYellowCards,
+                                )}
+                                tone="negative"
+                                isZero={season.yellowCards === 0}
+                              >
+                                {season.yellowCards}
+                              </NumericHeatCell>
+                              <NumericHeatCell
+                                ratio={computeRatio(
+                                  season.redCards,
+                                  maxRedCards,
+                                )}
+                                tone="negative"
+                                isZero={season.redCards === 0}
+                              >
+                                {season.redCards}
+                              </NumericHeatCell>
+                            </MatchHistoryRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </PlayerTableScrollRegion>
+                </CompactTableFrame>
+              </GoldgettersStack>
+            </GoldgettersCardContent>
+          </GoldgettersCard>
+          {hasHiddenSeasons ? (
+            <GoldgettersCenteredRow>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  {showAllSeasons ? (
+                    <>
+                      Toon minder seizoenen
+                      <ChevronUp size={16} aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      Toon eerdere seizoenen (
+                      {stats.seasons.length - INITIAL_SEASONS_SHOWN})
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </>
+                  )}
+                </Button>
+              </CollapsibleTrigger>
+            </GoldgettersCenteredRow>
+          ) : null}
+        </Collapsible>
       </GoldgettersStack>
     </section>
   );
@@ -557,16 +573,9 @@ function AssistPartnersSection({ stats }: { stats: PlayerCategoryStats }) {
     <section aria-labelledby="player-assists-heading">
       <GoldgettersStack gap="md">
         <GoldgettersToolbar>
-          <GoldgettersStack gap="sm">
-            <DisplayTitle asChild size="panel">
-              <h2 id="player-assists-heading">Assist van / Assist aan</h2>
-            </DisplayTitle>
-            <BodyText size="detail" tone="muted">
-              {isPercentMode
-                ? `Aandeel in elkaars ontvangen assists — links % van mijn assists via partner, rechts % van partners assists via mij (min. ${MIN_ASSIST_CHEMISTRY_TOTAL} assists).`
-                : 'Top assistpartners: links ontvangen assists, rechts gegeven assists.'}
-            </BodyText>
-          </GoldgettersStack>
+          <DisplayTitle asChild size="panel">
+            <h2 id="player-assists-heading">Assist van / Assist aan</h2>
+          </DisplayTitle>
           <GoldgettersToolbarGroup>
             <FilterTabs
               ariaLabel="Weergave assistpartners"
@@ -588,111 +597,105 @@ function AssistPartnersSection({ stats }: { stats: PlayerCategoryStats }) {
             </GoldgettersButton>
           </GoldgettersToolbarGroup>
         </GoldgettersToolbar>
+        <BodyText size="detail" tone="muted">
+          {isPercentMode
+            ? `Aandeel in elkaars ontvangen assists — links % van mijn assists via partner, rechts % van partners assists via mij (min. ${MIN_ASSIST_CHEMISTRY_TOTAL} assists).`
+            : 'Top assistpartners: links ontvangen assists, rechts gegeven assists.'}
+        </BodyText>
 
-        <GoldgettersCard variant="default" density="compact">
-          <GoldgettersCardContent spacing="compact">
-            <GoldgettersStack gap="lg">
-              <FilterTabPanel
-                focusable
-                id={assistPanelId}
-                labelledBy={getFilterTabId(assistFilterIdPrefix, chartMode)}
-              >
-                <PlayerAssistButterflyChart
-                  partners={stats.assistPartners}
-                  mode={chartMode}
-                />
-              </FilterTabPanel>
+        <GoldgettersStack gap="lg">
+          <FilterTabPanel
+            focusable
+            id={assistPanelId}
+            labelledBy={getFilterTabId(assistFilterIdPrefix, chartMode)}
+          >
+            <PlayerAssistButterflyChart
+              partners={stats.assistPartners}
+              mode={chartMode}
+            />
+          </FilterTabPanel>
 
-              {showFullTable ? (
-                <CompactTableFrame>
-                  <PlayerTableScrollRegion label="Volledige tabel assistpartners">
-                    <Table>
-                      <TableHeader>
-                        <MatchHistoryHeaderRow>
-                          <TableHead>Medespeler</TableHead>
-                          <MatchHistoryHead align="right">
-                            Assist van
-                          </MatchHistoryHead>
-                          <MatchHistoryHead align="right">
-                            Assist aan
-                          </MatchHistoryHead>
-                          <MatchHistoryHead align="right">
-                            Totaal
-                          </MatchHistoryHead>
-                        </MatchHistoryHeaderRow>
-                      </TableHeader>
-                      <TableBody>
-                        {stats.assistPartners.map((partner) => (
-                          <MatchHistoryRow key={partner.partnerId}>
-                            <TableCell>
-                              <PlayerInlineLink
-                                href={`/team/${partner.partnerId}`}
-                              >
-                                {partner.partnerName}
-                              </PlayerInlineLink>
-                            </TableCell>
-                            <NumericHeatCell
-                              title={
-                                partner.playerReceivedTotal > 0
-                                  ? `${partner.assistedBy} van ${partner.playerReceivedTotal} ontvangen assists (${partner.assistedByPct}%)`
-                                  : undefined
-                              }
-                              ratio={
-                                isPercentMode
-                                  ? computeRatio(
-                                      partner.assistedByPct,
-                                      maxAssistedByPct,
-                                    )
-                                  : computeRatio(
-                                      partner.assistedBy,
-                                      maxAssistedBy,
-                                    )
-                              }
-                              isZero={partner.assistedBy === 0}
-                            >
-                              {isPercentMode && partner.assistedBy > 0
-                                ? `${partner.assistedByPct}% (${partner.assistedBy}/${partner.playerReceivedTotal})`
-                                : partner.assistedBy}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              title={
-                                partner.partnerReceivedTotal > 0
-                                  ? `${partner.assistsGiven} van ${partner.partnerReceivedTotal} ontvangen assists (${partner.assistsGivenPct}%)`
-                                  : undefined
-                              }
-                              ratio={
-                                isPercentMode
-                                  ? computeRatio(
-                                      partner.assistsGivenPct,
-                                      maxAssistsGivenPct,
-                                    )
-                                  : computeRatio(
-                                      partner.assistsGiven,
-                                      maxAssistsGiven,
-                                    )
-                              }
-                              isZero={partner.assistsGiven === 0}
-                            >
-                              {isPercentMode && partner.assistsGiven > 0
-                                ? `${partner.assistsGivenPct}% (${partner.assistsGiven}/${partner.partnerReceivedTotal})`
-                                : partner.assistsGiven}
-                            </NumericHeatCell>
-                            <NumericHeatCell
-                              ratio={computeRatio(partner.total, maxTotal)}
-                              isZero={partner.total === 0}
-                            >
-                              {partner.total}
-                            </NumericHeatCell>
-                          </MatchHistoryRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </PlayerTableScrollRegion>
-                </CompactTableFrame>
-              ) : null}
-            </GoldgettersStack>
-          </GoldgettersCardContent>
-        </GoldgettersCard>
+          {showFullTable ? (
+            <CompactTableFrame>
+              <PlayerTableScrollRegion label="Volledige tabel assistpartners">
+                <Table>
+                  <TableHeader>
+                    <MatchHistoryHeaderRow>
+                      <TableHead>Medespeler</TableHead>
+                      <MatchHistoryHead align="right">
+                        Assist van
+                      </MatchHistoryHead>
+                      <MatchHistoryHead align="right">
+                        Assist aan
+                      </MatchHistoryHead>
+                      <MatchHistoryHead align="right">Totaal</MatchHistoryHead>
+                    </MatchHistoryHeaderRow>
+                  </TableHeader>
+                  <TableBody>
+                    {stats.assistPartners.map((partner) => (
+                      <MatchHistoryRow key={partner.partnerId}>
+                        <TableCell>
+                          <PlayerInlineLink href={`/team/${partner.partnerId}`}>
+                            {partner.partnerName}
+                          </PlayerInlineLink>
+                        </TableCell>
+                        <NumericHeatCell
+                          title={
+                            partner.playerReceivedTotal > 0
+                              ? `${partner.assistedBy} van ${partner.playerReceivedTotal} ontvangen assists (${partner.assistedByPct}%)`
+                              : undefined
+                          }
+                          ratio={
+                            isPercentMode
+                              ? computeRatio(
+                                  partner.assistedByPct,
+                                  maxAssistedByPct,
+                                )
+                              : computeRatio(partner.assistedBy, maxAssistedBy)
+                          }
+                          isZero={partner.assistedBy === 0}
+                        >
+                          {isPercentMode && partner.assistedBy > 0
+                            ? `${partner.assistedByPct}% (${partner.assistedBy}/${partner.playerReceivedTotal})`
+                            : partner.assistedBy}
+                        </NumericHeatCell>
+                        <NumericHeatCell
+                          title={
+                            partner.partnerReceivedTotal > 0
+                              ? `${partner.assistsGiven} van ${partner.partnerReceivedTotal} ontvangen assists (${partner.assistsGivenPct}%)`
+                              : undefined
+                          }
+                          ratio={
+                            isPercentMode
+                              ? computeRatio(
+                                  partner.assistsGivenPct,
+                                  maxAssistsGivenPct,
+                                )
+                              : computeRatio(
+                                  partner.assistsGiven,
+                                  maxAssistsGiven,
+                                )
+                          }
+                          isZero={partner.assistsGiven === 0}
+                        >
+                          {isPercentMode && partner.assistsGiven > 0
+                            ? `${partner.assistsGivenPct}% (${partner.assistsGiven}/${partner.partnerReceivedTotal})`
+                            : partner.assistsGiven}
+                        </NumericHeatCell>
+                        <NumericHeatCell
+                          ratio={computeRatio(partner.total, maxTotal)}
+                          isZero={partner.total === 0}
+                        >
+                          {partner.total}
+                        </NumericHeatCell>
+                      </MatchHistoryRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </PlayerTableScrollRegion>
+            </CompactTableFrame>
+          ) : null}
+        </GoldgettersStack>
       </GoldgettersStack>
     </section>
   );
@@ -727,10 +730,12 @@ function GoalTimingSection({ stats }: { stats: PlayerCategoryStats }) {
 
         <GoldgettersCard variant="default" density="compact">
           <GoldgettersCardContent spacing="compact">
-            <PlayerGoalTimingChart
-              buckets={stats.goalTimingBuckets}
-              sampleSize={goalCount}
-            />
+            <PlayerChartInset>
+              <PlayerGoalTimingChart
+                buckets={stats.goalTimingBuckets}
+                sampleSize={goalCount}
+              />
+            </PlayerChartInset>
           </GoldgettersCardContent>
         </GoldgettersCard>
       </GoldgettersStack>
@@ -774,72 +779,113 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
     0,
     ...stats.matches.map((match) => match.assists),
   );
+  const maxTotal = Math.max(
+    0,
+    ...stats.matches.map((match) => match.goals + match.assists),
+  );
+  const maxTeamGoalShare = Math.max(
+    0,
+    ...stats.matches.map((match) => getMatchTeamGoalSharePct(match) ?? 0),
+  );
 
   const tables = (
     <>
       <DesktopTableFrame>
-        <WideDataTable>
-          <TableHeader>
-            <MatchHistoryHeaderRow>
-              <MatchHistoryHead>Datum</MatchHistoryHead>
-              <MatchHistoryHead>Wedstrijd</MatchHistoryHead>
-              <MatchHistoryHead>Competitie</MatchHistoryHead>
-              <MatchHistoryHead align="right">D</MatchHistoryHead>
-              <MatchHistoryHead align="right">A</MatchHistoryHead>
-              <MatchHistoryHead align="right">Uitslag</MatchHistoryHead>
-            </MatchHistoryHeaderRow>
-          </TableHeader>
-          <TableBody>
-            {visibleMatches.map((match) => {
-              const label = `${match.homeTeamName} – ${match.awayTeamName}`;
-              const score =
-                match.homeScore !== null && match.awayScore !== null
-                  ? `${match.homeScore}–${match.awayScore}`
-                  : '—';
-              return (
-                <ClickableMatchRow key={match.matchId}>
-                  <MatchHistoryCell>
-                    <MatchHistoryDate dateTime={match.date}>
-                      {formatMatchDate(match.date)}
-                    </MatchHistoryDate>
-                  </MatchHistoryCell>
-                  <MatchHistoryCell>
-                    <StretchedMatchRowLink
-                      href={`/wedstrijden/${match.matchId}`}
+        <PlayerTableScrollRegion label="Wedstrijden speler, brede tabel">
+          <PlayerMatchTable>
+            <PlayerMatchTableColumns />
+            <TableHeader>
+              <MatchHistoryHeaderRow>
+                <MatchHistoryHead>Datum</MatchHistoryHead>
+                <MatchHistoryHead>Wedstrijd</MatchHistoryHead>
+                <MatchHistoryHead>Competitie</MatchHistoryHead>
+                <MatchHistoryHead align="right">D</MatchHistoryHead>
+                <MatchHistoryHead align="right">A</MatchHistoryHead>
+                <MatchHistoryHead align="right">D+A</MatchHistoryHead>
+                <MatchHistoryHead align="right">% teamgoals</MatchHistoryHead>
+                <MatchHistoryHead align="right">Uitslag</MatchHistoryHead>
+              </MatchHistoryHeaderRow>
+            </TableHeader>
+            <TableBody>
+              {visibleMatches.map((match) => {
+                const teamGoalSharePct = getMatchTeamGoalSharePct(match);
+                const label = `${match.homeTeamName} – ${match.awayTeamName}`;
+                const score =
+                  match.homeScore !== null && match.awayScore !== null
+                    ? `${match.homeScore}–${match.awayScore}`
+                    : '—';
+                return (
+                  <ClickableMatchRow key={match.matchId}>
+                    <MatchHistoryCell>
+                      <MatchHistoryDate dateTime={match.date}>
+                        {formatDate(match.date, { dateStyle: 'medium' }) ??
+                          match.date}
+                      </MatchHistoryDate>
+                    </MatchHistoryCell>
+                    <MatchHistoryCell>
+                      <StretchedMatchRowLink
+                        href={`/wedstrijden/${match.matchId}`}
+                      >
+                        {label}
+                      </StretchedMatchRowLink>
+                    </MatchHistoryCell>
+                    <MatchHistoryCell>
+                      <BodyText size="detail" tone="muted">
+                        {match.leagueName ?? '—'}
+                      </BodyText>
+                    </MatchHistoryCell>
+                    <NumericHeatCell
+                      ratio={computeRatio(match.goals, maxGoals)}
+                      isZero={match.goals === 0}
                     >
-                      {label}
-                    </StretchedMatchRowLink>
-                  </MatchHistoryCell>
-                  <MatchHistoryCell>
-                    <BodyText size="detail" tone="muted">
-                      {match.leagueName ?? '—'}
-                    </BodyText>
-                  </MatchHistoryCell>
-                  <NumericHeatCell
-                    ratio={computeRatio(match.goals, maxGoals)}
-                    isZero={match.goals === 0}
-                  >
-                    {match.goals}
-                  </NumericHeatCell>
-                  <NumericHeatCell
-                    ratio={computeRatio(match.assists, maxAssists)}
-                    isZero={match.assists === 0}
-                  >
-                    {match.assists}
-                  </NumericHeatCell>
-                  <MatchHistoryCell align="right">
-                    <MatchHistoryResultGroup>
-                      <MatchHistoryScore>{score}</MatchHistoryScore>
-                      {match.outcome ? (
-                        <MatchResultBadge outcome={match.outcome} />
-                      ) : null}
-                    </MatchHistoryResultGroup>
-                  </MatchHistoryCell>
-                </ClickableMatchRow>
-              );
-            })}
-          </TableBody>
-        </WideDataTable>
+                      {match.goals}
+                    </NumericHeatCell>
+                    <NumericHeatCell
+                      ratio={computeRatio(match.assists, maxAssists)}
+                      isZero={match.assists === 0}
+                    >
+                      {match.assists}
+                    </NumericHeatCell>
+                    <NumericHeatCell
+                      ratio={computeRatio(
+                        match.goals + match.assists,
+                        maxTotal,
+                      )}
+                      isZero={match.goals + match.assists === 0}
+                    >
+                      {match.goals + match.assists}
+                    </NumericHeatCell>
+                    <NumericHeatCell
+                      title={
+                        match.teamGoals > 0
+                          ? `${match.goals + match.assists} D+A van ${match.teamGoals} teamgoals`
+                          : undefined
+                      }
+                      ratio={
+                        teamGoalSharePct !== null
+                          ? computeRatio(teamGoalSharePct, maxTeamGoalShare)
+                          : undefined
+                      }
+                      isZero={
+                        teamGoalSharePct === null || teamGoalSharePct === 0
+                      }
+                    >
+                      {teamGoalSharePct !== null ? `${teamGoalSharePct}%` : '—'}
+                    </NumericHeatCell>
+                    <MatchHistoryCell align="right">
+                      <MatchHistoryResultGroup>
+                        <MatchHistoryScore>{score}</MatchHistoryScore>
+                        {match.outcome ? (
+                          <MatchResultBadge outcome={match.outcome} />
+                        ) : null}
+                      </MatchHistoryResultGroup>
+                    </MatchHistoryCell>
+                  </ClickableMatchRow>
+                );
+              })}
+            </TableBody>
+          </PlayerMatchTable>
+        </PlayerTableScrollRegion>
       </DesktopTableFrame>
 
       <MobileTableFrame>
@@ -849,11 +895,14 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
               <MatchHistoryHeaderRow>
                 <MatchHistoryHead>Wedstrijd</MatchHistoryHead>
                 <MatchHistoryHead align="right">D/A</MatchHistoryHead>
+                <MatchHistoryHead align="right">D+A</MatchHistoryHead>
+                <MatchHistoryHead align="right">% teamgoals</MatchHistoryHead>
                 <MatchHistoryHead align="right">Uitslag</MatchHistoryHead>
               </MatchHistoryHeaderRow>
             </TableHeader>
             <TableBody>
               {visibleMatches.map((match) => {
+                const teamGoalSharePct = getMatchTeamGoalSharePct(match);
                 const label = `${match.homeTeamName} – ${match.awayTeamName}`;
                 const score =
                   match.homeScore !== null && match.awayScore !== null
@@ -869,7 +918,8 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
                           {label}
                         </StretchedMatchRowLink>
                         <MatchHistoryDate dateTime={match.date}>
-                          {formatMatchDate(match.date)}
+                          {formatDate(match.date, { dateStyle: 'medium' }) ??
+                            match.date}
                         </MatchHistoryDate>
                       </GoldgettersStack>
                     </MatchHistoryCell>
@@ -878,6 +928,32 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
                         {match.goals}/{match.assists}
                       </MonoText>
                     </MatchHistoryCell>
+                    <NumericHeatCell
+                      ratio={computeRatio(
+                        match.goals + match.assists,
+                        maxTotal,
+                      )}
+                      isZero={match.goals + match.assists === 0}
+                    >
+                      {match.goals + match.assists}
+                    </NumericHeatCell>
+                    <NumericHeatCell
+                      title={
+                        match.teamGoals > 0
+                          ? `${match.goals + match.assists} D+A van ${match.teamGoals} teamgoals`
+                          : undefined
+                      }
+                      ratio={
+                        teamGoalSharePct !== null
+                          ? computeRatio(teamGoalSharePct, maxTeamGoalShare)
+                          : undefined
+                      }
+                      isZero={
+                        teamGoalSharePct === null || teamGoalSharePct === 0
+                      }
+                    >
+                      {teamGoalSharePct !== null ? `${teamGoalSharePct}%` : '—'}
+                    </NumericHeatCell>
                     <MatchHistoryCell align="right">
                       <MatchHistoryResultGroup>
                         <MatchHistoryScore>{score}</MatchHistoryScore>
@@ -908,37 +984,30 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
           </GoldgettersBadge>
         </GoldgettersToolbarGroup>
 
-        <GoldgettersCard variant="default" density="compact">
-          <GoldgettersCardContent spacing="compact">
-            {hasMore ? (
-              <Collapsible
-                open={showAllMatches}
-                onOpenChange={setShowAllMatches}
-              >
-                {tables}
-                <GoldgettersCenteredRow>
-                  <CollapsibleTrigger asChild>
-                    <Button variant="ghost" size="sm">
-                      {showAllMatches ? (
-                        <>
-                          Toon minder
-                          <ChevronUp size={16} aria-hidden="true" />
-                        </>
-                      ) : (
-                        <>
-                          Toon meer ({remainingCount})
-                          <ChevronDown size={16} aria-hidden="true" />
-                        </>
-                      )}
-                    </Button>
-                  </CollapsibleTrigger>
-                </GoldgettersCenteredRow>
-              </Collapsible>
-            ) : (
-              tables
-            )}
-          </GoldgettersCardContent>
-        </GoldgettersCard>
+        {hasMore ? (
+          <Collapsible open={showAllMatches} onOpenChange={setShowAllMatches}>
+            {tables}
+            <GoldgettersCenteredRow>
+              <CollapsibleTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  {showAllMatches ? (
+                    <>
+                      Toon minder
+                      <ChevronUp size={16} aria-hidden="true" />
+                    </>
+                  ) : (
+                    <>
+                      Toon meer ({remainingCount})
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </>
+                  )}
+                </Button>
+              </CollapsibleTrigger>
+            </GoldgettersCenteredRow>
+          </Collapsible>
+        ) : (
+          tables
+        )}
       </GoldgettersStack>
     </section>
   );

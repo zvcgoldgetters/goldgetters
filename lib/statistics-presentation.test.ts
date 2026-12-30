@@ -9,6 +9,7 @@ import {
   computeRatio,
   computeVenueTableMetrics,
   formatAverage,
+  formatPerMatchAverage,
   formatNegativeHeatmapBg,
   formatOpponentLastMatchDate,
   formatPositiveHeatmapBg,
@@ -84,6 +85,8 @@ describe('statistics-presentation helpers', () => {
   it('formats averages, percentages, and short dates', () => {
     expect(formatAverage(5, 2)).toBe('2.50');
     expect(formatAverage(5, 0)).toBe('0.00');
+    expect(formatPerMatchAverage(3, 2)).toBe('1,5');
+    expect(formatPerMatchAverage(3, 0)).toBe('—');
     expect(formatWinPercentage(3, 4)).toBe('75%');
     expect(formatWinPercentage(0, 0)).toBe('0%');
     expect(formatShortDate('2026-03-14')).toBe('14/03/26');

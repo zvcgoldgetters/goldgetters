@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { aggregateAssistPairs, getPlayerAssistPartners } from './assist-pairs';
+import {
+  aggregateAssistPairs,
+  getPlayerAssistPartners,
+} from '@/lib/assist-pairs';
 
 describe('assist-pairs', () => {
   it('aggregates directed (passer -> scorer) pairs and ignores non-goals, own goals, and self-assists', () => {

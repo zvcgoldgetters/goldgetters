@@ -1,19 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { findPublicPlayerById, normalizePlayerLookupId } from './player-data';
-
-describe('normalizePlayerLookupId', () => {
-  it('accepts positive safe integer IDs and rejects invalid or unsafe IDs', () => {
-    expect(normalizePlayerLookupId(7)).toBe(7);
-    expect(normalizePlayerLookupId(' 7 ')).toBe(7);
-    expect(normalizePlayerLookupId(0)).toBeNull();
-    expect(normalizePlayerLookupId(-1)).toBeNull();
-    expect(normalizePlayerLookupId(1.5)).toBeNull();
-    expect(normalizePlayerLookupId(Number.MAX_SAFE_INTEGER + 1)).toBeNull();
-    expect(normalizePlayerLookupId('01')).toBeNull();
-    expect(normalizePlayerLookupId('9007199254740993')).toBeNull();
-    expect(normalizePlayerLookupId('not-an-id')).toBeNull();
-  });
-});
+import { findPublicPlayerById } from './player-data';
 
 describe('findPublicPlayerById', () => {
   it('does not query Payload for invalid IDs', async () => {
@@ -259,6 +245,8 @@ describe('findPublicPlayerById', () => {
       awayTeamName: 'FC Test',
       seasonName: '2026-2027',
       leagueName: 'Liga Zemst',
+      teamGoals: 5,
+      teamGoalSharePct: 20,
     });
     expect(result?.friendly.totals.matches).toBe(1);
     expect(result?.friendly.matches[0]).toMatchObject({
