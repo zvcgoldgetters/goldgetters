@@ -174,3 +174,43 @@ test('contact page fits cleanly without horizontal overflow', async ({
   );
   expect(hasOverflow).toBe(false);
 });
+
+test('contact submit button shows its keyboard focus outline in both themes', async ({
+  page,
+}) => {
+  const contactPage = new ContactPage(page);
+  const html = page.locator('html');
+
+  await contactPage.goto();
+
+  await [false, true].reduce<Promise<void>>(
+    (previous, isDark) =>
+      previous.then(async () => {
+        await html.evaluate((element, dark) => {
+          element.classList.toggle('dark', dark);
+        }, isDark);
+
+        await contactPage.messageInput.focus();
+        await page.keyboard.press('Tab');
+
+        await expect(contactPage.submitButton).toBeFocused();
+        await expect(contactPage.submitButton).toHaveCSS(
+          'outline-style',
+          'solid',
+        );
+        await expect(contactPage.submitButton).toHaveCSS(
+          'outline-width',
+          '2px',
+        );
+        await expect(contactPage.submitButton).toHaveCSS(
+          'outline-offset',
+          '2px',
+        );
+        await expect(contactPage.submitButton).toHaveCSS(
+          'outline-color',
+          isDark ? 'rgb(212, 175, 55)' : 'rgb(17, 17, 17)',
+        );
+      }),
+    Promise.resolve(),
+  );
+});

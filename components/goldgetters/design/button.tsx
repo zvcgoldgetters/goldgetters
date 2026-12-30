@@ -42,7 +42,7 @@ export function GoldgettersButton({
       variant={variants[tone]}
       size={size ?? (tone === 'icon' ? 'icon-lg' : 'lg')}
       className={cn(
-        'h-auto min-h-11 transition-[color,background-color,border-color,opacity] duration-150 ease-state-change motion-reduce:transition-none focus-visible:outline-primary disabled:opacity-50',
+        'h-auto min-h-11 transition-[color,background-color,border-color,opacity] duration-150 ease-state-change motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50',
         tone === 'icon' && 'size-11',
         styles[tone],
         className,
