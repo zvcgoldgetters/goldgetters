@@ -60,10 +60,66 @@ const eslintConfig = [
     },
   },
   {
-    files: [
-      'components/goldgetters/site/**/*.{js,jsx,ts,tsx}',
-      'components/goldgetters/sections/**/*.{js,jsx,ts,tsx}',
-    ],
+    files: ['lib/**/*.{ts,tsx,js,jsx}', 'components/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/*.test.*', '**/*.spec.*'],
+    settings: {
+      'import/resolver': { typescript: { project: './tsconfig.json' } },
+    },
+    rules: {
+      'import/no-restricted-paths': [
+        'error',
+        {
+          zones: [
+            {
+              target: './lib',
+              from: [
+                './components',
+                './features',
+                './app',
+                './payload',
+                './payload-types.ts',
+              ],
+              message: 'Keep lib independent of UI, features and Payload.',
+            },
+            {
+              target: './components',
+              from: ['./features', './app'],
+              message: 'Shared components cannot depend on features or routes.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['lib/**/*.{ts,tsx,js,jsx}'],
+    ignores: ['**/*.test.*', '**/*.spec.*'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'react',
+                'react/*',
+                'react-dom',
+                'react-dom/*',
+                'next',
+                'next/*',
+                'payload',
+                'payload/*',
+                '@payloadcms/*',
+              ],
+              message: 'Move framework integrations outside lib.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['components/goldgetters/site/**/*.{js,jsx,ts,tsx}'],
     rules: {
       'no-restricted-syntax': [
         'error',

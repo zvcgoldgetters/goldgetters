@@ -1,6 +1,6 @@
 import type { Metadata, MetadataRoute } from 'next';
-import { resolvePayloadServerUrl } from './env/server';
-import { nl } from './i18n/nl';
+import { getSiteUrl } from '@/lib/site-url';
+import { nl } from '@/lib/i18n/nl';
 
 const SITE_NAME = 'ZVC Goldgetters';
 const LOCALE = 'nl_BE';
@@ -40,10 +40,6 @@ export type SitemapNewsItem = {
   slug?: string | null;
   updatedAt?: string | null;
 };
-
-export function getSiteUrl(env: NodeJS.ProcessEnv = process.env): URL {
-  return new URL(resolvePayloadServerUrl(env));
-}
 
 export function buildDefaultMetadata(
   env: NodeJS.ProcessEnv = process.env,

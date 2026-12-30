@@ -1,12 +1,4 @@
-const EMPTY_ENV_VALUES = new Set(['', '""', "''", 'null', 'undefined']);
-
-function readEnvFrom(env: NodeJS.ProcessEnv, name: string): string | undefined {
-  const trimmed = env[name]?.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  return EMPTY_ENV_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed;
-}
+import { readEnvFrom, isTruthyEnvValue } from './values';
 
 function readEnv(name: string): string | undefined {
   return readEnvFrom(process.env, name);
@@ -84,11 +76,6 @@ function readEnvOrEmpty(name: string): string {
   return readEnv(name) ?? '';
 }
 
-function readEnvBool(name: string): boolean {
-  const value = readEnv(name)?.toLowerCase();
-  return value === '1' || value === 'true' || value === 'yes' || value === 'on';
-}
-
 export const serverEnv = {
   smtpHost: readEnvOrEmpty('SMTP_HOST'),
   smtpPort: Number.parseInt(readEnv('SMTP_PORT') ?? '587', 10),
@@ -106,7 +93,9 @@ export const serverEnv = {
   payloadSecret: readEnvOrEmpty('PAYLOAD_SECRET'),
   payloadAdminEmail: readEnvOrEmpty('PAYLOAD_ADMIN_EMAIL'),
   payloadAdminPassword: readEnvOrEmpty('PAYLOAD_ADMIN_PASSWORD'),
-  payloadAutoLoginEnabled: readEnvBool('PAYLOAD_AUTO_LOGIN_ENABLED'),
+  payloadAutoLoginEnabled: isTruthyEnvValue(
+    readEnv('PAYLOAD_AUTO_LOGIN_ENABLED'),
+  ),
   payloadCsrfOrigins: resolvePayloadCsrfOrigins(),
   payloadExplicitServerUrl: resolveExplicitPayloadServerUrl(),
   payloadServerUrl: resolvePayloadServerUrl(),

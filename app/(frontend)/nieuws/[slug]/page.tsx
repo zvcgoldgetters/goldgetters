@@ -6,7 +6,7 @@ import {
   listPublishedNewsSlugs,
 } from '@/features/news/data';
 import { NewsArticle } from '@/features/news/news-article';
-import { buildPageAlternates } from '@/lib/seo';
+import { buildPageAlternates } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 export const dynamicParams = true;

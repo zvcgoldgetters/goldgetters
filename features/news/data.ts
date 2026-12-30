@@ -7,7 +7,7 @@ import {
   estimateReadingTimeMinutes,
   plainTextFromRichText,
 } from '@/lib/content-formatting';
-import { normalizePublicImage } from '@/lib/media-formatting';
+import { normalizePublicImage } from '@/payload/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import { NEWS_CACHE_TAG } from '@/payload/collections/revalidation';
 

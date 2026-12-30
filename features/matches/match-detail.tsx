@@ -1,3 +1,6 @@
+import { getTeamInitials } from '@/lib/text-formatting';
+import { VenueAddressLine } from './venue-address-line';
+import { computeMatchOutcome, isGoldgettersTeam } from '@/lib/matches';
 import { formatDate } from '@/lib/date-formatting';
 import { MapPin } from 'lucide-react';
 import {
@@ -47,7 +50,6 @@ import {
 import {
   BodyText,
   DisplayTitle,
-  InlineActionLink,
   MatchOpponentLink,
   MonoText,
 } from '@/components/goldgetters/design/typography';
@@ -59,18 +61,13 @@ import {
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
-import {
-  buildOpponentStatsHref,
-  buildPublicTeamHref,
-  isGoldgettersTeam,
-} from '@/lib/statistics';
+import { buildOpponentStatsHref, buildPublicTeamHref } from '@/lib/statistics';
 import type { PublicMatchDetail, PublicMatchEvent } from './data';
 import { HeadToHeadTable } from './head-to-head-collapsible';
 import { MatchesBackLink } from './matches-back-link';
 import {
   formatMatchTeams,
   getNoScoreStatusLabel,
-  getTeamInitials,
   getVenueMapUrl,
 } from './matches-list-utils';
 
@@ -106,29 +103,6 @@ function describeMatchEvent(event: PublicMatchEvent): string {
     return `${baseLabel} (eigen doelpunt tegenstander)`;
   }
   return baseLabel;
-}
-
-function computeOutcome(match: PublicMatchDetail): 'W' | 'G' | 'V' | null {
-  if (match.homeScore === null || match.awayScore === null) {
-    return null;
-  }
-  if (match.homeScore === match.awayScore) {
-    return 'G';
-  }
-  const goldHome = isGoldgettersTeam(
-    match.homeTeamName,
-    match.homeTeamSlug ?? null,
-  );
-  const goldAway = isGoldgettersTeam(
-    match.awayTeamName,
-    match.awayTeamSlug ?? null,
-  );
-  if (!goldHome && !goldAway) {
-    return null;
-  }
-  const goldScored = goldHome ? match.homeScore : match.awayScore;
-  const oppScored = goldHome ? match.awayScore : match.homeScore;
-  return goldScored > oppScored ? 'W' : 'V';
 }
 
 function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
@@ -260,52 +234,12 @@ function buildTimelineEntries(
   ).entries;
 }
 
-function renderVenueAddress(address: string | null, mapHref: string | null) {
-  if (address && mapHref) {
-    return (
-      <InlineActionLink
-        href={mapHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <MapPin size={14} aria-hidden="true" />
-        {address}
-      </InlineActionLink>
-    );
-  }
-  if (address) {
-    return (
-      <BodyText size="detail" tone="muted">
-        {address}
-      </BodyText>
-    );
-  }
-  if (mapHref) {
-    return (
-      <InlineActionLink
-        href={mapHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <MapPin size={14} aria-hidden="true" />
-        Bekijk op kaart
-      </InlineActionLink>
-    );
-  }
-  return null;
-}
-
 function computeHeadToHeadStats(
   headToHead: NonNullable<PublicMatchDetail['headToHead']>,
 ) {
   return headToHead.reduce(
     (acc, item) => {
-      const result = computeOutcome({
-        ...item,
-        venue: null,
-        appearances: [],
-        events: [],
-      });
+      const result = computeMatchOutcome(item);
       return {
         played: acc.played + 1,
         wins: acc.wins + (result === 'W' ? 1 : 0),
@@ -477,7 +411,7 @@ function MatchVenueSection({
               <BodyText size="detail" tone="muted">
                 {venue.name}
               </BodyText>
-              {renderVenueAddress(venue.address, mapHref)}
+              <VenueAddressLine address={venue.address} mapHref={mapHref} />
             </GoldgettersToolbarGroup>
           </GoldgettersStack>
         </GoldgettersCardContent>
@@ -878,7 +812,7 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
     isHomeGoldgetters,
   );
   const heading = formatMatchTeams(match);
-  const outcome = computeOutcome(match);
+  const outcome = computeMatchOutcome(match);
   const formattedDate =
     formatDate(match.date, {
       dateStyle: 'medium',

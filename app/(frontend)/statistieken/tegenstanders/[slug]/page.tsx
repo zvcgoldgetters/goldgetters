@@ -5,7 +5,7 @@ import {
   findPublicOpponentSlugs,
 } from '@/features/statistics/data';
 import { OpponentDetailView } from '@/features/statistics/opponent-detail-view';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 

@@ -9,7 +9,7 @@ vi.mock('@/features/albums/data', () => ({
   findPublishedAlbums: findPublishedAlbumsMock,
 }));
 
-vi.mock('@/lib/seo', () => ({
+vi.mock('@/features/seo/metadata', () => ({
   buildPageMetadata: vi.fn(() => ({ title: 'Fotoalbums' })),
 }));
 

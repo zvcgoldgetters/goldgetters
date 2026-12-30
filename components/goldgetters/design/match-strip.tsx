@@ -1,12 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -16,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 export function MatchHeroStrip({
   className,
@@ -174,33 +167,6 @@ export function MatchListLoadingPlaceholder() {
   );
 }
 
-export function MatchTypeSelect({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly { value: string; label: string }[];
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="w-full sm:w-auto">
-        <SelectValue placeholder={label} />
-      </SelectTrigger>
-      <SelectContent position="popper">
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 export function MatchScoreboard({
   className,
   ...props
@@ -342,21 +308,6 @@ export function MatchTimelineItem({
   );
 }
 
-export function MatchPlayerChip({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-2.5 rounded-lg border border-brand-border bg-brand-surface p-1.5 font-medium [&_[aria-label^="Rugnummer"]]:ml-auto',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export function MatchPlayerChipLink({
   href,
   className,
@@ -367,21 +318,6 @@ export function MatchPlayerChipLink({
       href={href}
       className={cn(
         'flex items-center gap-2.5 rounded-lg border border-brand-border bg-brand-surface p-1.5 font-medium text-brand-ink transition-colors duration-150 ease-state-change hover:border-brand-accent/60 hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_[aria-label^="Rugnummer"]]:ml-auto',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export function MatchPlayerNumber({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) {
-  return (
-    <span
-      className={cn(
-        'ml-auto font-mono text-sm font-medium text-brand-gold-ink tabular-nums',
         className,
       )}
       {...props}
@@ -780,58 +716,6 @@ export function MatchCardDot({ tone }: { tone: 'yellow' | 'red' }) {
         'inline-block h-3 w-2 shrink-0 rounded-[2px]',
         tone === 'yellow' ? 'bg-ring' : 'bg-destructive',
       )}
-    />
-  );
-}
-
-export function MatchStatCard({
-  label,
-  value,
-  highlight,
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement> & {
-  label: string;
-  value: number | string;
-  highlight?: 'gold';
-}) {
-  return (
-    <div
-      className={cn(
-        'flex flex-col justify-between gap-1 rounded-xl border px-3.5 py-2.5',
-        highlight === 'gold'
-          ? 'border-brand-accent/40 bg-brand-gold-tint'
-          : 'border-brand-border bg-brand-surface',
-        className,
-      )}
-      {...props}
-    >
-      <span className="text-xs leading-tight text-brand-muted">{label}</span>
-      <span
-        className={cn(
-          'text-2xl font-bold leading-none tabular-nums',
-          highlight === 'gold'
-            ? 'text-brand-gold-tint-foreground'
-            : 'text-brand-ink',
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-export function MatchEmptyStateRow({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        'flex items-center gap-2 text-sm text-brand-muted',
-        className,
-      )}
-      {...props}
     />
   );
 }

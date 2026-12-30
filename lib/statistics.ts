@@ -1,3 +1,6 @@
+import { isGoldgettersTeam } from './matches';
+import { extractRelationId } from './value-normalization';
+
 export type MatchEventType = 'goal' | 'yellow-card' | 'red-card';
 export type OwnGoalSide = 'none' | 'goldgetters' | 'opponent';
 
@@ -341,15 +344,8 @@ export function deriveTeamTotals(
 }
 
 const resolveRelationId = (value: RelationInput): string | number | null => {
-  if (typeof value === 'string' || typeof value === 'number') {
-    return hasId(value) ? value : null;
-  }
-
-  if (typeof value === 'object' && value !== null && 'id' in value) {
-    return hasId(value.id) ? value.id : null;
-  }
-
-  return null;
+  const id = extractRelationId(value);
+  return hasId(id) ? id : null;
 };
 
 const extractMatchScope = (match: MatchRecordForStats): StatisticsScope => ({
@@ -538,21 +534,6 @@ export function classifyLeagueType(type: string | null): MatchCategory {
     return 'friendly';
   }
   return 'competition';
-}
-
-export function isGoldgettersTeam(
-  name: string | null,
-  slug: string | null,
-): boolean {
-  const normalizedSlug = slug?.trim().toLowerCase() ?? '';
-  if (
-    normalizedSlug === 'goldgetters' ||
-    normalizedSlug === 'zvc-goldgetters'
-  ) {
-    return true;
-  }
-  const normalizedName = name?.trim().toLowerCase() ?? '';
-  return normalizedName.includes('goldgetters');
 }
 
 export function buildOpponentStatsHref(opponent: {

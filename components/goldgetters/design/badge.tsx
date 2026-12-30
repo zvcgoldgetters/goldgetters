@@ -1,20 +1,30 @@
 import type React from 'react';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 type GoldgettersBadgeProps = React.ComponentProps<typeof Badge> & {
   tone?:
     'gold' | 'primary' | 'subtle' | 'neutral' | 'success' | 'danger' | 'muted';
 };
 
-const toneClasses = {
-  gold: 'bg-brand-gold-tint text-brand-gold-tint-foreground',
-  primary: 'bg-primary text-primary-foreground',
-  subtle: 'border border-border bg-brand-surface-subtle text-brand-copy',
-  neutral: 'bg-brand-surface-subtle text-brand-ink',
+const variants = {
+  gold: 'secondary',
+  primary: 'default',
+  subtle: 'outline',
+  neutral: 'secondary',
+  success: 'secondary',
+  danger: 'destructive',
+  muted: 'secondary',
+} as const;
+
+const tones = {
+  gold: 'bg-accent text-accent-foreground',
+  primary: '',
+  subtle: 'bg-muted text-muted-foreground',
+  neutral: '',
   success: 'bg-brand-success text-brand-success-foreground',
-  danger: 'bg-destructive text-destructive-foreground',
-  muted: 'bg-brand-surface-subtle text-brand-copy',
+  danger: '',
+  muted: 'text-muted-foreground',
 };
 
 export function GoldgettersBadge({
@@ -24,11 +34,8 @@ export function GoldgettersBadge({
 }: GoldgettersBadgeProps) {
   return (
     <Badge
-      className={cn(
-        'rounded-full px-3 py-1 text-xs font-medium tracking-[0.02em]',
-        toneClasses[tone],
-        className,
-      )}
+      variant={variants[tone]}
+      className={cn(tones[tone], className)}
       {...props}
     />
   );

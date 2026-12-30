@@ -2,7 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { Rss } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import {
   FacebookIcon,

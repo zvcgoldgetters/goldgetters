@@ -5,7 +5,7 @@ import { GoldgettersShell } from '@/components/goldgetters/layout/shell';
 import { GoldgettersHeader } from '@/components/goldgetters/site/header';
 import { GoldgettersFooter } from '@/components/goldgetters/design/footer';
 import { ServiceWorkerRegister } from '@/components/goldgetters/site/service-worker-register';
-import { buildDefaultMetadata } from '@/lib/seo';
+import { buildDefaultMetadata } from '@/features/seo/metadata';
 
 const sans = Alata({
   variable: '--font-alata',

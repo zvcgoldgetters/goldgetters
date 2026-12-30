@@ -1,6 +1,6 @@
 import { findPublicMatches } from '@/features/matches/data';
 import { buildMatchesIcalFeed } from '@/lib/ical';
-import { getSiteUrl } from '@/lib/seo';
+import { getSiteUrl } from '@/lib/site-url';
 
 export const revalidate = 3600;
 

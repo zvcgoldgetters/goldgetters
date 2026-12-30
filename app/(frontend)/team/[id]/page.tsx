@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { findPublicPlayerById } from '@/features/team/player-data';
 import { PlayerDetail } from '@/features/team/player-detail';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 

@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { SelectTrigger } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 export function GoldgettersSelectTrigger({
   className,

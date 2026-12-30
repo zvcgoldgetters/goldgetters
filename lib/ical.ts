@@ -1,4 +1,4 @@
-import type { MatchStatus } from '@/features/matches/data';
+import type { MatchStatus } from './matches';
 
 export const ICAL_TIMEZONE = 'Europe/Brussels';
 export const DEFAULT_MATCH_DURATION_MINUTES = 60;

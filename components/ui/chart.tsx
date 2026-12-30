@@ -18,7 +18,7 @@ import {
   type DefaultTooltipContentProps,
   type TooltipValueType,
 } from 'recharts';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 type ThemeName = 'light' | 'dark';
 

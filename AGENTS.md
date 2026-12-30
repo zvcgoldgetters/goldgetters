@@ -17,11 +17,11 @@ Goldgetters is a Next.js 16 application with a public frontend and an integrated
 - `app/(frontend)/` - public App Router routes, root frontend layout, global CSS, icons, loading/error/not-found states.
 - `app/(payload)/` - Payload admin integration and generated admin files.
 - `components/ui/` - shadcn-style UI primitives.
-- `components/goldgetters/` - project-specific design, layout, section, and site components.
+- `components/goldgetters/` - project-specific design, layout, and site components.
 - `components/` - legacy/shared components still used by routes.
 - `components/navigation/` - site navigation data.
 - `features/` - domain-vertical feature slices (for example `features/contact/` for contact form schema and mail/Turnstile integrations) owning feature views, Payload queries, schemas, and server actions.
-- `lib/` - pure TypeScript domain calculations, formatting, SEO, and shared infrastructure (`lib/env/` over direct `process.env` reads, `lib/i18n/` for localized copy).
+- `lib/` - pure TypeScript domain calculations, formatting, and shared infrastructure (`lib/env/` over direct `process.env` reads, `lib/i18n/` for localized copy).
 - `payload/collections/` - Payload collection definitions.
 - `migrations/` - Payload migrations.
 - `e2e/` - Playwright tests and page objects.
@@ -30,8 +30,8 @@ Goldgetters is a Next.js 16 application with a public frontend and an integrated
 
 - `app/` stays thin: route entrypoints (`page.tsx`, `loading.tsx`), layouts, and metadata compose `features/`, `components/`, and `lib/` without embedding business math or raw query logic.
 - `features/<domain>/` owns domain-specific views, Payload queries, schemas, and server actions; it may import from `components/` and `lib/`.
-- `components/` stays domain-agnostic and reusable across features (`components/ui/` for stock shadcn primitives; `components/goldgetters/` for branded design, layout, section, and site components); do not import `features/` into `components/`.
-- `lib/` stays React-free and UI-free (no JSX, React components, or Tailwind/UI imports) so pure domain logic, formatting, and shared helpers can be tested independently.
+- `components/` stays domain-agnostic and reusable across features (`components/ui/` for stock shadcn primitives; `components/goldgetters/` for branded design, layout, and site components); do not import `features/` into `components/`.
+- `lib/` stays React-free and UI-free (no JSX, React, Next, Payload, feature, or Tailwind/UI imports) so pure domain logic, formatting, and shared helpers can be tested independently. Put framework adapters in their owning feature or integration. Imports between features are allowed. ESLint enforces the main directory boundaries.
 
 ## Setup
 
@@ -99,7 +99,7 @@ empty local database, and let `npm run dev` push the current schema.
 - Use TypeScript and keep `strict` compatibility.
 - Prefer Server Components in `app/(frontend)` routes; add Client Component boundaries only for state, effects, browser APIs, or event handlers.
 - Reuse existing component primitives from `components/ui/` and `components/goldgetters/` before introducing new patterns.
-- For shadcn-style additions, follow `components.json`: `new-york` style, RSC enabled, TypeScript, lucide icons, and aliases under `@/components`, `@/components/ui`, and `@/lib`.
+- For shadcn-style additions, follow `components.json`: `new-york` style, RSC enabled, TypeScript, lucide icons, and aliases under `@/components`, `@/components/ui`, and `@/components/ui/utils` for class merging.
 - Tailwind CSS 4 is wired through PostCSS; global styles live at `app/(frontend)/globals.css`.
 - Use `lib/env/server.ts` and `lib/env/client.ts` for environment access.
 - Keep code and prose ASCII unless the touched file already uses non-ASCII content for a reason.
@@ -108,8 +108,14 @@ empty local database, and let `npm run dev` push the current schema.
 
 ## UI and Styling
 
+Use atomic design principles for composition while keeping the existing
+directories. Prefer shadcn primitives and their standard variants. Define shared
+colors, borders, radii and shadows through semantic theme tokens in
+`app/(frontend)/globals.css`. Keep custom classes for layout, responsive
+behavior and distinctive visuals that the theme cannot express.
+
 - Keep `components/ui/*` as standard shadcn/ui primitives. Their internal primitive classes are fine; do not add Goldgetters-specific brand overrides or variants there.
-- Keep Goldgetters-specific styling, variants, `className`, and inline `style` props in `components/goldgetters/design/*`. Put structural layout wrappers in `design/*` or `layout/*`, rather than adding ad-hoc overrides. ESLint rejects JSX `className` and `style` props in `components/goldgetters/site/*` and `sections/*`; those components should compose design and layout components.
+- Keep Goldgetters-specific styling, variants, `className`, and inline `style` props in `components/goldgetters/design/*`. Put structural layout wrappers in `design/*` or `layout/*`, rather than adding ad-hoc overrides. ESLint rejects JSX `className` and `style` props in `components/goldgetters/site/*`; those components should compose design and layout components. Feature-specific sections belong in their owning feature.
 
 ## Payload and Admin Notes
 
@@ -187,3 +193,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

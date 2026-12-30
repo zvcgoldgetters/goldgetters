@@ -1,4 +1,5 @@
-import type { MatchStatus, PublicMatchSummary } from './data';
+import { computeMatchOutcome, type MatchStatus } from '@/lib/matches';
+import type { PublicMatchSummary } from './data';
 
 export type MatchTypeCategory = 'Competitie' | 'Beker' | 'Vriendschappelijk';
 
@@ -30,21 +31,6 @@ export function formatMatchTeams(match: PublicMatchSummary): string {
   return match.title;
 }
 
-export function isGoldgettersTeam(name: string | null): boolean {
-  return name !== null && name.toLowerCase().includes('goldgetters');
-}
-
-export function getTeamInitials(name: string | null): string {
-  if (!name) {
-    return '?';
-  }
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) {
-    return `${words[0]?.[0] ?? ''}${words[1]?.[0] ?? ''}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-}
-
 export function classifyMatchType(
   match: PublicMatchSummary,
 ): MatchTypeCategory {
@@ -74,23 +60,14 @@ export function isTrainingOrPlaceholder(match: PublicMatchSummary): boolean {
   );
 }
 
-export function computeOutcome(
-  match: PublicMatchSummary,
-): 'W' | 'G' | 'V' | null {
-  if (match.homeScore === null || match.awayScore === null) {
-    return null;
-  }
-  if (match.homeScore === match.awayScore) {
-    return 'G';
-  }
-  const goldHome = isGoldgettersTeam(match.homeTeamName);
-  const goldAway = isGoldgettersTeam(match.awayTeamName);
-  if (!goldHome && !goldAway) {
-    return null;
-  }
-  const goldScored = goldHome ? match.homeScore : match.awayScore;
-  const oppScored = goldHome ? match.awayScore : match.homeScore;
-  return goldScored > oppScored ? 'W' : 'V';
+export function computeOutcome(match: PublicMatchSummary) {
+  const { homeScore, awayScore, homeTeamName, awayTeamName } = match;
+  return computeMatchOutcome({
+    homeScore,
+    awayScore,
+    homeTeamName,
+    awayTeamName,
+  });
 }
 
 export function getMatchTypeTone(

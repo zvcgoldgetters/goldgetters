@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { findPublicSeasonParams } from '@/features/statistics/data';
 import { StatisticsPage } from '@/features/statistics/statistics-page';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const dynamicParams = true;
 export const revalidate = 3600;

@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { buildSitemapEntries } from '@/lib/seo';
+import { buildSitemapEntries } from '@/features/seo/metadata';
 
 export const dynamic = 'force-dynamic';
 

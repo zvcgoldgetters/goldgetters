@@ -19,7 +19,8 @@ import {
 import { Table, TableBody, TableHeader } from '@/components/ui/table';
 import { formatDate } from '@/lib/date-formatting';
 import type { PublicMatchSummary } from './data';
-import { isGoldgettersTeam, type computeOutcome } from './matches-list-utils';
+import { isGoldgettersTeam } from '@/lib/matches';
+import type { computeOutcome } from './matches-list-utils';
 
 type MatchHistoryRowData = Pick<
   PublicMatchSummary,

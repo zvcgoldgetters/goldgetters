@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
 import { formatDate } from '@/lib/date-formatting';
-import { getInitials } from '@/lib/text-formatting';
+import { getInitials, getTeamInitials } from '@/lib/text-formatting';
 import {
   GoldgettersBadge,
   MatchResultBadge,
@@ -42,10 +42,7 @@ import {
   MonoText,
   SectionLabel,
 } from '@/components/goldgetters/design/typography';
-import {
-  getTeamInitials,
-  isGoldgettersTeam,
-} from '@/features/matches/matches-list-utils';
+import { isGoldgettersTeam } from '@/lib/matches';
 import type { PublicMatchSummary } from '@/features/matches/data';
 import type { HomePageData } from './home-selectors';
 

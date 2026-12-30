@@ -1,5 +1,9 @@
+import {
+  extractRelationId,
+  toNonEmptyStringOrNull,
+} from '@/lib/value-normalization';
 import { unstable_cache } from 'next/cache';
-import { normalizePublicImage } from '@/lib/media-formatting';
+import { normalizePublicImage } from '@/payload/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import {
   computeGoalMinuteBuckets,
@@ -18,14 +22,12 @@ import config from '@/payload.config';
 import { STATISTICS_CACHE_TAG } from '@/payload/collections/revalidation';
 import { getPayload, type Payload, type Where } from 'payload';
 import {
-  extractRelationId,
   mapEnrichedMatches,
   mapGoldgettersTeamIds,
   mapLeagueMetaById,
   mapPlayerMetaById,
   mapSeasonOptions,
   mapVenueMetaById,
-  toNonEmptyStringOrNull,
 } from './mappers';
 import {
   computeOpponentHeadToHead,

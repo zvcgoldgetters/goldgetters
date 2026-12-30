@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { TeamPage } from '@/features/team/team-page';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 

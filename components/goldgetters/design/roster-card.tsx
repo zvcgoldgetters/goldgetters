@@ -1,6 +1,6 @@
 import type { HTMLAttributes, ReactNode } from 'react';
 import Link from 'next/link';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { MediaFrame, type MediaFrameVariant } from './media-frame';
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { TableRow } from '@/components/ui/table';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { WideDataTable } from './data-table';
 
 const PLAYER_MATCH_COLUMN_WIDTHS = [

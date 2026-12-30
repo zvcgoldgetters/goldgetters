@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { NewsList } from '@/features/news/news-list';
 import { listPublishedNews } from '@/features/news/list-data';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Nieuws',

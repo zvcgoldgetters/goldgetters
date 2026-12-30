@@ -1,18 +1,20 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 export function GoldgettersToolbar({
   children,
-  className,
+  divider,
 }: {
   children: React.ReactNode;
-  className?: string;
+  divider?: 'sm' | 'md';
 }) {
   return (
     <div
       className={cn(
         'flex flex-wrap items-center justify-between gap-4',
-        className,
+        divider && 'border-t border-border',
+        divider === 'sm' && 'pt-3',
+        divider === 'md' && 'pt-4',
       )}
     >
       {children}
@@ -34,28 +36,6 @@ export function GoldgettersCenteredRow({
   children: React.ReactNode;
 }) {
   return <div className="mt-3 flex justify-center">{children}</div>;
-}
-
-export function GoldgettersResultCell({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-end gap-2 tabular-nums">
-      {children}
-    </div>
-  );
-}
-
-export function GoldgettersSpreadRow({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-2">{children}</div>
-  );
 }
 
 export function GoldgettersAnchorNav({

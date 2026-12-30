@@ -608,7 +608,6 @@ export function ContactForm() {
               </BodyText>
               <ContactSubmitButton
                 type="submit"
-                disabled={isSubmitting}
                 aria-disabled={isSubmitting || submitStatus === 'success'}
                 size="lg"
               >

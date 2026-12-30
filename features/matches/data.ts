@@ -1,18 +1,17 @@
 import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
-import { isGoldgettersTeam } from '@/lib/statistics';
+import { isGoldgettersTeam, type MatchStatus } from '@/lib/matches';
 import { withTransientRetry } from '@/lib/retry';
-import { normalizePublicImage } from '@/lib/media-formatting';
+import { normalizePublicImage } from '@/payload/media-formatting';
 import { MATCHES_CACHE_TAG } from '@/payload/collections/revalidation';
 import type { Match } from '@/payload-types';
 import {
   extractRelationId,
+  normalizeLookupId,
   toFiniteNumberOrNull,
   toNonEmptyStringOrNull,
   toSafeHttpUrl,
 } from '@/lib/value-normalization';
-
-export type MatchStatus = 'scheduled' | 'played' | 'postponed' | 'cancelled';
 
 export type PublicVenue = {
   name: string;
@@ -434,18 +433,6 @@ export async function findPublicMatches(
   return payload !== undefined
     ? findPublicMatchesDirect(payload)
     : getCachedPublicMatches();
-}
-
-export function normalizeLookupId(rawId: string | number): number | null {
-  if (typeof rawId === 'number') {
-    return Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null;
-  }
-  const trimmed = rawId.trim();
-  if (!/^[1-9]\d*$/.test(trimmed)) {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
 function mapPublicVenue(

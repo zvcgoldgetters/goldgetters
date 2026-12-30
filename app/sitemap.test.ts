@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PUBLIC_STATIC_ROUTES } from '@/lib/seo';
+import { PUBLIC_STATIC_ROUTES } from '@/features/seo/metadata';
 import sitemap from './sitemap';
 
 describe('app/sitemap.ts', () => {

@@ -17,7 +17,7 @@ import {
   type MedalRank,
   type SortDirection,
 } from '@/lib/statistics-presentation';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { MediaFrame } from './media-frame';
 import { MonoText } from './typography';
 
@@ -391,10 +391,6 @@ export function RightAlignedCell({
   return <TableCell className={cn('text-right', className)} {...props} />;
 }
 
-export function TableCellStack({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-w-48 flex-col gap-1">{children}</div>;
-}
-
 export function TablePrimaryLink({
   className,
   ...props
@@ -423,10 +419,6 @@ export function TableFixtureLink({
       {...props}
     />
   );
-}
-
-export function TableCellMeta({ children }: { children: React.ReactNode }) {
-  return <span className="text-xs text-muted-foreground">{children}</span>;
 }
 
 export function CompactTableFrame({ children }: { children: React.ReactNode }) {
@@ -655,47 +647,6 @@ export function MatchHistoryTeamText({
   );
 }
 
-export function MatchHistoryTeamLink({
-  href,
-  children,
-  isGoldgetters = false,
-}: {
-  href: string;
-  children: React.ReactNode;
-  isGoldgetters?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={cn(
-        'inline-block max-w-full underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change hover:decoration-current motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-        isGoldgetters
-          ? 'text-brand-gold-ink hover:opacity-85'
-          : 'text-brand-ink hover:text-brand-gold-ink',
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
-export function MatchHistoryMatchLink({
-  href,
-  children,
-}: {
-  href: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      className="text-brand-ink underline-offset-4 transition-colors duration-150 ease-state-change hover:underline motion-reduce:transition-none focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-    >
-      {children}
-    </Link>
-  );
-}
-
 export function MatchHistoryTeamSeparator() {
   return <span className="font-normal text-brand-muted"> – </span>;
 }
@@ -738,26 +689,6 @@ export function MatchHistoryScore({ children }: { children: React.ReactNode }) {
     <span className="inline-flex min-w-12 items-center justify-end font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink">
       {children}
     </span>
-  );
-}
-
-export function MatchHistoryScoreLink({
-  href,
-  ariaLabel,
-  children,
-}: {
-  href: string;
-  ariaLabel: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-label={ariaLabel}
-      className="inline-flex min-w-12 items-center justify-end rounded-sm font-mono text-sm font-semibold tracking-[-0.02em] tabular-nums whitespace-nowrap text-brand-ink underline underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-    >
-      {children}
-    </Link>
   );
 }
 

@@ -1,6 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { NEWS_RSS_FEED_PATH, NEWS_RSS_FEED_TITLE } from '@/lib/seo';
+import {
+  NEWS_RSS_FEED_PATH,
+  NEWS_RSS_FEED_TITLE,
+} from '@/features/seo/metadata';
 
 vi.mock('@/features/news/data', () => ({
   findPublishedNewsBySlug: vi.fn((slug: string) =>
