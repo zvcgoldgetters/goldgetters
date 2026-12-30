@@ -36,6 +36,7 @@ const GREEN_LUMINANCE_WEIGHT = 0.7152;
 const BLUE_LUMINANCE_WEIGHT = 0.0722;
 const LUMINANCE_OFFSET = 0.05;
 const REQUIRED_CONTRAST = 4.5;
+const REQUIRED_FOCUS_CONTRAST = 3;
 const COLOR_SAMPLES_PER_SEGMENT = 100;
 
 function parseHexColor(hex: string): [number, number, number] {
@@ -340,6 +341,58 @@ describe('GoldgettersButton accessibility', () => {
     expect(button.className).toContain('h-auto');
     expect(button.className).toContain('p-0');
     expect(button.className).toContain('focus-visible:outline-primary');
+  });
+
+  it('provides an opaque offset focus outline for every button tone', () => {
+    const tones = [
+      'brand',
+      'primary',
+      'gold',
+      'control',
+      'secondary',
+      'icon',
+      'photo',
+    ] as const;
+
+    tones.forEach((tone) => {
+      const { unmount } = render(
+        <GoldgettersButton tone={tone}>{tone}</GoldgettersButton>,
+      );
+
+      const classes = screen.getByRole('button', { name: tone }).className;
+      expect(classes).toContain('focus-visible:outline-2');
+      expect(classes).toContain('focus-visible:outline-solid');
+      expect(classes).toContain('focus-visible:outline-offset-2');
+      expect(classes).toContain('focus-visible:outline-primary');
+      unmount();
+    });
+  });
+
+  it('uses opaque focus colors with at least 3:1 contrast in both themes', () => {
+    const themes = [
+      css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1],
+      css.match(/\.dark\s*\{([\s\S]*?)\n\}/)?.[1],
+    ];
+
+    themes.forEach((theme) => {
+      expect(theme).toBeDefined();
+      if (!theme) {
+        return;
+      }
+
+      const focusColor = theme.match(/--primary:\s*(#[\da-f]{6})/i)?.[1];
+      const surfaceColor = theme.match(/--background:\s*(#[\da-f]{6})/i)?.[1];
+
+      expect(focusColor).toBeDefined();
+      expect(surfaceColor).toBeDefined();
+      if (!focusColor || !surfaceColor) {
+        return;
+      }
+
+      expect(contrastRatio(focusColor, surfaceColor)).toBeGreaterThanOrEqual(
+        REQUIRED_FOCUS_CONTRAST,
+      );
+    });
   });
 
   it('meets 44px mobile touch target sizing across action and icon tones', () => {
