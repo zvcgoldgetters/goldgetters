@@ -163,6 +163,12 @@ describe('TeamRoster', () => {
     expect(within(reserveRegion).queryByText('Licentie')).toBeNull();
     expect(within(reserveRegion).getByText('Reserve Keeper')).toBeTruthy();
     expect(within(reserveRegion).getByText('Reserve Veld')).toBeTruthy();
+    const reservePlayerLink = within(reserveRegion).getByRole('link', {
+      name: 'Reserve Keeper',
+    });
+    expect(reservePlayerLink.getAttribute('href')).toBe('/team/20');
+    expect(reservePlayerLink.className).toContain('after:inset-0');
+    expect(reservePlayerLink.closest('tr')?.className).toContain('relative');
     expect(
       within(reserveRegion).getByRole('progressbar', {
         name: 'Reserve Keeper: 6 jaar lid sinds 2020',

@@ -13,7 +13,9 @@ import {
   ReserveDesktopPositionHead,
   ReserveMobilePosition,
   ReservePlayerCell,
+  ReservePlayerRow,
   ReserveTenureCell,
+  RosterCardPlayerLink,
   TenureProgressBar,
 } from '@/components/goldgetters/design/roster-card';
 import {
@@ -120,7 +122,7 @@ export function ReserveTable({
                     currentYear,
                   );
                   return (
-                    <TableRow key={String(player.id)}>
+                    <ReservePlayerRow key={String(player.id)}>
                       <ReservePlayerCell>
                         <GoldgettersGrid
                           columns="leadingAuto"
@@ -134,7 +136,14 @@ export function ReserveTable({
                             variant="avatar"
                           />
                           <div>
-                            <BodyText size="detail">{player.name}</BodyText>
+                            <BodyText size="detail">
+                              <RosterCardPlayerLink
+                                href={`/team/${player.id}`}
+                                stretched
+                              >
+                                {player.name}
+                              </RosterCardPlayerLink>
+                            </BodyText>
                             {positionLabel ? (
                               <ReserveMobilePosition>
                                 {positionLabel}
@@ -168,7 +177,7 @@ export function ReserveTable({
                           </BodyText>
                         )}
                       </ReserveTenureCell>
-                    </TableRow>
+                    </ReservePlayerRow>
                   );
                 })}
               </TableBody>

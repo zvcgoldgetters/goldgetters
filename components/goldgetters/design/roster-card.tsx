@@ -1,7 +1,30 @@
 import type { HTMLAttributes, ReactNode } from 'react';
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
-import { TableCell, TableHead } from '@/components/ui/table';
+import { TableCell, TableHead, TableRow } from '@/components/ui/table';
 import { MediaFrame, type MediaFrameVariant } from './media-frame';
+
+export function RosterCardPlayerLink({
+  href,
+  stretched = false,
+  children,
+}: {
+  href: string;
+  stretched?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'rounded-sm text-inherit underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:underline motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        stretched && 'after:absolute after:inset-0 after:content-[""]',
+      )}
+    >
+      {children}
+    </Link>
+  );
+}
 
 export function RosterPortraitFrame({
   fallbackLabel,
@@ -140,6 +163,10 @@ export function ReservePlayerCell({ children }: { children: ReactNode }) {
       {children}
     </TableCell>
   );
+}
+
+export function ReservePlayerRow({ children }: { children: ReactNode }) {
+  return <TableRow className="relative">{children}</TableRow>;
 }
 
 export function ReserveMobilePosition({ children }: { children: ReactNode }) {

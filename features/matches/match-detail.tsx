@@ -21,7 +21,7 @@ import {
   MatchMetaVenueLink,
   MatchOutcomeBar,
   MatchOutcomeLegend,
-  MatchPlayerChip,
+  MatchPlayerChipLink,
   MatchScoreboard,
   MatchScoreboardCenter,
   MatchScoreboardScore,
@@ -81,6 +81,7 @@ const EVENT_TYPE_LABELS: Record<PublicMatchEvent['eventType'], string> = {
 };
 
 type ScorerStat = {
+  playerId: string | null;
   name: string;
   goals: number;
   assists: number;
@@ -132,7 +133,7 @@ function computeOutcome(match: PublicMatchDetail): 'W' | 'G' | 'V' | null {
 
 function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
   const countsByName = events.reduce<
-    Record<string, { goals: number; assists: number }>
+    Record<string, { playerId: string | null; goals: number; assists: number }>
   >((acc, event) => {
     if (event.eventType !== 'goal' || event.ownGoal === 'goldgetters') {
       return acc;
@@ -141,6 +142,7 @@ function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
       ? {
           ...acc,
           [event.playerName]: {
+            playerId: acc[event.playerName]?.playerId ?? event.playerId ?? null,
             goals: (acc[event.playerName]?.goals ?? 0) + 1,
             assists: acc[event.playerName]?.assists ?? 0,
           },
@@ -152,6 +154,10 @@ function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
     return {
       ...withGoal,
       [event.assistPlayerName]: {
+        playerId:
+          withGoal[event.assistPlayerName]?.playerId ??
+          event.assistPlayerId ??
+          null,
         goals: withGoal[event.assistPlayerName]?.goals ?? 0,
         assists: (withGoal[event.assistPlayerName]?.assists ?? 0) + 1,
       },
@@ -160,6 +166,7 @@ function buildTopScorers(events: PublicMatchEvent[]): ScorerStat[] {
 
   return Object.entries(countsByName)
     .map(([name, counts]) => ({
+      playerId: counts.playerId,
       name,
       goals: counts.goals,
       assists: counts.assists,
@@ -546,7 +553,10 @@ function MatchAppearancesSection({
           ) : (
             <GoldgettersGrid columns="twoSm" gap="sm">
               {sortAppearances(appearances).map((player) => (
-                <MatchPlayerChip key={String(player.id)}>
+                <MatchPlayerChipLink
+                  key={String(player.id)}
+                  href={`/team/${player.id}`}
+                >
                   <MediaFrame
                     variant="avatar"
                     image={player.image ?? null}
@@ -556,7 +566,7 @@ function MatchAppearancesSection({
                   {player.shirtNumber !== null ? (
                     <ShirtNumberBadge number={player.shirtNumber} />
                   ) : null}
-                </MatchPlayerChip>
+                </MatchPlayerChipLink>
               ))}
             </GoldgettersGrid>
           )}
@@ -695,7 +705,15 @@ function MatchTimelineSection({
             runningScore={entry.runningScore}
             avatar={getTimelineAvatar(entry, playerImageByName)}
             label={entry.label}
+            labelHref={
+              entry.event.playerId ? `/team/${entry.event.playerId}` : null
+            }
             sublabel={entry.sublabel}
+            sublabelHref={
+              entry.event.eventType === 'goal' && entry.event.assistPlayerId
+                ? `/team/${entry.event.assistPlayerId}`
+                : null
+            }
             cardTone={entry.cardTone}
           />
         ))}
@@ -712,7 +730,15 @@ function MatchTimelineSection({
             runningScore={entry.runningScore}
             avatar={getTimelineAvatar(entry, playerImageByName)}
             label={entry.label}
+            labelHref={
+              entry.event.playerId ? `/team/${entry.event.playerId}` : null
+            }
             sublabel={entry.sublabel}
+            sublabelHref={
+              entry.event.eventType === 'goal' && entry.event.assistPlayerId
+                ? `/team/${entry.event.assistPlayerId}`
+                : null
+            }
             cardTone={entry.cardTone}
           />
         ))}
@@ -1041,6 +1067,9 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
                       <MatchTopScorersTable
                         rows={topScorers.map((scorer) => ({
                           name: scorer.name,
+                          href: scorer.playerId
+                            ? `/team/${scorer.playerId}`
+                            : null,
                           avatar: (
                             <MediaFrame
                               variant="avatar"

@@ -357,6 +357,23 @@ export function MatchPlayerChip({
   );
 }
 
+export function MatchPlayerChipLink({
+  href,
+  className,
+  ...props
+}: React.ComponentProps<typeof Link>) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        'flex items-center gap-2.5 rounded-lg border border-brand-border bg-brand-surface p-1.5 font-medium text-brand-ink transition-colors duration-150 ease-state-change hover:border-brand-accent/60 hover:text-brand-gold-ink motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_[aria-label^="Rugnummer"]]:ml-auto',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export function MatchPlayerNumber({
   className,
   ...props
@@ -622,7 +639,9 @@ export function MatchCenteredTimelineRow({
   runningScore,
   avatar,
   label,
+  labelHref,
   sublabel,
+  sublabelHref,
   cardTone,
   className,
   ...props
@@ -632,9 +651,54 @@ export function MatchCenteredTimelineRow({
   runningScore?: string | null;
   avatar?: React.ReactNode;
   label: string;
+  labelHref?: string | null;
   sublabel?: string | null;
+  sublabelHref?: string | null;
   cardTone?: 'yellow' | 'red' | null;
 }) {
+  const labelNode = labelHref ? (
+    <Link
+      href={labelHref}
+      className="max-w-full truncate rounded-sm font-medium leading-tight text-brand-ink underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:underline motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      title={label}
+    >
+      {label}
+    </Link>
+  ) : (
+    <span
+      className="max-w-full truncate font-medium leading-tight text-brand-ink"
+      title={label}
+    >
+      {label}
+    </span>
+  );
+
+  const renderSublabel = () => {
+    if (!sublabel) {
+      return null;
+    }
+    if (sublabelHref) {
+      return (
+        <Link
+          href={sublabelHref}
+          className="max-w-full truncate rounded-sm text-xs leading-tight text-brand-copy/80 underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:underline motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          title={sublabel}
+        >
+          {sublabel}
+        </Link>
+      );
+    }
+    return (
+      <span
+        className="max-w-full truncate text-xs leading-tight text-brand-copy/80"
+        title={sublabel}
+      >
+        {sublabel}
+      </span>
+    );
+  };
+  const sublabelNode = renderSublabel();
+
   const pill = (
     <div
       className={cn(
@@ -657,20 +721,8 @@ export function MatchCenteredTimelineRow({
           side === 'left' ? 'items-end text-right' : 'items-start text-left',
         )}
       >
-        <span
-          className="max-w-full truncate font-medium leading-tight text-brand-ink"
-          title={label}
-        >
-          {label}
-        </span>
-        {sublabel ? (
-          <span
-            className="max-w-full truncate text-xs leading-tight text-brand-copy/80"
-            title={sublabel}
-          >
-            {sublabel}
-          </span>
-        ) : null}
+        {labelNode}
+        {sublabelNode}
       </div>
     </div>
   );
@@ -791,6 +843,7 @@ export function MatchTopScorersTable({
 }: {
   rows: {
     name: string;
+    href?: string | null;
     avatar: React.ReactNode;
     goals: number;
     assists: number;
@@ -817,7 +870,16 @@ export function MatchTopScorersTable({
                 <span className="inline-flex shrink-0 [&>*]:size-7">
                   {row.avatar}
                 </span>
-                <span className="font-medium text-brand-ink">{row.name}</span>
+                {row.href ? (
+                  <Link
+                    href={row.href}
+                    className="rounded-sm font-medium text-brand-ink underline-offset-4 transition-colors duration-150 ease-state-change hover:text-brand-gold-ink hover:underline motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {row.name}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-brand-ink">{row.name}</span>
+                )}
               </div>
             </TableCell>
             <TableCell

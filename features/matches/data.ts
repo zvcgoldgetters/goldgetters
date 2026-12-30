@@ -62,8 +62,10 @@ export type PublicMatchEvent = {
   eventType: 'goal' | 'yellow-card' | 'red-card';
   ownGoal: 'none' | 'goldgetters' | 'opponent';
   minute: number | null;
+  playerId?: string | null;
   playerName: string | null;
   playerImage?: { src: string; alt: string } | null;
+  assistPlayerId?: string | null;
   assistPlayerName: string | null;
 };
 
@@ -491,8 +493,10 @@ function mapPublicMatchEvents(
       eventType: eventRecord.eventType,
       ownGoal: eventRecord.ownGoal,
       minute: toFiniteNumberOrNull(eventRecord.minute),
+      playerId: player ? String(player.id) : null,
       playerName: player?.name ?? null,
       playerImage: player?.image ?? null,
+      assistPlayerId: assistPlayer ? String(assistPlayer.id) : null,
       assistPlayerName: assistPlayer?.name ?? null,
     };
   });

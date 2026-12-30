@@ -246,6 +246,7 @@ export function NumericHeatCell({
   isZero = false,
   zeroTone = 'faded',
   medal,
+  title,
 }: {
   children: React.ReactNode;
   ratio?: number;
@@ -253,6 +254,7 @@ export function NumericHeatCell({
   isZero?: boolean;
   zeroTone?: ZeroCellTone;
   medal?: MedalRank;
+  title?: string;
 }) {
   const clampedRatio = ratio !== undefined ? clampRatio(ratio) : undefined;
   const { cellClass, textClass, heatmapBg } = getNumericCellPresentation({
@@ -265,6 +267,7 @@ export function NumericHeatCell({
 
   return (
     <TableCell
+      title={title}
       style={
         heatmapBg !== undefined
           ? ({ '--heatmap-bg': heatmapBg } as React.CSSProperties)
