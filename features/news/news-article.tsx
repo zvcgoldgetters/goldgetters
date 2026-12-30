@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { formatDate } from '@/lib/date-formatting';
 import {
   GoldgettersCard,
@@ -8,7 +8,6 @@ import {
 import { CopyLinkButton } from '@/components/goldgetters/design/copy-link-button';
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
-  BackLink,
   BodyText,
   DisplayTitle,
   EditorialDivider,
@@ -17,6 +16,7 @@ import {
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import {
@@ -42,14 +42,11 @@ export function NewsArticle({
           <article>
             <GoldgettersStack gap="xl">
               <GoldgettersStack gap="md">
-                <div>
-                  <BackLink asChild>
-                    <Link href="/nieuws">
-                      <ArrowLeft size={16} aria-hidden="true" />
-                      Terug naar nieuwsoverzicht
-                    </Link>
-                  </BackLink>
-                </div>
+                <GoldgettersBreadcrumb
+                  parentHref="/nieuws"
+                  parentLabel="Nieuws & Verslagen."
+                  currentLabel={article.title}
+                />
 
                 <DisplayTitle asChild size="intro">
                   <h1>{article.title}</h1>

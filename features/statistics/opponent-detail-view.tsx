@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -19,14 +18,7 @@ import { GoldgettersContainer } from '@/components/goldgetters/layout/container'
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { MatchHistoryTable } from '@/features/matches/match-history-table';
 import { formatOpponentLastMatchDate } from '@/lib/statistics-presentation';
 import type { PublicOpponentDetail } from './data';
@@ -62,21 +54,11 @@ export function OpponentDetailView({
       <GoldgettersContainer spacing="sm">
         <GoldgettersStack gap="xl">
           <GoldgettersStack gap="md">
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem>
-                  <BreadcrumbLink asChild>
-                    <Link href="/statistieken/all#tegenstanders">
-                      Statistieken
-                    </Link>
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-                <BreadcrumbItem>
-                  <BreadcrumbPage>{opponent.name}</BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
+            <GoldgettersBreadcrumb
+              parentHref="/statistieken/all#tegenstanders"
+              parentLabel="Statistieken"
+              currentLabel={opponent.name}
+            />
             <GoldgettersStack gap="sm">
               <SectionLabel>Tegenstander</SectionLabel>
               <DisplayTitle asChild size="intro">

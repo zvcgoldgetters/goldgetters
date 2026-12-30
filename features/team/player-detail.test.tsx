@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PlayerDetail } from './player-detail';
 import type { PublicPlayerDetailData } from './player-data';
@@ -169,11 +169,15 @@ describe('PlayerDetail', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Robin Test' }),
     ).toBeTruthy();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
     expect(
-      screen
-        .getByRole('link', { name: /Terug naar team/i })
+      within(breadcrumb)
+        .getByRole('link', { name: 'Team' })
         .getAttribute('href'),
     ).toBe('/team');
+    expect(
+      within(breadcrumb).getByText('Robin Test').getAttribute('aria-current'),
+    ).toBe('page');
     expect(screen.queryByText(/licenseStatus/i)).toBeNull();
     expect(screen.queryByText(/Leeftijd/i)).toBeNull();
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
@@ -332,7 +336,9 @@ describe('PlayerDetail', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Robin Test' }),
     ).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Terug naar team/i })).toBeTruthy();
+    expect(
+      screen.getByRole('navigation', { name: 'Navigatiepad' }),
+    ).toBeTruthy();
 
     expect(screen.getByRole('tab', { name: 'Competitie' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Vriendschappelijk' }));

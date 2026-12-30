@@ -455,6 +455,17 @@ describe('MatchDetail', () => {
         level: 1,
       }),
     ).toBeTruthy();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
+    expect(
+      within(breadcrumb)
+        .getByRole('link', { name: 'Wedstrijden' })
+        .getAttribute('href'),
+    ).toBe('/wedstrijden?seizoen=unknown');
+    expect(
+      within(breadcrumb)
+        .getByText('ZVC Goldgetters - FC Tegenstander')
+        .getAttribute('aria-current'),
+    ).toBe('page');
     expect(screen.getAllByText('4 – 2').length).toBeGreaterThan(0);
     expect(screen.queryByText('Eindstand')).toBeNull();
     expect(

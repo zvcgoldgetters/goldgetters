@@ -183,6 +183,15 @@ describe('OpponentDetailView', () => {
         'Er zijn nog geen gespeelde wedstrijden tegen Fixture FC.',
       ),
     ).toBeTruthy();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
+    expect(
+      within(breadcrumb)
+        .getByRole('link', { name: 'Statistieken' })
+        .getAttribute('href'),
+    ).toBe('/statistieken/all#tegenstanders');
+    expect(
+      within(breadcrumb).getByText('Fixture FC').getAttribute('aria-current'),
+    ).toBe('page');
     const website = screen.getByRole('link', { name: 'example.test/club' });
     expect(website.getAttribute('href')).toBe('https://example.test/club');
     expect(website.getAttribute('rel')).toBe('noopener noreferrer');
