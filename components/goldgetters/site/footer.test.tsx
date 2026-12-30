@@ -84,6 +84,46 @@ describe('GoldgettersFooter', () => {
     expect(creditLink.className).toContain('motion-reduce:transition-none');
   });
 
+  it('renders verified official social links with safe external attributes and accessible names', () => {
+    render(<GoldgettersFooter />);
+
+    const socialList = screen.getByRole('list', {
+      name: 'Volg ZVC Goldgetters',
+    });
+    const expectedSocialLinks = [
+      {
+        name: 'ZVC Goldgetters op Facebook (opent in nieuw tabblad)',
+        href: 'https://www.facebook.com/Goldgetters/',
+      },
+      {
+        name: 'ZVC Goldgetters op X (opent in nieuw tabblad)',
+        href: 'https://x.com/ZVCGoldgetters',
+      },
+      {
+        name: 'ZVC Goldgetters op GitHub (opent in nieuw tabblad)',
+        href: 'https://github.com/zvcgoldgetters/goldgetters',
+      },
+    ];
+
+    expect(within(socialList).getAllByRole('link')).toHaveLength(
+      expectedSocialLinks.length,
+    );
+
+    expectedSocialLinks.forEach(({ name, href }) => {
+      const link = within(socialList).getByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(href);
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.className).toContain('min-h-11');
+      expect(link.className).toContain('min-w-11');
+      expect(link.className).toContain('focus-visible:outline-2');
+      expect(link.className).toContain('motion-reduce:transition-none');
+      expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+    });
+  });
+
   it('keeps mobile touch targets and focus outlines on every footer link without placeholder URLs', () => {
     render(<GoldgettersFooter />);
 
