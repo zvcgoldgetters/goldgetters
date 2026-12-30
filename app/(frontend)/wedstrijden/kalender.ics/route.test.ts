@@ -7,7 +7,7 @@ const { findPublicMatches } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/features/matches/data', () => ({ findPublicMatches }));
-vi.mock('@/lib/seo', () => ({
+vi.mock('@/lib/site-url', () => ({
   getSiteUrl: () => new URL('https://goldgetters.be'),
 }));
 

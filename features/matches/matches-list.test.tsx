@@ -1,15 +1,16 @@
+import { isGoldgettersTeam } from '@/lib/matches';
+import { getTeamInitials } from '@/lib/text-formatting';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { PublicMatchSummary } from './data';
-import { formatMatchTeams, MatchesList } from './matches-list';
+import { MatchesList } from './matches-list';
 import { MatchesLoadingSkeleton } from './matches-list-ui';
 import {
   classifyMatchType,
   computeOutcome,
+  formatMatchTeams,
   getMatchTypeTone,
-  getTeamInitials,
   getVenueMapUrl,
-  isGoldgettersTeam,
   isTrainingOrPlaceholder,
 } from './matches-list-utils';
 

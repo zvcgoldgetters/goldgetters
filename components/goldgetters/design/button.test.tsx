@@ -13,10 +13,7 @@ const stageSource = readFileSync(
   'utf8',
 );
 const contactPage = readFileSync('app/(frontend)/contact/page.tsx', 'utf8');
-const contactIntro = readFileSync(
-  'components/goldgetters/sections/contact-intro.tsx',
-  'utf8',
-);
+const contactIntro = readFileSync('features/contact/contact-intro.tsx', 'utf8');
 const headerSource = readFileSync(
   'components/goldgetters/design/header-nav.tsx',
   'utf8',

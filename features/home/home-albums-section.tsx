@@ -1,3 +1,4 @@
+import { formatPhotoCount } from '@/lib/text-formatting';
 import { nl } from '@/lib/i18n/nl';
 import { formatDate } from '@/lib/date-formatting';
 import { GoldgettersCard } from '@/components/goldgetters/design/card';
@@ -19,11 +20,6 @@ import {
   MonoText,
 } from '@/components/goldgetters/design/typography';
 import type { HomePageData } from './home-selectors';
-
-function formatPhotoCount(count: number): string {
-  const copy = nl.frontend.home.albums;
-  return `${count} ${count === 1 ? copy.photoSingular : copy.photoPlural}`;
-}
 
 export function HomeAlbumsSection({ albums }: Pick<HomePageData, 'albums'>) {
   const copy = nl.frontend.home.albums;

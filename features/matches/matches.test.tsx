@@ -1,7 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MatchDetail } from './match-detail';
-import { formatMatchTeams, MatchesList } from './matches-list';
+import { MatchesList } from './matches-list';
+import { formatMatchTeams } from './matches-list-utils';
 import { MatchesLoadingSkeleton } from './matches-list-ui';
 
 const responsiveCopies = 2;

@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { GoldgettersButton } from './button';
 
 const PERCENT_SCALE = 100;

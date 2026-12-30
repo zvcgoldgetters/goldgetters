@@ -5,7 +5,7 @@ import {
   findPublishedAlbumBySlug,
   listPublishedAlbumSlugs,
 } from '@/features/albums/data';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 export const dynamicParams = true;

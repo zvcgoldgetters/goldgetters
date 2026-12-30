@@ -1,4 +1,5 @@
-const EMPTY_ENV_VALUES = new Set(['', '""', "''", 'null', 'undefined']);
+import { readEnvFrom, isTruthyEnvValue } from './values';
+
 const PLACEHOLDER_SECRETS = new Set([
   'changeme',
   'secret',
@@ -13,7 +14,6 @@ const PLACEHOLDER_SECRET_PATTERNS = [
   'placeholder',
 ] as const;
 const MIN_PAYLOAD_SECRET_LENGTH = 32;
-const TRUE_ENV_VALUES = new Set(['1', 'true', 'yes', 'on']);
 
 const SMTP_KEYS = [
   'SMTP_HOST',
@@ -34,20 +34,8 @@ export type EnvValidationResult = {
   warnings: string[];
 };
 
-function readEnvValue(
-  env: NodeJS.ProcessEnv,
-  name: string,
-): string | undefined {
-  const trimmed = env[name]?.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-  return EMPTY_ENV_VALUES.has(trimmed.toLowerCase()) ? undefined : trimmed;
-}
-
 function isTruthyEnv(env: NodeJS.ProcessEnv, name: string): boolean {
-  const value = readEnvValue(env, name)?.toLowerCase();
-  return value !== undefined && TRUE_ENV_VALUES.has(value);
+  return isTruthyEnvValue(readEnvFrom(env, name));
 }
 
 function isValidHttpsOrigin(rawUrl: string): boolean {
@@ -68,7 +56,7 @@ function isPlaceholderSecret(secret: string): boolean {
 }
 
 function checkSecretErrors(env: NodeJS.ProcessEnv): string[] {
-  const secret = readEnvValue(env, 'PAYLOAD_SECRET');
+  const secret = readEnvFrom(env, 'PAYLOAD_SECRET');
   if (!secret) {
     return ['PAYLOAD_SECRET is required in production.'];
   }
@@ -91,8 +79,8 @@ function checkAutoLoginErrors(env: NodeJS.ProcessEnv): string[] {
 
 function checkServerUrlErrors(env: NodeJS.ProcessEnv): string[] {
   const rawOrigin =
-    readEnvValue(env, 'PAYLOAD_SERVER_URL') ??
-    readEnvValue(env, 'NEXT_PUBLIC_SITE_URL');
+    readEnvFrom(env, 'PAYLOAD_SERVER_URL') ??
+    readEnvFrom(env, 'NEXT_PUBLIC_SITE_URL');
   if (!rawOrigin) {
     return [
       'PAYLOAD_SERVER_URL or NEXT_PUBLIC_SITE_URL is required in production.',
@@ -107,14 +95,14 @@ function checkServerUrlErrors(env: NodeJS.ProcessEnv): string[] {
 
 function checkDatabaseErrors(env: NodeJS.ProcessEnv): string[] {
   const databaseUri =
-    readEnvValue(env, 'DATABASE_URI') ?? readEnvValue(env, 'DATABASE_URL');
+    readEnvFrom(env, 'DATABASE_URI') ?? readEnvFrom(env, 'DATABASE_URL');
   if (!databaseUri) {
     return ['DATABASE_URI or DATABASE_URL is required in production.'];
   }
   const lowerUri = databaseUri.toLowerCase();
   const requiresAuthToken =
     lowerUri.startsWith('libsql://') || lowerUri.startsWith('https://');
-  if (requiresAuthToken && !readEnvValue(env, 'DATABASE_AUTH_TOKEN')) {
+  if (requiresAuthToken && !readEnvFrom(env, 'DATABASE_AUTH_TOKEN')) {
     return [
       'DATABASE_AUTH_TOKEN is required when using a remote libsql:// or https:// DATABASE_URI.',
     ];
@@ -127,7 +115,7 @@ function checkRequiredGroup(
   keys: readonly string[],
   groupName: string,
 ): string[] {
-  const missing = keys.filter((key) => readEnvValue(env, key) === undefined);
+  const missing = keys.filter((key) => readEnvFrom(env, key) === undefined);
   if (missing.length === keys.length) {
     return [
       `${groupName} is required in production; missing: ${missing.join(', ')}.`,
@@ -147,7 +135,7 @@ function checkOptionalGroup(
   groupName: string,
 ): { errors: string[]; warnings: string[] } {
   const presentCount = keys.filter(
-    (key) => readEnvValue(env, key) !== undefined,
+    (key) => readEnvFrom(env, key) !== undefined,
   ).length;
   if (presentCount === 0) {
     return {
@@ -156,7 +144,7 @@ function checkOptionalGroup(
     };
   }
   if (presentCount < keys.length) {
-    const missing = keys.filter((key) => readEnvValue(env, key) === undefined);
+    const missing = keys.filter((key) => readEnvFrom(env, key) === undefined);
     return {
       errors: [
         `${groupName} is partially configured; missing: ${missing.join(', ')}.`,

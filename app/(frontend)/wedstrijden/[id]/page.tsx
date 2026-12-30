@@ -4,7 +4,7 @@ import { cache } from 'react';
 import { findPublicMatchById } from '@/features/matches/data';
 import { MatchDetail } from '@/features/matches/match-detail';
 import { formatMatchTeams } from '@/features/matches/matches-list-utils';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const revalidate = 3600;
 

@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { Slot } from '@radix-ui/react-slot';
 import { cva, type VariantProps } from 'class-variance-authority';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 export const displayTitleVariants = cva(
   'max-w-full break-words font-display text-brand-ink',
@@ -158,13 +158,6 @@ export function SectionLabel({ className, tone, ...props }: SectionLabelProps) {
   return (
     <p className={cn(sectionLabelVariants({ tone }), className)} {...props} />
   );
-}
-
-export function GoldText({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLSpanElement>) {
-  return <span className={cn('text-gold', className)} {...props} />;
 }
 
 export function MonoText({

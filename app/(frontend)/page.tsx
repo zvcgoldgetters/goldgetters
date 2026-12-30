@@ -1,5 +1,5 @@
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import { HomeHeroSection } from '@/components/goldgetters/sections/home-hero-section';
+import { HomeHeroSection } from '@/features/home/home-hero-section';
 import { loadHomePageData } from '@/features/home/home-data';
 import { HomePageSections } from '@/features/home/home-page';
 

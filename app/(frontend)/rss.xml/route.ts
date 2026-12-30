@@ -1,5 +1,5 @@
 import { listPublishedNews } from '@/features/news/list-data';
-import { getSiteUrl } from '@/lib/seo';
+import { getSiteUrl } from '@/lib/site-url';
 
 function escapeXml(value: string): string {
   // XML 1.0 excludes most control characters and lone UTF-16 surrogates.

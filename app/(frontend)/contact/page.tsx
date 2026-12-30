@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import { ContactForm } from '@/components/goldgetters/sections/contact-form';
-import { ContactIntro } from '@/components/goldgetters/sections/contact-intro';
+import { ContactForm } from '@/features/contact/contact-form';
+import { ContactIntro } from '@/features/contact/contact-intro';
 
 export const metadata: Metadata = buildPageMetadata({
   title: 'Contact',

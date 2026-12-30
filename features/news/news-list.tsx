@@ -1,3 +1,5 @@
+import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { PagePagination } from '@/components/goldgetters/layout/page-pagination';
 import Link from 'next/link';
 import { ArrowRight, Rss } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
@@ -74,7 +76,7 @@ function FeaturedArticle({
                   {article.excerpt}
                 </BodyText>
               ) : null}
-              <GoldgettersToolbar className="border-t border-brand-border pt-4">
+              <GoldgettersToolbar divider="md">
                 <span />
                 <GoldgettersButton asChild tone="primary">
                   <Link href={`/nieuws/${encodeURIComponent(article.slug)}`}>
@@ -133,7 +135,7 @@ function NewsArticleCard({
                   {article.excerpt}
                 </BodyText>
               ) : null}
-              <GoldgettersToolbar className="border-t border-brand-border pt-3">
+              <GoldgettersToolbar divider="sm">
                 <MonoText className="text-brand-muted">
                   {article.readingTimeMinutes} min
                 </MonoText>
@@ -157,6 +159,10 @@ export function NewsList({
   totalPages,
   totalArticles,
 }: PublicNewsListing) {
+  const previousPageHref =
+    currentPage === SECOND_PAGE
+      ? '/nieuws'
+      : `/nieuws/pagina/${currentPage - 1}`;
   return (
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="sm" width="editorial">
@@ -192,13 +198,11 @@ export function NewsList({
           </div>
 
           {articles.length === 0 ? (
-            <GoldgettersCard>
-              <GoldgettersCardContent>
-                <BodyText size="base" tone="muted">
-                  Er zijn momenteel geen nieuwsberichten gepubliceerd.
-                </BodyText>
-              </GoldgettersCardContent>
-            </GoldgettersCard>
+            <Empty>
+              <EmptyDescription role="status">
+                Er zijn momenteel geen nieuwsberichten gepubliceerd.
+              </EmptyDescription>
+            </Empty>
           ) : (
             <GoldgettersStack gap="lg">
               {currentPage === 1 ? (
@@ -227,43 +231,18 @@ export function NewsList({
             </GoldgettersStack>
           )}
 
-          {totalPages > 1 ? (
-            <nav aria-label="Paginatie nieuwsberichten">
-              <GoldgettersToolbar>
-                <div>
-                  {currentPage > 1 ? (
-                    <GoldgettersButton asChild tone="secondary">
-                      <Link
-                        aria-label="Vorige pagina met nieuwsberichten"
-                        href={
-                          currentPage === SECOND_PAGE
-                            ? '/nieuws'
-                            : `/nieuws/pagina/${currentPage - 1}`
-                        }
-                      >
-                        Vorige pagina
-                      </Link>
-                    </GoldgettersButton>
-                  ) : null}
-                </div>
-                <MonoText className="text-brand-muted">
-                  Pagina {currentPage} van {totalPages}
-                </MonoText>
-                <div>
-                  {currentPage < totalPages ? (
-                    <GoldgettersButton asChild tone="secondary">
-                      <Link
-                        aria-label="Volgende pagina met nieuwsberichten"
-                        href={`/nieuws/pagina/${currentPage + 1}`}
-                      >
-                        Volgende pagina
-                      </Link>
-                    </GoldgettersButton>
-                  ) : null}
-                </div>
-              </GoldgettersToolbar>
-            </nav>
-          ) : null}
+          <PagePagination
+            label="Paginatie nieuwsberichten"
+            page={currentPage}
+            totalPages={totalPages}
+            previousHref={currentPage > 1 ? previousPageHref : undefined}
+            nextHref={
+              currentPage < totalPages
+                ? `/nieuws/pagina/${currentPage + 1}`
+                : undefined
+            }
+            linkDescription="met nieuwsberichten"
+          />
         </GoldgettersStack>
       </GoldgettersContainer>
     </GoldgettersStage>

@@ -2,7 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 const goldgettersCardVariants = cva(
   'relative overflow-hidden rounded-2xl border border-border transition-colors duration-150 ease-state-change motion-reduce:transition-none',

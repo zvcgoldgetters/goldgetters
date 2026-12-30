@@ -1,4 +1,4 @@
-import type { PayloadRelationId } from './payload-relations';
+import { extractRelationId, type RelationId } from './value-normalization';
 
 export const financeCategories = [
   'Lidgeld',
@@ -27,17 +27,17 @@ export const financeStatusLabels: Readonly<Record<string, string>> = {
 };
 
 export type FinanceRelationInput =
-  PayloadRelationId | { id?: PayloadRelationId | null } | null | undefined;
+  RelationId | { id?: RelationId | null } | null | undefined;
 
 export type FinanceBookingInput = {
-  id?: PayloadRelationId | null;
+  id?: RelationId | null;
   amount?: number | null;
   category?: string | null;
   date?: string | null;
-  matchId?: PayloadRelationId;
+  matchId?: RelationId;
   match?: string | null;
   note?: string | null;
-  playerId?: PayloadRelationId;
+  playerId?: RelationId;
   player?: string | null;
   season?: FinanceRelationInput;
   status?: string | null;
@@ -64,13 +64,13 @@ export type FinanceOpenPayment = {
   amount: number;
   category: string;
   date: string | null;
-  id: PayloadRelationId | null;
+  id: RelationId | null;
   note: string | null;
   status: string;
 };
 
 export type FinanceSeasonInput = {
-  id: PayloadRelationId;
+  id: RelationId;
   label: string;
   period?: string | null;
 };
@@ -79,13 +79,13 @@ export type FinanceLedgerEntry = {
   amount: number;
   category: string;
   date: string | null;
-  id: PayloadRelationId | null;
-  matchId?: PayloadRelationId;
+  id: RelationId | null;
+  matchId?: RelationId;
   match: string | null;
   note: string | null;
-  playerId?: PayloadRelationId;
+  playerId?: RelationId;
   player: string | null;
-  seasonId: PayloadRelationId | null;
+  seasonId: RelationId | null;
   status: string;
 };
 
@@ -298,8 +298,8 @@ const toOpenPayment = (booking: FinanceBookingInput): FinanceOpenPayment => {
 };
 
 const compareNullableIds = (
-  left: PayloadRelationId | null,
-  right: PayloadRelationId | null,
+  left: RelationId | null,
+  right: RelationId | null,
 ): number => {
   if (left === null && right === null) {
     return 0;
@@ -339,18 +339,6 @@ const compareOpenPayments = (
   return left.category.localeCompare(right.category, 'nl');
 };
 
-const resolveRelationId = (
-  value: FinanceRelationInput,
-): PayloadRelationId | null => {
-  if (typeof value === 'string' || typeof value === 'number') {
-    return value;
-  }
-  if (typeof value === 'object' && value !== null) {
-    return value.id ?? null;
-  }
-  return null;
-};
-
 const toLedgerEntry = (booking: FinanceBookingInput): FinanceLedgerEntry => {
   const date = normalizeDate(booking.date);
   const status = normalizeStatus(booking.status);
@@ -364,7 +352,7 @@ const toLedgerEntry = (booking: FinanceBookingInput): FinanceLedgerEntry => {
     note: normalizeNote(booking.note),
     player: normalizeNote(booking.player),
     ...(booking.playerId === undefined ? {} : { playerId: booking.playerId }),
-    seasonId: resolveRelationId(booking.season),
+    seasonId: extractRelationId(booking.season),
     status: status === 'paid' && date === null ? 'open' : status,
   };
 };
@@ -428,7 +416,7 @@ export function filterBookingsBySeason<T extends FinanceBookingInput>(
   }
 
   return bookings.filter((booking) => {
-    const relationId = resolveRelationId(booking.season);
+    const relationId = extractRelationId(booking.season);
     return relationId !== null && String(relationId) === normalizedSeasonId;
   });
 }
@@ -463,7 +451,7 @@ function computeFinanceBalance(
   );
   const previous = computeFinanceTotals(
     bookings.filter(({ season }) => {
-      const id = resolveRelationId(season);
+      const id = extractRelationId(season);
       return id !== null && earlierIds.has(String(id));
     }),
   );
@@ -502,7 +490,7 @@ function computeFinanceBalanceOmissions(
       if (normalizeStatus(booking.status) === 'cancelled') {
         return counts;
       }
-      const relationId = resolveRelationId(booking.season);
+      const relationId = extractRelationId(booking.season);
       if (relationId === null) {
         return { ...counts, unassignedCount: counts.unassignedCount + 1 };
       }

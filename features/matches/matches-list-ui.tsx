@@ -1,5 +1,7 @@
 'use client';
 
+import { isGoldgettersTeam } from '@/lib/matches';
+import { getTeamInitials } from '@/lib/text-formatting';
 import Link from 'next/link';
 import { ArrowRight, Handshake, Shield, Trophy } from 'lucide-react';
 import { IntroWithActionRow } from '@/components/goldgetters/design/action-menu';
@@ -65,8 +67,6 @@ import {
   computeOutcome,
   formatMatchTeams,
   getMatchTypeTone,
-  getTeamInitials,
-  isGoldgettersTeam,
   type MatchTypeCategory,
   STATUS_LABELS,
 } from './matches-list-utils';

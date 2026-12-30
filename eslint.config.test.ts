@@ -35,3 +35,39 @@ describe('Goldgetters component styling boundary', () => {
     ).toBe(false);
   });
 });
+
+describe('directory boundaries', () => {
+  it('rejects framework imports in lib', async () => {
+    const messages = await lintAs(
+      'lib/matches.ts',
+      "import type { Metadata } from 'next';",
+    );
+    expect(
+      messages.some((message) => message.ruleId === 'no-restricted-imports'),
+    ).toBe(true);
+  }, 60_000);
+
+  it('rejects feature imports from shared components, including relative paths', async () => {
+    const messages = await lintAs(
+      'components/ui/button.tsx',
+      "import { validateContactPayload } from '../../features/contact/schema';",
+    );
+    expect(
+      messages.some(
+        (message) => message.ruleId === 'import/no-restricted-paths',
+      ),
+    ).toBe(true);
+  }, 60_000);
+
+  it('allows shared helpers in features', async () => {
+    const messages = await lintAs(
+      'features/contact/schema.ts',
+      "import { toNonEmptyStringOrNull } from '@/lib/value-normalization';",
+    );
+    expect(
+      messages.some(
+        (message) => message.ruleId === 'import/no-restricted-paths',
+      ),
+    ).toBe(false);
+  }, 60_000);
+});

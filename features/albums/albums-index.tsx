@@ -1,8 +1,12 @@
 'use client';
 
+import { formatPhotoCount } from '@/lib/text-formatting';
+
+import { Empty, EmptyDescription } from '@/components/ui/empty';
+import { PagePagination } from '@/components/goldgetters/layout/page-pagination';
 import { useId, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Images } from 'lucide-react';
+import { ArrowRight, Images } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
@@ -40,15 +44,13 @@ type AlbumsIndexProps = {
 
 const ALL_SEASONS = 'all';
 
-function formatPhotoCount(count: number): string {
-  return count === 1 ? '1 foto' : `${count} foto's`;
-}
-
 function formatAlbumCount(count: number): string {
   return count === 1 ? '1 album' : `${count} albums`;
 }
 
 export function AlbumsIndex({ result }: AlbumsIndexProps) {
+  const previousPageHref =
+    result.page <= 2 ? '/fotos' : `/fotos/pagina/${result.page - 1}`;
   const [selectedSeason, setSelectedSeason] = useState<string>(ALL_SEASONS);
   const filterIdPrefix = useId();
   const filterPanelId = `${filterIdPrefix}-panel`;
@@ -152,13 +154,11 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
               </GoldgettersGrid>
             </GoldgettersCard>
           ) : (
-            <GoldgettersCard variant="subtle">
-              <GoldgettersCardContent>
-                <BodyText role="status" size="base" tone="muted">
-                  Er zijn nog geen fotoalbums gepubliceerd.
-                </BodyText>
-              </GoldgettersCardContent>
-            </GoldgettersCard>
+            <Empty>
+              <EmptyDescription role="status">
+                Er zijn nog geen fotoalbums gepubliceerd.
+              </EmptyDescription>
+            </Empty>
           )}
 
           {result.albums.length > 0 ? (
@@ -272,41 +272,20 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                 );
               })()}
 
-              {result.totalPages > 1 ? (
-                <nav aria-label="Paginatie fotoalbums">
-                  <GoldgettersToolbar>
-                    <div>
-                      {result.hasPrevPage ? (
-                        <GoldgettersButton asChild tone="secondary">
-                          <Link
-                            href={
-                              result.page - 1 <= 1
-                                ? '/fotos'
-                                : `/fotos/pagina/${result.page - 1}`
-                            }
-                          >
-                            <ArrowLeft size={16} aria-hidden="true" />
-                            Vorige
-                          </Link>
-                        </GoldgettersButton>
-                      ) : null}
-                    </div>
-                    <MonoText>
-                      Pagina {result.page} van {result.totalPages}
-                    </MonoText>
-                    <div>
-                      {result.hasNextPage ? (
-                        <GoldgettersButton asChild tone="secondary">
-                          <Link href={`/fotos/pagina/${result.page + 1}`}>
-                            Volgende
-                            <ArrowRight size={16} aria-hidden="true" />
-                          </Link>
-                        </GoldgettersButton>
-                      ) : null}
-                    </div>
-                  </GoldgettersToolbar>
-                </nav>
-              ) : null}
+              <PagePagination
+                label="Paginatie fotoalbums"
+                previousLabel="Vorige"
+                nextLabel="Volgende"
+                showIcons
+                page={result.page}
+                totalPages={result.totalPages}
+                previousHref={result.hasPrevPage ? previousPageHref : undefined}
+                nextHref={
+                  result.hasNextPage
+                    ? `/fotos/pagina/${result.page + 1}`
+                    : undefined
+                }
+              />
             </GoldgettersStack>
           ) : null}
         </GoldgettersStack>

@@ -6,7 +6,7 @@ import {
 } from '@/features/news/list-data';
 import { NewsList } from '@/features/news/news-list';
 import { parseStrictPageNumber } from '@/lib/pagination';
-import { buildPageMetadata } from '@/lib/seo';
+import { buildPageMetadata } from '@/features/seo/metadata';
 
 export const dynamicParams = true;
 export const revalidate = 3600;

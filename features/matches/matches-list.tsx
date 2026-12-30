@@ -1,7 +1,9 @@
 'use client';
 
+import { isGoldgettersTeam } from '@/lib/matches';
+import { getTeamInitials } from '@/lib/text-formatting';
+import { VenueAddressLine } from './venue-address-line';
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { MapPin } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import {
   GoldgettersCard,
@@ -11,7 +13,6 @@ import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import {
   BodyText,
   DisplayTitle,
-  InlineActionLink,
   SectionLabel,
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
@@ -28,9 +29,7 @@ import { SeasonSelectControl } from '@/features/statistics/season-select';
 import type { PublicMatchSummary } from './data';
 import {
   classifyMatchType,
-  getTeamInitials,
   getVenueMapUrl,
-  isGoldgettersTeam,
   isTrainingOrPlaceholder,
   MATCH_TYPE_OPTIONS,
 } from './matches-list-utils';
@@ -43,50 +42,6 @@ import {
 } from './matches-list-ui';
 
 type StatusTab = 'all' | 'upcoming' | 'played';
-
-export { formatMatchTeams, getTeamInitials } from './matches-list-utils';
-export { MatchesIntro, MatchesLoadingSkeleton } from './matches-list-ui';
-
-function VenueAddressLine({
-  address,
-  mapHref,
-}: {
-  address: string | null;
-  mapHref: string | null;
-}) {
-  if (address && mapHref) {
-    return (
-      <InlineActionLink
-        href={mapHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <MapPin size={14} aria-hidden="true" />
-        {address}
-      </InlineActionLink>
-    );
-  }
-  if (address) {
-    return (
-      <BodyText size="detail" tone="muted">
-        {address}
-      </BodyText>
-    );
-  }
-  if (mapHref) {
-    return (
-      <InlineActionLink
-        href={mapHref}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        <MapPin size={14} aria-hidden="true" />
-        Bekijk op kaart
-      </InlineActionLink>
-    );
-  }
-  return null;
-}
 
 function resolveSummaryScopeLabel(
   filteredMatches: PublicMatchSummary[],

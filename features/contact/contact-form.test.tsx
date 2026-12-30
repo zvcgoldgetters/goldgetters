@@ -8,7 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { ContactForm } from './contact-form';
-import { ContactIntro } from './contact-intro';
+import { ContactIntro } from '@/features/contact/contact-intro';
 
 const SECOND_CALL = 2;
 

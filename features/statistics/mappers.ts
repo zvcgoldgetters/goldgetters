@@ -1,6 +1,12 @@
+import { isGoldgettersTeam } from '@/lib/matches';
+import {
+  extractRelationId,
+  isRecord,
+  toFiniteNumberOrNull,
+  toNonEmptyStringOrNull,
+} from '@/lib/value-normalization';
 import {
   classifyLeagueType,
-  isGoldgettersTeam,
   type EnrichedMatchRecord,
   type MatchCategory,
   type MatchEventRecordInput,
@@ -9,22 +15,6 @@ import {
 } from '@/lib/statistics';
 
 const ISO_DATE_LENGTH = 10;
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-export function toNonEmptyStringOrNull(value: unknown): string | null {
-  if (typeof value !== 'string') {
-    return null;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-export function toFiniteNumberOrNull(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
 
 function toIsoDateStringOrNull(value: unknown): string | null {
   const trimmed = toNonEmptyStringOrNull(value);
@@ -39,19 +29,6 @@ function toIsoDateStringOrNull(value: unknown): string | null {
     return null;
   }
   return parsed.toISOString().slice(0, ISO_DATE_LENGTH);
-}
-
-export function extractRelationId(value: unknown): string | number | null {
-  if (typeof value === 'string' || typeof value === 'number') {
-    return value;
-  }
-  if (
-    isRecord(value) &&
-    (typeof value.id === 'string' || typeof value.id === 'number')
-  ) {
-    return value.id;
-  }
-  return null;
 }
 
 function toMinuteGoalKind(

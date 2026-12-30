@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 const DEFAULT_FOCAL_COORDINATE = 50;
 

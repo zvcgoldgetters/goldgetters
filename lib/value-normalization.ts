@@ -1,15 +1,15 @@
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 /** Return a non-empty trimmed string, or null when the value is absent. */
-export function toNonEmptyStringOrNull(
-  value: string | null | undefined,
-): string | null {
-  const trimmed = value?.trim();
+export function toNonEmptyStringOrNull(value: unknown): string | null {
+  const trimmed = typeof value === 'string' ? value.trim() : null;
   return trimmed ? trimmed : null;
 }
 
 /** Return a finite number, or null when the value is absent or not finite. */
-export function toFiniteNumberOrNull(
-  value: number | null | undefined,
-): number | null {
+export function toFiniteNumberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
@@ -33,17 +33,19 @@ export function isOneOf<const T extends string>(
   return typeof value === 'string' && allowedValues.includes(value as T);
 }
 
-type RelationValue =
-  string | number | { id: string | number } | null | undefined;
+export type RelationId = string | number;
 
-/** Read a Payload relation ID from either an ID or a populated relation. */
-export function extractRelationId(
-  value: RelationValue,
-): string | number | null {
+/** Read an ID from a direct or populated relation. */
+export function extractRelationId(value: unknown): RelationId | null {
   if (typeof value === 'string' || typeof value === 'number') {
     return value;
   }
-  return value?.id ?? null;
+  if (isRecord(value) && 'id' in value) {
+    return typeof value.id === 'string' || typeof value.id === 'number'
+      ? value.id
+      : null;
+  }
+  return null;
 }
 
 /** Accept only absolute HTTP(S) URLs for public map links. */

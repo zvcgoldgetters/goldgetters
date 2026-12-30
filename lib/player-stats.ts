@@ -4,7 +4,7 @@ import {
   type AssistEventInput,
   type PlayerAssistPartner,
 } from '@/lib/assist-pairs';
-import { isGoldgettersTeam } from '@/lib/statistics';
+import { isGoldgettersTeam } from './matches';
 
 export type PlayerStatCategory = 'competition' | 'friendly';
 

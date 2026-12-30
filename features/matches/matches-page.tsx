@@ -2,9 +2,10 @@ import { Suspense } from 'react';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import { getSiteUrl } from '@/lib/seo';
+import { getSiteUrl } from '@/lib/site-url';
 import { findPublicMatches } from './data';
-import { MatchesContent, MatchesLoadingSkeleton } from './matches-list';
+import { MatchesContent } from './matches-list';
+import { MatchesLoadingSkeleton } from './matches-list-ui';
 
 export function MatchesPage() {
   const siteOrigin = getSiteUrl().origin;

@@ -88,19 +88,6 @@ export function HeaderDesktopNavigation({
   );
 }
 
-export function HeaderNavBar({ children }: { children: ReactNode }) {
-  return (
-    <nav
-      aria-label="Hoofdnavigatie"
-      className="hidden rounded-full border border-brand-border bg-brand-control px-1.5 py-1 backdrop-blur md:block"
-    >
-      <GoldgettersGrid flow="col" autoCols="max" gap="xs">
-        {children}
-      </GoldgettersGrid>
-    </nav>
-  );
-}
-
 export function HeaderMobileToggle(
   props: Omit<ComponentProps<'button'>, 'className' | 'type' | 'children'> & {
     open: boolean;

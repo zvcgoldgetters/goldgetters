@@ -1,3 +1,4 @@
+import { getSiteUrl } from '@/lib/site-url';
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,11 +8,10 @@ import {
   buildPageMetadata,
   buildRobotsConfig,
   buildSitemapEntries,
-  getSiteUrl,
   NEWS_RSS_FEED_PATH,
   NEWS_RSS_FEED_TITLE,
   PUBLIC_STATIC_ROUTES,
-} from './seo';
+} from './metadata';
 
 describe('seo helpers', () => {
   it('resolves site URL from NEXT_PUBLIC_SITE_URL and falls back safely', () => {

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export type FilterTabOption<T extends string> = {
@@ -64,11 +64,6 @@ type FilterTabsProps<T extends string> = {
 export function getFilterTabId(idPrefix: string, value: string): string {
   const safeValue = encodeURIComponent(value).replace(/%/g, '_');
   return `${idPrefix}-tab-${safeValue}`;
-}
-
-export function getFilterTabPanelId(idPrefix: string, value: string): string {
-  const safeValue = encodeURIComponent(value).replace(/%/g, '_');
-  return `${idPrefix}-panel-${safeValue}`;
 }
 
 export function FilterTabs<T extends string>({

@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 
 type MediaSpotlightVariant = 'spotlight' | 'card' | 'portrait';
 
@@ -62,14 +62,5 @@ export function MediaSpotlight({
         </span>
       )}
     </div>
-  );
-}
-
-export function GoldgettersAccentRule({ className }: { className?: string }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={cn('h-1 w-16 rounded-full bg-brand-accent', className)}
-    />
   );
 }

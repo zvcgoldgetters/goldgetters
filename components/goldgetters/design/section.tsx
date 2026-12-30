@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn } from '@/components/ui/utils';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { DisplayTitle, SectionLabel } from './typography';
 

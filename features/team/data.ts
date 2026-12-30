@@ -2,7 +2,7 @@ import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
 import type { Player } from '@/payload-types';
 import { getUtcYear } from '@/lib/date-formatting';
-import { normalizePublicImage } from '@/lib/media-formatting';
+import { normalizePublicImage } from '@/payload/media-formatting';
 import { getInitials } from '@/lib/text-formatting';
 import { toNonEmptyStringOrNull } from '@/lib/value-normalization';
 import { withTransientRetry } from '@/lib/retry';
