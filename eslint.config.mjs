@@ -48,11 +48,36 @@ const eslintConfig = [
     },
   },
   {
-    files: ['components/ui/**', 'components/goldgetters/**'],
+    files: [
+      'components/ui/**',
+      'components/goldgetters/design/**',
+      'components/goldgetters/layout/**',
+    ],
     rules: {
       'shadcn/no-restyle': 'off',
       'shadcn/no-arbitrary-values': 'off',
       'shadcn/require-static-classes': 'off',
+    },
+  },
+  {
+    files: [
+      'components/goldgetters/site/**/*.{js,jsx,ts,tsx}',
+      'components/goldgetters/sections/**/*.{js,jsx,ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='className']",
+          message:
+            'Move Tailwind classes to a reusable component in components/goldgetters/design/.',
+        },
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message:
+            'Move custom styles to a reusable component in components/goldgetters/design/.',
+        },
+      ],
     },
   },
   {

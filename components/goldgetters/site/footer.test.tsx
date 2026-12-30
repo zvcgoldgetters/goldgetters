@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { GoldgettersFooter } from './footer';
+import { GoldgettersFooter } from '@/components/goldgetters/design/footer';
 
 describe('GoldgettersFooter', () => {
   it('renders the 4-column Stitch footer with real routes, RSS, copyright, and Cotersus credit', () => {

@@ -209,10 +209,14 @@ export function ContactVerificationHeading({
 
 export function ContactStatusAlert({
   status,
+  title,
+  description,
   children,
 }: {
   status: 'success' | 'error';
-  children: React.ReactNode;
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
 }) {
   if (status === 'success') {
     return (
@@ -222,7 +226,12 @@ export function ContactStatusAlert({
         className="rounded-[var(--radius)] border-brand-success/40 bg-brand-surface-subtle text-brand-ink"
       >
         <CheckCircle2 aria-hidden="true" className="text-brand-success" />
-        <AlertTitle>{children}</AlertTitle>
+        <AlertTitle>
+          {title ?? children}
+          {description ? (
+            <span className="mt-1 block font-normal">{description}</span>
+          ) : null}
+        </AlertTitle>
       </Alert>
     );
   }
@@ -234,7 +243,7 @@ export function ContactStatusAlert({
       className="rounded-[var(--radius)] border-destructive/40 bg-brand-surface-warm text-destructive"
     >
       <AlertCircle aria-hidden="true" />
-      <AlertDescription>{children}</AlertDescription>
+      <AlertDescription>{children ?? description}</AlertDescription>
     </Alert>
   );
 }

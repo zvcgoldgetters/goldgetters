@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
-import { TeamRosterSkeleton } from '@/components/goldgetters/sections/team-roster-skeleton';
+import { TeamRosterSkeleton } from '@/components/goldgetters/design/team-roster-skeleton';
 import { findPublicTeamRoster } from './data';
 import { TeamIntro, TeamRosterContent } from './team-roster';
 
