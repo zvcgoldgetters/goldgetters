@@ -319,10 +319,20 @@ test('the legacy opponents URL and statistics breadcrumb reach the all-seasons s
 
   await page.getByRole('link', { name: opponentFixtureName }).click();
   await page.waitForURL(`/statistieken/tegenstanders/${opponentFixtureSlug}`);
-  await page
-    .getByRole('navigation', { name: 'breadcrumb' })
-    .getByRole('link', { name: 'Statistieken', exact: true })
-    .click();
+  const breadcrumb = page.getByRole('navigation', { name: 'Navigatiepad' });
+  const parentLink = breadcrumb.getByRole('link', {
+    name: 'Statistieken',
+    exact: true,
+  });
+  await expect(parentLink).toHaveAttribute(
+    'href',
+    '/statistieken/all#tegenstanders',
+  );
+  await expect(breadcrumb.locator('[aria-current="page"]')).toHaveText(
+    opponentFixtureName,
+  );
+  await parentLink.focus();
+  await page.keyboard.press('Enter');
   await expectOpponentsSection();
 });
 

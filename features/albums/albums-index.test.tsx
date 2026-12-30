@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AlbumsIndex } from './albums-index';
 import type { PublishedAlbumPage } from './data';
@@ -98,6 +104,28 @@ describe('AlbumsIndex', () => {
     expect(
       screen.getByText('Er zijn nog geen fotoalbums gepubliceerd.'),
     ).toBeTruthy();
+  });
+
+  it('shows breadcrumbs for later album pages and excludes the first page', () => {
+    const { rerender } = render(<AlbumsIndex result={populatedPage} />);
+    expect(
+      screen.queryByRole('navigation', { name: 'Navigatiepad' }),
+    ).toBeNull();
+
+    rerender(
+      <AlbumsIndex
+        result={{ ...populatedPage, page: 2, totalPages: 2, hasPrevPage: true }}
+      />,
+    );
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
+    expect(
+      within(breadcrumb)
+        .getByRole('link', { name: "Foto's & Albums." })
+        .getAttribute('href'),
+    ).toBe('/fotos');
+    expect(
+      within(breadcrumb).getByText('Pagina 2').getAttribute('aria-current'),
+    ).toBe('page');
   });
 
   it('omits filter tabs and tabpanel role when only one season exists', () => {

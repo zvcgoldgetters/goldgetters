@@ -1,7 +1,8 @@
 'use client';
 
-import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
+
+import { GoldgettersBreadcrumbLink } from '@/components/goldgetters/design/breadcrumb';
 
 const subscribeNoop = () => () => {};
 
@@ -20,5 +21,9 @@ export function MatchesBackLink({ fallbackHref }: { fallbackHref: string }) {
     ? `/wedstrijden?seizoen=${encodeURIComponent(requestedSeason)}`
     : fallbackHref;
 
-  return <Link href={href}>Wedstrijden</Link>;
+  return (
+    <GoldgettersBreadcrumbLink href={href}>
+      Wedstrijden
+    </GoldgettersBreadcrumbLink>
+  );
 }

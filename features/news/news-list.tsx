@@ -17,6 +17,7 @@ import {
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import { formatDate } from '@/lib/date-formatting';
@@ -167,6 +168,13 @@ export function NewsList({
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
+          {currentPage > 1 ? (
+            <GoldgettersBreadcrumb
+              parentHref="/nieuws"
+              parentLabel="Nieuws & Verslagen."
+              currentLabel={`Pagina ${currentPage}`}
+            />
+          ) : null}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <GoldgettersStack gap="md" maxWidth="intro">
               <GoldgettersToolbarGroup>

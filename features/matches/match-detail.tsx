@@ -42,7 +42,6 @@ import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-b
 import {
   Breadcrumb,
   BreadcrumbItem,
-  BreadcrumbLink,
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
@@ -842,12 +841,10 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
         <GoldgettersStack gap="xl">
           <GoldgettersStack gap="lg">
             <GoldgettersToolbar>
-              <Breadcrumb>
+              <Breadcrumb aria-label="Navigatiepad">
                 <BreadcrumbList>
                   <BreadcrumbItem>
-                    <BreadcrumbLink asChild>
-                      <MatchesBackLink fallbackHref={backHref} />
-                    </BreadcrumbLink>
+                    <MatchesBackLink fallbackHref={backHref} />
                   </BreadcrumbItem>
                   <BreadcrumbSeparator />
                   <BreadcrumbItem>

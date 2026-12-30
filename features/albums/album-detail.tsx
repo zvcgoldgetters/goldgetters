@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Images } from 'lucide-react';
+import { Images } from 'lucide-react';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import {
   GoldgettersCard,
@@ -15,13 +14,13 @@ import {
 import { MediaFrame } from '@/components/goldgetters/design/media-frame';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
-  BackLink,
   BodyText,
   DisplayTitle,
   MonoText,
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import { GoldgettersToolbarGroup } from '@/components/goldgetters/layout/toolbar';
@@ -49,15 +48,12 @@ export function AlbumDetail({ album }: AlbumDetailProps) {
     <GoldgettersStage>
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="xl">
+          <GoldgettersBreadcrumb
+            parentHref="/fotos"
+            parentLabel="Foto's & Albums."
+            currentLabel={album.title}
+          />
           <GoldgettersStack gap="md">
-            <div>
-              <BackLink asChild>
-                <Link href="/fotos">
-                  <ArrowLeft size={16} aria-hidden="true" />
-                  Terug naar fotoalbums
-                </Link>
-              </BackLink>
-            </div>
             <GoldgettersToolbarGroup>
               {album.seasonLabel ? (
                 <GoldgettersBadge tone="gold">

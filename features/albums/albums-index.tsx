@@ -29,6 +29,7 @@ import {
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import {
@@ -86,6 +87,13 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
     <GoldgettersStage>
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="xl">
+          {result.page > 1 ? (
+            <GoldgettersBreadcrumb
+              parentHref="/fotos"
+              parentLabel="Foto's & Albums."
+              currentLabel={`Pagina ${result.page}`}
+            />
+          ) : null}
           <GoldgettersStack gap="md">
             <GoldgettersToolbarGroup>
               <GoldgettersBadge tone="gold">

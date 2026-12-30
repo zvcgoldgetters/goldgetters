@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { NewsArticle } from './news-article';
 
 describe('NewsArticle', () => {
-  it('renders article title, formatted date, reading time, author name, copy link, hero image, back link, body, and related cards', () => {
+  it('renders article title, metadata, breadcrumb, copy link, hero image, body, and related cards', () => {
     render(
       <NewsArticle
         article={{
@@ -64,11 +64,20 @@ describe('NewsArticle', () => {
     ).toBe('/api/media/file/hero-w1600.webp');
     expect(screen.queryByText('futsal.jpg')).toBeNull();
     expect(screen.queryByRole('img', { name: 'ZVC' })).toBeNull();
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
     expect(
-      screen
-        .getByRole('link', { name: /Terug naar nieuwsoverzicht/ })
+      within(breadcrumb)
+        .getByRole('link', { name: 'Nieuws & Verslagen.' })
         .getAttribute('href'),
     ).toBe('/nieuws');
+    expect(
+      within(breadcrumb)
+        .getByText('Seizoensstart 2026')
+        .getAttribute('aria-current'),
+    ).toBe('page');
+    expect(breadcrumb.querySelector('[aria-current="page"]')?.tagName).toBe(
+      'SPAN',
+    );
     expect(screen.getByText('Eerste training start snel.')).toBeTruthy();
     expect(
       screen.getByRole('heading', { level: 2, name: 'Lees ook' }),

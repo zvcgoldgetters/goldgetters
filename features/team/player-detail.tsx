@@ -1,8 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import {
   GoldgettersBadge,
   MatchResultBadge,
@@ -48,13 +47,13 @@ import {
 } from '@/components/goldgetters/design/player-detail';
 import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-badge';
 import {
-  BackLink,
   BodyText,
   DisplayTitle,
   MonoText,
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
+import { GoldgettersBreadcrumb } from '@/components/goldgetters/design/breadcrumb';
 import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import {
   GoldgettersCenteredRow,
@@ -1042,15 +1041,13 @@ export function PlayerDetail({ data }: { data: PublicPlayerDetailData }) {
     <GoldgettersStage variant="spotlight">
       <GoldgettersContainer spacing="sm" width="editorial">
         <GoldgettersStack gap="lg">
-          <GoldgettersToolbar>
-            <BackLink asChild>
-              <Link href="/team">
-                <ArrowLeft size={16} aria-hidden="true" />
-                Terug naar team
-              </Link>
-            </BackLink>
-
-            {showCategoryToggle ? (
+          <GoldgettersBreadcrumb
+            parentHref="/team"
+            parentLabel="Team"
+            currentLabel={data.player.name}
+          />
+          {showCategoryToggle ? (
+            <GoldgettersToolbar>
               <FilterTabs
                 ariaLabel="Filter spelersstatistieken op type wedstrijd"
                 idPrefix={filterIdPrefix}
@@ -1059,8 +1056,8 @@ export function PlayerDetail({ data }: { data: PublicPlayerDetailData }) {
                 panelId={filterPanelId}
                 value={category}
               />
-            ) : null}
-          </GoldgettersToolbar>
+            </GoldgettersToolbar>
+          ) : null}
 
           {showCategoryToggle ? (
             <FilterTabPanel

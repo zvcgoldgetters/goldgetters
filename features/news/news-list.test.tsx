@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NewsList } from './news-list';
 
@@ -188,5 +188,14 @@ describe('NewsList', () => {
       }),
     ).toBeNull();
     expect(navigation.textContent).toContain('Pagina 2 van 2');
+    const breadcrumb = screen.getByRole('navigation', { name: 'Navigatiepad' });
+    expect(
+      within(breadcrumb)
+        .getByRole('link', { name: 'Nieuws & Verslagen.' })
+        .getAttribute('href'),
+    ).toBe('/nieuws');
+    expect(
+      within(breadcrumb).getByText('Pagina 2').getAttribute('aria-current'),
+    ).toBe('page');
   });
 });
