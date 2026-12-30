@@ -7,6 +7,8 @@ import { withTransientRetry } from '@/lib/retry';
 import { getInitials } from '@/lib/text-formatting';
 import {
   extractRelationId,
+  isOneOf,
+  normalizeLookupId,
   toFiniteNumberOrNull,
   toNonEmptyStringOrNull,
 } from '@/lib/value-normalization';
@@ -14,13 +16,14 @@ import {
   MATCHES_CACHE_TAG,
   TEAM_CACHE_TAG,
 } from '@/payload/collections/revalidation';
-import type { PublicMediaImage } from './data';
 import {
   classifyPlayerStatLeague,
+  createEmptyPlayerCategoryStats,
   derivePlayerCategoryStats,
   type PlayerCategoryStats,
   type PlayerMatchInput,
-} from './player-stats';
+} from '@/lib/player-stats';
+import type { PublicMediaImage } from './data';
 
 export type PublicDetailPlayerStatus = Extract<
   Player['status'],
@@ -51,51 +54,6 @@ const ALLOWED_PLAYER_STATUSES: readonly PublicDetailPlayerStatus[] = [
   'historical',
   'inactive',
 ];
-
-function isPublicDetailStatus(
-  value: unknown,
-): value is PublicDetailPlayerStatus {
-  return (
-    typeof value === 'string' &&
-    ALLOWED_PLAYER_STATUSES.includes(value as PublicDetailPlayerStatus)
-  );
-}
-
-export function normalizePlayerLookupId(rawId: string | number): number | null {
-  if (typeof rawId === 'number') {
-    return Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null;
-  }
-  const trimmed = rawId.trim();
-  if (!/^[1-9]\d*$/.test(trimmed)) {
-    return null;
-  }
-  const parsed = Number(trimmed);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-function emptyCategoryStats(): PlayerCategoryStats {
-  return {
-    totals: {
-      matches: 0,
-      goals: 0,
-      assists: 0,
-      yellowCards: 0,
-      redCards: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-      teamGoalsPlayed: 0,
-      goalsPerMatch: 0,
-      assistsPerMatch: 0,
-      teamGoalSharePct: null,
-      teamAssistSharePct: null,
-    },
-    seasons: [],
-    matches: [],
-    assistPartners: [],
-    goalTimingBuckets: [],
-  };
-}
 
 async function getPayloadClient(
   payload?: Pick<Payload, 'find'>,
@@ -138,7 +96,7 @@ async function findPublicPlayerByIdDirect(
   );
 
   const playerDoc = playerResult.docs.at(0);
-  if (!playerDoc || !isPublicDetailStatus(playerDoc.status)) {
+  if (!playerDoc || !isOneOf(playerDoc.status, ALLOWED_PLAYER_STATUSES)) {
     return null;
   }
   const playerName = toNonEmptyStringOrNull(playerDoc.name);
@@ -361,18 +319,20 @@ async function findPublicPlayerByIdDirect(
             playerId,
             playerNameById,
           )
-        : emptyCategoryStats(),
+        : createEmptyPlayerCategoryStats(),
     friendly:
       friendlyMatches.length > 0
         ? derivePlayerCategoryStats(friendlyMatches, playerId, playerNameById)
-        : emptyCategoryStats(),
+        : createEmptyPlayerCategoryStats(),
   };
 }
 
 const getCachedPublicPlayerById = unstable_cache(
   async (lookupId: number): Promise<PublicPlayerDetailData | null> =>
     findPublicPlayerByIdDirect(lookupId),
-  ['public-player-detail-v1'],
+  // Bump when the cached public stats shape or calculation changes; Vercel may
+  // share Data Cache entries between deployments, including derived match shares.
+  ['public-player-detail-v3'],
   {
     tags: [TEAM_CACHE_TAG, MATCHES_CACHE_TAG],
     revalidate: 3600,
@@ -383,7 +343,7 @@ export async function findPublicPlayerById(
   rawId: string | number,
   payload?: Pick<Payload, 'find'>,
 ): Promise<PublicPlayerDetailData | null> {
-  const lookupId = normalizePlayerLookupId(rawId);
+  const lookupId = normalizeLookupId(rawId);
   if (lookupId === null) {
     return null;
   }

@@ -64,6 +64,8 @@ function buildSampleData(
     outcome: 'W' as const,
     goals: index === 0 ? 2 : 0,
     assists: index === 0 ? 1 : 0,
+    teamGoals: 6,
+    teamGoalSharePct: index === 0 ? 50 : 0,
     yellowCards: 0,
     redCards: 0,
   }));
@@ -149,7 +151,20 @@ function selectTab(name: string) {
 
 describe('PlayerDetail', () => {
   it('renders hero, privacy-safe fields, expandable seasons, butterfly table toggle, and links', () => {
-    render(<PlayerDetail data={buildSampleData()} />);
+    const baseData = buildSampleData();
+    const matches = baseData.competition.matches.map((match, index) =>
+      index === 0
+        ? {
+            ...match,
+            teamGoalSharePct: undefined as unknown as number | null,
+          }
+        : match,
+    );
+    const data = {
+      ...baseData,
+      competition: { ...baseData.competition, matches },
+    };
+    render(<PlayerDetail data={data} />);
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Robin Test' }),
@@ -161,8 +176,27 @@ describe('PlayerDetail', () => {
     ).toBe('/team');
     expect(screen.queryByText(/licenseStatus/i)).toBeNull();
     expect(screen.queryByText(/Leeftijd/i)).toBeNull();
+    expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
     expect(screen.getByText(/n = 3 doelpunten/)).toBeTruthy();
     expect(screen.getByText(/Kleine steekproef/)).toBeTruthy();
+    expect(screen.getAllByRole('columnheader', { name: 'D+A' })).toHaveLength(
+      2,
+    );
+    expect(
+      screen.getAllByRole('columnheader', { name: '% teamgoals' }),
+    ).toHaveLength(2);
+    expect(screen.getAllByTitle('3 D+A van 6 teamgoals')).toHaveLength(2);
+    expect(screen.getAllByText('50%')).toHaveLength(2);
+    expect(screen.queryByText(/undefined%/i)).toBeNull();
+    expect(
+      screen.getByTestId('season-trend-chart').parentElement?.parentElement
+        ?.className,
+    ).toContain('px-4 pt-8');
+    const desktopMatchTable = screen
+      .getByRole('region', { name: 'Wedstrijden speler, brede tabel' })
+      .querySelector('table');
+    expect(desktopMatchTable?.className).toContain('table-fixed');
+    expect(desktopMatchTable?.className).not.toContain('min-w-[48rem]');
 
     // Expandable seasons: 6 initially, 8 after click
     const expandButton = screen.getByRole('button', {
@@ -191,6 +225,16 @@ describe('PlayerDetail', () => {
     expect(screen.getByText(/40% \(4\/10\)/)).toBeTruthy();
     expect(screen.getByText(/50% \(3\/6\)/)).toBeTruthy();
     expect(screen.getByText(/min\. 3 assists/i)).toBeTruthy();
+    const assistHeading = screen.getByRole('heading', {
+      name: 'Assist van / Assist aan',
+    });
+    const assistToolbar = assistHeading.parentElement;
+    expect(
+      assistToolbar?.contains(screen.getByRole('tab', { name: '%' })),
+    ).toBe(true);
+    expect(
+      assistToolbar?.contains(screen.getByText(/Aandeel in elkaars/)),
+    ).toBe(false);
 
     // Toggle season trend chart between Totaal, Per wed., and % team
     expect(

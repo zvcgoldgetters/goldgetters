@@ -89,6 +89,16 @@ export function getAverage(value: number, count: number): number {
   return count > 0 ? value / count : 0;
 }
 
+export function formatPerMatchAverage(value: number, matches: number): string {
+  if (matches <= 0) {
+    return '—';
+  }
+  return new Intl.NumberFormat('nl-BE', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(value / matches);
+}
+
 export function formatAverage(value: number, count: number): string {
   if (count <= 0) {
     return '0.00';

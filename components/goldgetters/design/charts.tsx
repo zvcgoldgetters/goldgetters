@@ -1,6 +1,6 @@
 'use client';
 
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   Bar,
   BarChart,
@@ -19,6 +19,82 @@ import {
   type ChartConfig,
 } from '@/components/ui/chart';
 import { BodyText, DisplayTitle, MonoText } from './typography';
+
+export const GOLDGETTERS_MONO_CHART_TICK = {
+  fontFamily: 'var(--font-mono)',
+  fontVariant: 'tabular-nums',
+} as const;
+
+export function GoldgettersChartFrame({
+  config,
+  ariaLabel,
+  ariaDescribedBy,
+  size = 'compact',
+  children,
+}: {
+  config: ChartConfig;
+  ariaLabel: string;
+  ariaDescribedBy?: string;
+  size?: 'compact' | 'wide';
+  children: ReactNode;
+}) {
+  return (
+    <ChartContainer
+      config={config}
+      className={
+        size === 'wide' ? 'aspect-auto h-64 w-full' : 'aspect-auto h-56 w-full'
+      }
+      role="img"
+      aria-label={ariaLabel}
+      aria-describedby={ariaDescribedBy}
+    >
+      {children}
+    </ChartContainer>
+  );
+}
+
+/* eslint-disable id-length -- SVG labels use Recharts' x/y callback names. */
+export function OutsideBarValueLabel({
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+  label,
+  side,
+}: {
+  x?: number | string;
+  y?: number | string;
+  width?: number | string;
+  height?: number | string;
+  label: string;
+  side: 'left' | 'right';
+}) {
+  if (!label) {
+    return null;
+  }
+  const posX = Number(x);
+  const posY = Number(y);
+  const barWidth = Number(width);
+  const barHeight = Number(height);
+  const anchorX =
+    side === 'left'
+      ? Math.min(posX, posX + barWidth) - 6
+      : Math.max(posX, posX + barWidth) + 6;
+  const centerY = posY + barHeight / 2;
+
+  return (
+    <text
+      x={anchorX}
+      y={centerY}
+      dy="0.35em"
+      textAnchor={side === 'left' ? 'end' : 'start'}
+      className="fill-foreground font-mono text-xs tabular-nums"
+    >
+      {label}
+    </text>
+  );
+}
+/* eslint-enable id-length */
 
 export type BreakdownDonutItem = {
   key: string;
@@ -119,6 +195,7 @@ export function BreakdownDonutChart({
         <ChartContainer
           config={config}
           className="aspect-square size-full"
+          role="img"
           aria-label={ariaLabel}
         >
           <PieChart accessibilityLayer>

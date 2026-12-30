@@ -3,7 +3,7 @@ import {
   getPlayerAssistPartners,
   type AssistEventInput,
   type PlayerAssistPartner,
-} from '@/features/statistics/assist-pairs';
+} from '@/lib/assist-pairs';
 import { isGoldgettersTeam } from '@/lib/statistics';
 
 export type PlayerStatCategory = 'competition' | 'friendly';
@@ -70,9 +70,34 @@ export type PlayerMatchRow = {
   outcome: 'W' | 'G' | 'V' | null;
   goals: number;
   assists: number;
+  teamGoals: number;
+  teamGoalSharePct: number | null;
   yellowCards: number;
   redCards: number;
 };
+
+export function getMatchTeamGoalSharePct(
+  match: Pick<
+    PlayerMatchRow,
+    'goals' | 'assists' | 'teamGoals' | 'teamGoalSharePct'
+  >,
+): number | null {
+  if (
+    typeof match.teamGoalSharePct === 'number' &&
+    Number.isFinite(match.teamGoalSharePct)
+  ) {
+    return match.teamGoalSharePct;
+  }
+  if (
+    Number.isFinite(match.goals) &&
+    Number.isFinite(match.assists) &&
+    Number.isFinite(match.teamGoals) &&
+    match.teamGoals > 0
+  ) {
+    return Math.round(((match.goals + match.assists) / match.teamGoals) * 100);
+  }
+  return null;
+}
 
 export type PlayerCategoryStats = {
   totals: PlayerTotals;
@@ -81,6 +106,30 @@ export type PlayerCategoryStats = {
   assistPartners: PlayerAssistPartnerRow[];
   goalTimingBuckets: PlayerGoalTimingBucket[];
 };
+
+export function createEmptyPlayerCategoryStats(): PlayerCategoryStats {
+  return {
+    totals: {
+      matches: 0,
+      goals: 0,
+      assists: 0,
+      yellowCards: 0,
+      redCards: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+      teamGoalsPlayed: 0,
+      goalsPerMatch: 0,
+      assistsPerMatch: 0,
+      teamGoalSharePct: null,
+      teamAssistSharePct: null,
+    },
+    seasons: [],
+    matches: [],
+    assistPartners: [],
+    goalTimingBuckets: [],
+  };
+}
 
 export type PlayerLeagueInput = {
   name?: string | null;
@@ -404,6 +453,11 @@ export function derivePlayerCategoryStats(
       outcome,
       goals: tally.goals,
       assists: tally.assists,
+      teamGoals: teamGoalsForMatch,
+      teamGoalSharePct: computeSharePercent(
+        tally.goals + tally.assists,
+        teamGoalsForMatch,
+      ),
       yellowCards: tally.yellowCards,
       redCards: tally.redCards,
     };

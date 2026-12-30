@@ -13,6 +13,26 @@ export function toFiniteNumberOrNull(
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+/** Accept only positive safe-integer IDs in numeric or canonical string form. */
+export function normalizeLookupId(rawId: string | number): number | null {
+  if (typeof rawId === 'number') {
+    return Number.isSafeInteger(rawId) && rawId > 0 ? rawId : null;
+  }
+  const trimmed = rawId.trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) {
+    return null;
+  }
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
+export function isOneOf<const T extends string>(
+  value: unknown,
+  allowedValues: readonly T[],
+): value is T {
+  return typeof value === 'string' && allowedValues.includes(value as T);
+}
+
 type RelationValue =
   string | number | { id: string | number } | null | undefined;
 

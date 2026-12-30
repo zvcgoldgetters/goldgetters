@@ -2,6 +2,40 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { WideDataTable } from './data-table';
+
+const PLAYER_MATCH_COLUMN_WIDTHS = [
+  'w-[11%]',
+  'w-[29%]',
+  'w-[18%]',
+  'w-[5%]',
+  'w-[5%]',
+  'w-[7%]',
+  'w-[11%]',
+  'w-[14%]',
+] as const;
+
+export function PlayerChartInset({ children }: { children: ReactNode }) {
+  return <div className="px-4 pt-8 pb-1">{children}</div>;
+}
+
+export function PlayerMatchTable({ children }: { children: ReactNode }) {
+  return (
+    <WideDataTable className="w-full min-w-0 table-fixed">
+      {children}
+    </WideDataTable>
+  );
+}
+
+export function PlayerMatchTableColumns() {
+  return (
+    <colgroup>
+      {PLAYER_MATCH_COLUMN_WIDTHS.map((width, index) => (
+        <col key={`player-match-column-${index}`} className={width} />
+      ))}
+    </colgroup>
+  );
+}
 
 export function PlayerHeroLayout({ children }: { children: ReactNode }) {
   return (
