@@ -16,6 +16,7 @@ const LEGACY_PAGE_REDIRECTS = [
   ['/drupal/ploeg', '/team'],
   ['/drupal', '/'],
   ['/drupal/nieuws', '/nieuws'],
+  ['/nieuwsarchief', '/nieuws'],
   ['/drupal/nieuwsarchief', '/nieuws'],
   ['/drupal/fotos', '/fotos'],
   ['/drupal/contact', '/contact'],
@@ -40,6 +41,13 @@ const LEGACY_CALENDAR_ALIASES = [
   '/drupal/ical/wedstrijden.ics',
 ] as const;
 
+const LEGACY_RSVP_PATHS = [
+  '/rsvp',
+  '/drupal/rsvp',
+  '/rsvp/invite/placeholder-no-token',
+  '/drupal/rsvp/invite/placeholder-no-token',
+] as const;
+
 async function requestRedirect(
   request: APIRequestContext,
   source: string,
@@ -62,6 +70,20 @@ LEGACY_PAGE_REDIRECTS.forEach(([source, destination]) => {
   }) => {
     await requestRedirect(request, source, destination);
   });
+});
+
+test('/statistieken/tegenstanders redirects to /statistieken/all#tegenstanders via App Router', async ({
+  page,
+}) => {
+  // Currently implemented via App Router permanentRedirect() in page.tsx,
+  // which responds with HTTP 200 and redirects client-side. Moving it to
+  // next.config.ts for a true HTTP 308 is tracked as a follow-up on #102.
+  const response = await page.goto('/statistieken/tegenstanders');
+  expect(response?.status()).toBe(OK);
+  await page.waitForURL('**/statistieken/all#tegenstanders');
+  const destination = new URL(page.url());
+  expect(destination.pathname).toBe('/statistieken/all');
+  expect(destination.hash).toBe('#tegenstanders');
 });
 
 test('the legacy Drupal RSS URL redirects to the public RSS feed', async ({
@@ -104,13 +126,25 @@ test('the legacy Drupal news archive query redirects to the news listing', async
   expect(destination.searchParams.get('q')).toBe('nieuwsarchief');
 });
 
-test('unmapped Drupal query routes remain outside the homepage redirect', async ({
-  request,
-}) => {
-  const response = await request.get('/drupal?q=unknown', {
-    maxRedirects: 0,
+['unknown', 'unknown-route'].forEach((unknownQuery) => {
+  test(`unmapped Drupal query route /drupal?q=${unknownQuery} returns 404`, async ({
+    request,
+  }) => {
+    const response = await request.get(`/drupal?q=${unknownQuery}`, {
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(NOT_FOUND);
   });
-  expect(response.status()).toBe(NOT_FOUND);
+});
+
+LEGACY_RSVP_PATHS.forEach((rsvpPath) => {
+  test(`legacy RSVP path ${rsvpPath} returns 404 with no redirect`, async ({
+    request,
+  }) => {
+    const response = await request.get(rsvpPath, { maxRedirects: 0 });
+    expect(response.status()).toBe(NOT_FOUND);
+    expect(response.headers().location).toBeUndefined();
+  });
 });
 
 test('the legacy calendar redirects directly to the season-independent feed', async ({
