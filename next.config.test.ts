@@ -117,4 +117,25 @@ describe('legacy route redirects', () => {
       has: [{ type: 'query', key: 'q', value: 'nieuwsarchief' }],
     });
   });
+
+  it('keeps every configured redirect permanent, unique, and non-self-referential', async () => {
+    const redirects = (await nextConfig.redirects?.()) ?? [];
+    expect(redirects.length).toBeGreaterThan(0);
+
+    redirects.forEach((rule) => {
+      expect(rule.permanent).toBe(true);
+      expect(rule.source.startsWith('/')).toBe(true);
+      expect(rule.destination.startsWith('/')).toBe(true);
+      expect(rule.destination).not.toBe(rule.source);
+    });
+
+    const keys = redirects.map((rule) =>
+      JSON.stringify({
+        source: rule.source,
+        has: rule.has ?? [],
+        missing: rule.missing ?? [],
+      }),
+    );
+    expect(new Set(keys).size).toBe(keys.length);
+  });
 });
