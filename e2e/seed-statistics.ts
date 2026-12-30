@@ -161,6 +161,25 @@ try {
       joinedAt: '2019-01-01',
     },
   });
+
+  const legacyRedirectPlayer = await payload.create({
+    collection: 'players',
+    data: {
+      name: 'Synthetic Legacy Redirect Player',
+      status: 'historical',
+      licenseStatus: 'player',
+      birthDate: '2000-01-02',
+    },
+  });
+  await payload.create({
+    collection: 'source-records',
+    data: {
+      sourceId: '920000001',
+      sourceType: 'drupal-user-player',
+      targetCollection: 'players',
+      targetId: String(legacyRedirectPlayer.id),
+    },
+  });
 } finally {
   await payload.destroy();
 }

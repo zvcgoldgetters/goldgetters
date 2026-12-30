@@ -7,6 +7,7 @@ import {
 
 const OK = 200;
 const PERMANENT_REDIRECT = 308;
+const TEMPORARY_REDIRECT = 307;
 const NOT_FOUND = 404;
 const CALENDAR_FEED = '/wedstrijden/kalender.ics';
 const RSS_FEED = '/rss.xml';
@@ -150,6 +151,56 @@ test('the legacy calendar redirects directly to the season-independent feed', as
   expect(await readCalendarEventIds(feedWithSeason)).toEqual(
     await readCalendarEventIds(feed),
   );
+});
+
+// The resolver's unit tests cover all four public statuses; this E2E case verifies
+// the real route's database mapping and redirect response with one active fixture.
+test('a mapped Drupal player UID redirects to its public team detail route', async ({
+  request,
+  page,
+}) => {
+  const redirect = await request.get('/drupal/user/920000001', {
+    maxRedirects: 0,
+  });
+  expect(redirect.status()).toBe(PERMANENT_REDIRECT);
+
+  const location = new URL(redirect.headers().location, redirect.url());
+  expect(location.origin).toBe(new URL(redirect.url()).origin);
+  expect(location.pathname).toMatch(/^\/team\/\d+$/);
+  expect(location.search).toBe('');
+  expect(location.hash).toBe('');
+
+  await page.goto(location.pathname);
+  await expect(
+    page.getByRole('heading', {
+      name: 'Synthetic Legacy Redirect Player',
+      level: 1,
+    }),
+  ).toBeVisible();
+
+  const responseBody = await redirect.text();
+  expect(responseBody).not.toContain('Synthetic Legacy Redirect Player');
+  expect(responseBody).not.toContain('licenseStatus');
+  expect(responseBody).not.toContain('2000-01-02');
+});
+
+['929999999', 'not-a-number'].forEach((uid) => {
+  test(`unknown or malformed Drupal player UID ${uid} falls back to the team route`, async ({
+    request,
+  }) => {
+    const redirect = await request.get(`/drupal/user/${uid}`, {
+      maxRedirects: 0,
+    });
+    expect(redirect.status()).toBe(TEMPORARY_REDIRECT);
+    const location = new URL(redirect.headers().location, redirect.url());
+    expect(location.origin).toBe(new URL(redirect.url()).origin);
+    expect(location.pathname).toBe('/team');
+
+    const responseBody = await redirect.text();
+    expect(responseBody).not.toContain('Synthetic Legacy Redirect Player');
+    expect(responseBody).not.toContain('licenseStatus');
+    expect(responseBody).not.toContain('2000-01-02');
+  });
 });
 
 LEGACY_CALENDAR_ALIASES.forEach((alias) => {
