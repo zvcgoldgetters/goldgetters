@@ -4,7 +4,22 @@ import { Rss } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
 import { cn } from '@/lib/utils';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
+import {
+  FacebookIcon,
+  GitHubIcon,
+  XIcon,
+} from '@/components/goldgetters/design/brand-icons';
 import { textLinkVariants } from '@/components/goldgetters/design/typography';
+import {
+  siteSocialLinks,
+  type SiteSocialLinkId,
+} from '@/components/navigation/site-social-links';
+
+const socialIcons: Record<SiteSocialLinkId, React.ComponentType> = {
+  facebook: FacebookIcon,
+  'x-twitter': XIcon,
+  github: GitHubIcon,
+};
 
 const footerTouchTargetClassName = 'min-h-11 min-w-11';
 
@@ -19,6 +34,12 @@ const footerBottomLinkClassName = cn(
   textLinkVariants({ variant: 'footer' }),
   footerTouchTargetClassName,
   'inline-flex items-center gap-1.5 rounded-sm px-1 text-sm tracking-[0.04em] motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+);
+
+const footerSocialLinkClassName = cn(
+  textLinkVariants({ variant: 'footer' }),
+  footerTouchTargetClassName,
+  'inline-flex items-center justify-center rounded-sm text-brand-muted motion-reduce:transition-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
 );
 
 const footerHeadingClassName =
@@ -52,6 +73,27 @@ export function GoldgettersFooter() {
               Zaalvoetbalclub actief sinds 2011. Volg onze wedstrijden, ontdek
               de ploeg en blijf op de hoogte van de club.
             </p>
+            <ul
+              aria-label="Volg ZVC Goldgetters"
+              className="flex flex-wrap items-center gap-1"
+            >
+              {siteSocialLinks.map((social) => {
+                const Icon = socialIcons[social.id];
+                return (
+                  <li key={social.id}>
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${social.label} (opent in nieuw tabblad)`}
+                      className={footerSocialLinkClassName}
+                    >
+                      <Icon />
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
 
           <div className="flex flex-col gap-2 md:gap-3 lg:col-span-3">
