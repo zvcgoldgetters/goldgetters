@@ -97,9 +97,14 @@ describe('legacy route redirects', () => {
     });
   });
 
-  it('redirects Drupal opponent statistics to the current all-seasons section', async () => {
+  it('redirects opponent statistics and Drupal variant to the current all-seasons section', async () => {
     const redirects = await nextConfig.redirects?.();
 
+    expect(redirects).toContainEqual({
+      source: '/statistieken/tegenstanders',
+      destination: '/statistieken/all#tegenstanders',
+      permanent: true,
+    });
     expect(redirects).toContainEqual({
       source: '/drupal/statistieken/tegenstanders',
       destination: '/statistieken/all#tegenstanders',
