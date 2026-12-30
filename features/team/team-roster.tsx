@@ -8,6 +8,7 @@ import {
   RosterCardHeaderRow,
   RosterCardIdentity,
   RosterCardMetaRow,
+  RosterCardPlayerLink,
   RosterCardPlayerName,
   RosterCardTenure,
   RosterCardTitleRow,
@@ -213,7 +214,7 @@ function CorePlayerCard({
   const tenureLabel = formatElapsedDuration(player, currentYear);
 
   return (
-    <GoldgettersCard variant="flush">
+    <GoldgettersCard variant="flush" interactive>
       <RosterPortraitFrame
         fallbackLabel={player.initials}
         image={player.photo}
@@ -226,7 +227,11 @@ function CorePlayerCard({
             <RosterCardIdentity>
               <RosterCardTitleRow>
                 <DisplayTitle asChild size="detail">
-                  <RosterCardPlayerName>{player.name}</RosterCardPlayerName>
+                  <RosterCardPlayerName>
+                    <RosterCardPlayerLink href={`/team/${player.id}`} stretched>
+                      {player.name}
+                    </RosterCardPlayerLink>
+                  </RosterCardPlayerName>
                 </DisplayTitle>
                 {badgeLabel ? (
                   <GoldgettersBadge tone="gold">{badgeLabel}</GoldgettersBadge>
