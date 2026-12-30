@@ -22,6 +22,7 @@ const LEGACY_PAGE_REDIRECTS = [
   ['/drupal/contact', '/contact'],
   ['/drupal/contact/algemeen', '/contact'],
   ['/drupal/wedstrijden', '/wedstrijden'],
+  ['/statistieken/tegenstanders', '/statistieken/all#tegenstanders'],
   ['/drupal/statistieken/tegenstanders', '/statistieken/all#tegenstanders'],
   ['/calendar/month', '/wedstrijden'],
   ['/calendar/week', '/wedstrijden'],
@@ -70,20 +71,6 @@ LEGACY_PAGE_REDIRECTS.forEach(([source, destination]) => {
   }) => {
     await requestRedirect(request, source, destination);
   });
-});
-
-test('/statistieken/tegenstanders redirects to /statistieken/all#tegenstanders via App Router', async ({
-  page,
-}) => {
-  // Currently implemented via App Router permanentRedirect() in page.tsx,
-  // which responds with HTTP 200 and redirects client-side. Moving it to
-  // next.config.ts for a true HTTP 308 is tracked as a follow-up on #102.
-  const response = await page.goto('/statistieken/tegenstanders');
-  expect(response?.status()).toBe(OK);
-  await page.waitForURL('**/statistieken/all#tegenstanders');
-  const destination = new URL(page.url());
-  expect(destination.pathname).toBe('/statistieken/all');
-  expect(destination.hash).toBe('#tegenstanders');
 });
 
 test('the legacy Drupal RSS URL redirects to the public RSS feed', async ({

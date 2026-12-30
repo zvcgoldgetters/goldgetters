@@ -303,6 +303,16 @@ test('the legacy opponents URL and statistics breadcrumb reach the all-seasons s
     ).toHaveText('Alle seizoenen');
   };
 
+  const redirect = await page.request.get('/statistieken/tegenstanders', {
+    maxRedirects: 0,
+  });
+  expect(redirect.status()).toBe(308);
+  const destination = new URL(
+    redirect.headers().location ?? '',
+    redirect.url(),
+  );
+  expect(`${destination.pathname}${destination.hash}`).toBe(OPPONENTS_ANCHOR);
+
   const response = await page.goto('/statistieken/tegenstanders');
   expect(response?.status()).toBe(OK_STATUS);
   await expectOpponentsSection();

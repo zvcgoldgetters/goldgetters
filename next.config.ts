@@ -53,6 +53,11 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: '/statistieken/tegenstanders',
+        destination: '/statistieken/all#tegenstanders',
+        permanent: true,
+      },
+      {
         source: '/drupal/statistieken/tegenstanders',
         destination: '/statistieken/all#tegenstanders',
         permanent: true,
