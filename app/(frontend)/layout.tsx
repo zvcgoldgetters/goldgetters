@@ -3,7 +3,7 @@ import { Alata, Radio_Canada_Big, Red_Hat_Mono } from 'next/font/google';
 import './globals.css';
 import { GoldgettersShell } from '@/components/goldgetters/layout/shell';
 import { GoldgettersHeader } from '@/components/goldgetters/site/header';
-import { GoldgettersFooter } from '@/components/goldgetters/site/footer';
+import { GoldgettersFooter } from '@/components/goldgetters/design/footer';
 import { ServiceWorkerRegister } from '@/components/goldgetters/site/service-worker-register';
 import { buildDefaultMetadata } from '@/lib/seo';
 

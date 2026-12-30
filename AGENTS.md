@@ -109,7 +109,7 @@ empty local database, and let `npm run dev` push the current schema.
 ## UI and Styling
 
 - Keep `components/ui/*` as standard shadcn/ui primitives. Their internal primitive classes are fine; do not add Goldgetters-specific brand overrides or variants there.
-- Keep Goldgetters-specific styling, variants, `className`, and inline `style` props in `components/goldgetters/design/*`. Put structural layout wrappers in `design/*` or `layout/*`, rather than adding ad-hoc overrides. Components in `site/*`, `sections/*`, and page files should compose these components without `className` or custom styles.
+- Keep Goldgetters-specific styling, variants, `className`, and inline `style` props in `components/goldgetters/design/*`. Put structural layout wrappers in `design/*` or `layout/*`, rather than adding ad-hoc overrides. ESLint rejects JSX `className` and `style` props in `components/goldgetters/site/*` and `sections/*`; those components should compose design and layout components.
 
 ## Payload and Admin Notes
 

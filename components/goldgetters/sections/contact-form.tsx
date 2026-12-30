@@ -587,14 +587,11 @@ export function ContactForm() {
             </ContactLiveRegion>
 
             {submitStatus === 'success' ? (
-              <ContactStatusAlert status="success">
-                <>
-                  <span className="block">{nl.contact.form.successTitle}</span>
-                  <span className="mt-1 block font-normal">
-                    {nl.contact.form.success}
-                  </span>
-                </>
-              </ContactStatusAlert>
+              <ContactStatusAlert
+                status="success"
+                title={nl.contact.form.successTitle}
+                description={nl.contact.form.success}
+              />
             ) : null}
 
             {submitStatus === 'error' ? (
