@@ -13,12 +13,12 @@ export const userRoleOptions: readonly {
   label: string;
   value: UserRole;
 }[] = [
-  { label: 'Administrator', value: 'administrator' },
-  { label: 'Director', value: 'director' },
-  { label: 'Team Manager', value: 'team-manager' },
-  { label: 'Treasurer', value: 'treasurer' },
-  { label: 'Editor', value: 'editor' },
-  { label: 'Member', value: 'member' },
+  { label: 'Beheerder', value: 'administrator' },
+  { label: 'Bestuurder', value: 'director' },
+  { label: 'Ploegverantwoordelijke', value: 'team-manager' },
+  { label: 'Penningmeester', value: 'treasurer' },
+  { label: 'Redacteur', value: 'editor' },
+  { label: 'Lid', value: 'member' },
 ];
 
 const validUserRoles = new Set<string>(userRoles);

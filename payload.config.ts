@@ -1,6 +1,7 @@
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { buildConfig } from 'payload';
+import { nl } from 'payload/i18n/nl';
 import sharp from 'sharp';
 import { sqliteAdapter } from '@payloadcms/db-sqlite';
 import { lexicalEditor } from '@payloadcms/richtext-lexical';
@@ -29,6 +30,10 @@ import {
 import { createPayloadEmailAdapter } from './payload/emailAdapter';
 import { serverEnv } from './lib/env/server';
 import { createMediaStorage } from './payload/s3Storage';
+import {
+  withDutchAdminLabels,
+  withDutchGlobalLabels,
+} from './payload/admin/dutchLabels';
 
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -41,6 +46,10 @@ const mediaStorage = createMediaStorage();
 
 export default buildConfig({
   sharp,
+  i18n: {
+    fallbackLanguage: 'nl',
+    supportedLanguages: { nl },
+  },
   admin: {
     user: 'users',
     components: {
@@ -86,8 +95,12 @@ export default buildConfig({
     Bookings,
     SourceRecords,
     ImportRuns,
-  ].map(withDefaultDenyCollectionAccess),
-  globals: [clubSettings].map(withDefaultDenyGlobalAccess),
+  ]
+    .map(withDutchAdminLabels)
+    .map(withDefaultDenyCollectionAccess),
+  globals: [clubSettings]
+    .map(withDutchGlobalLabels)
+    .map(withDefaultDenyGlobalAccess),
   editor: lexicalEditor(),
   email: createPayloadEmailAdapter({
     fromAddress: serverEnv.payloadEmailFrom,

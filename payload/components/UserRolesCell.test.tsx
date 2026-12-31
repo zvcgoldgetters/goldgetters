@@ -17,7 +17,7 @@ describe('UserRolesCell', () => {
     );
 
     expect(
-      screen.getByText('Administrator, Team Manager, custom-role'),
+      screen.getByText('Beheerder, Ploegverantwoordelijke, custom-role'),
     ).toBeTruthy();
   });
 

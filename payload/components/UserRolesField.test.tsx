@@ -55,7 +55,7 @@ describe('UserRolesField', () => {
   it('renders a multi-select input with all role options for administrators', () => {
     render(
       <UserRolesField
-        field={{ name: 'roles', label: 'Roles', required: true }}
+        field={{ name: 'roles', label: 'Rollen', required: true }}
         path="roles"
       />,
     );
@@ -68,8 +68,8 @@ describe('UserRolesField', () => {
     expect(passedProps.options).toHaveLength(allRoleCount);
 
     passedProps.onChange?.([
-      { label: 'Member', value: 'member' },
-      { label: 'Treasurer', value: 'treasurer' },
+      { label: 'Lid', value: 'member' },
+      { label: 'Penningmeester', value: 'treasurer' },
     ]);
     expect(setValue).toHaveBeenCalledWith(['member', 'treasurer']);
   });
@@ -81,7 +81,7 @@ describe('UserRolesField', () => {
 
     const { rerender } = render(
       <UserRolesField
-        field={{ name: 'roles', label: 'Roles', required: true }}
+        field={{ name: 'roles', label: 'Rollen', required: true }}
         path="roles"
       />,
     );
@@ -102,13 +102,30 @@ describe('UserRolesField', () => {
     });
     rerender(
       <UserRolesField
-        field={{ name: 'roles', label: 'Roles', required: true }}
+        field={{ name: 'roles', label: 'Rollen', required: true }}
         path="roles"
       />,
     );
 
     const existingAdminProps = mockSelectInput.mock.calls[1][0];
     expect(existingAdminProps.options).toHaveLength(allRoleCount);
+  });
+
+  it('returns Dutch validation messages for invalid role selections', () => {
+    render(
+      <UserRolesField
+        field={{ name: 'roles', label: 'Rollen', required: true }}
+        path="roles"
+      />,
+    );
+
+    const options = mockUseField.mock.calls[0][0] as {
+      validate?: (value: unknown) => unknown;
+    };
+    expect(options.validate?.([])).toBe('Selecteer minstens één geldige rol.');
+    expect(options.validate?.(['member', 'member'])).toBe(
+      'Rollen moeten geldige, unieke waarden zijn.',
+    );
   });
 
   it('does not update values when read-only', () => {
@@ -122,7 +139,7 @@ describe('UserRolesField', () => {
 
     const passedProps = mockSelectInput.mock.calls[0][0];
     expect(passedProps.readOnly).toBe(true);
-    passedProps.onChange?.([{ label: 'Member', value: 'member' }]);
+    passedProps.onChange?.([{ label: 'Lid', value: 'member' }]);
     expect(setValue).not.toHaveBeenCalled();
   });
 });
@@ -138,6 +155,6 @@ describe('UserRolesCell', () => {
       />,
     );
 
-    expect(screen.getByText('Administrator, Member')).toBeTruthy();
+    expect(screen.getByText('Beheerder, Lid')).toBeTruthy();
   });
 });

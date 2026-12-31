@@ -60,13 +60,13 @@ export const UserRolesField: JSONFieldClientComponent = ({
 
       const normalized = normalizeRoleValues(nextValue);
       if (normalized.length === 0) {
-        return 'At least one valid role is required.';
+        return 'Selecteer minstens één geldige rol.';
       }
 
       return normalized.every(isUserRole) &&
         new Set(normalized).size === normalized.length
         ? true
-        : 'Roles must be unique valid role values.';
+        : 'Rollen moeten geldige, unieke waarden zijn.';
     },
     [readOnly],
   );

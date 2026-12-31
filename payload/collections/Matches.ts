@@ -36,7 +36,7 @@ const validateUniqueAppearances: RelationshipFieldValidation = (value) => {
     .filter((id): id is number | string => id !== undefined);
 
   if (new Set(ids).size !== ids.length) {
-    return 'A player cannot appear more than once in the same match.';
+    return 'Een speler kan maar één keer aan dezelfde wedstrijd deelnemen.';
   }
 
   return true;
@@ -55,13 +55,13 @@ const validateAssistPlayer: RelationshipFieldValidation = (
   const ownGoal = sibling?.ownGoal ?? 'none';
 
   if (eventType !== 'goal' || ownGoal === 'goldgetters') {
-    return 'Assists can only be recorded for goals or opponent own goals.';
+    return 'Assists kunnen alleen bij doelpunten of eigen doelpunten van de tegenstander worden geregistreerd.';
   }
 
   const assistPlayerId = extractRelationId(value);
   const playerId = extractRelationId(sibling?.player);
   if (assistPlayerId !== undefined && assistPlayerId === playerId) {
-    return 'A player cannot assist their own goal.';
+    return 'Een speler kan geen assist geven op zijn eigen doelpunt.';
   }
 
   return true;
@@ -75,7 +75,7 @@ const validateOwnGoal: SelectFieldValidation = (value, { siblingData }) => {
   const sibling = siblingData as MatchEventSiblingData | undefined;
   const eventType = sibling?.eventType ?? 'goal';
   if (eventType !== 'goal') {
-    return 'Own goal can only be set on goal events.';
+    return 'Een eigen doelpunt kan alleen bij een doelpunt worden ingesteld.';
   }
 
   return true;
@@ -143,9 +143,9 @@ export const Matches: CollectionConfig = {
               required: true,
               defaultValue: 'goal',
               options: [
-                { label: 'Goal', value: 'goal' },
-                { label: 'Yellow card', value: 'yellow-card' },
-                { label: 'Red card', value: 'red-card' },
+                { label: 'Doelpunt', value: 'goal' },
+                { label: 'Gele kaart', value: 'yellow-card' },
+                { label: 'Rode kaart', value: 'red-card' },
               ],
             },
             {
@@ -154,9 +154,9 @@ export const Matches: CollectionConfig = {
               required: true,
               defaultValue: 'none',
               options: [
-                { label: 'None', value: 'none' },
+                { label: 'Geen', value: 'none' },
                 { label: 'Goldgetters', value: 'goldgetters' },
-                { label: 'Opponent', value: 'opponent' },
+                { label: 'Tegenstander', value: 'opponent' },
               ],
               validate: validateOwnGoal,
             },

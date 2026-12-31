@@ -26,6 +26,9 @@ export const validateMediaImageUpload: CollectionBeforeOperationHook<
     }
     await sharp(data, { failOn: 'warning' }).stats();
   } catch {
-    throw new APIError('Image file must be complete and decodable.', 400);
+    throw new APIError(
+      'Het afbeeldingsbestand is onvolledig of onleesbaar.',
+      400,
+    );
   }
 };

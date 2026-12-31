@@ -30,7 +30,7 @@ export const Bookings: CollectionConfig = {
       name: 'date',
       type: 'date',
       admin: {
-        description: 'Leave blank for an open payment with no scheduled date.',
+        description: 'Laat leeg voor een open boeking zonder geplande datum.',
       },
     },
     {

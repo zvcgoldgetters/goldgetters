@@ -36,7 +36,7 @@ export const SourceRecords: CollectionConfig = {
       hooks: { beforeValidate: [normalizeEmptyString] },
       admin: {
         description:
-          'Stable identifier from the Drupal source export (unique per sourceType).',
+          'Stabiele ID uit de Drupal-bronexport (uniek per brontype).',
       },
     },
     {
@@ -46,7 +46,7 @@ export const SourceRecords: CollectionConfig = {
       hooks: { beforeValidate: [normalizeEmptyString] },
       admin: {
         description:
-          'Source record type (for example user, file, or node bundle) combined with sourceId for uniqueness.',
+          'Type bronrecord (bijvoorbeeld gebruiker, bestand of nodebundel); samen met de bron-ID uniek.',
       },
     },
     {
@@ -55,7 +55,7 @@ export const SourceRecords: CollectionConfig = {
       hooks: { beforeValidate: [normalizeEmptyString] },
       admin: {
         description:
-          'Raw source timestamp preserved from Drupal; normalize it in importer workflows before date-based queries.',
+          'Ruwe tijdstempel uit Drupal. Normaliseer deze in importworkflows vóór zoekopdrachten op datum.',
       },
     },
     { name: 'targetCollection', type: 'text', required: true },

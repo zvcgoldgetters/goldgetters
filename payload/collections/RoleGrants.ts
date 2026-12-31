@@ -6,15 +6,15 @@ import type {
 import { denyAll, isUserRole, userRoles } from '../access/roles';
 
 const validateUser: RelationshipFieldValidation = (value) =>
-  (value !== null && value !== undefined) || 'A user is required.';
+  (value !== null && value !== undefined) || 'Een gebruiker is verplicht.';
 
 const validateRoles: JSONFieldValidation = (value) => {
   if (!Array.isArray(value) || value.length === 0) {
-    return 'At least one valid role is required.';
+    return 'Selecteer minstens één geldige rol.';
   }
   return value.every(isUserRole) && new Set(value).size === value.length
     ? true
-    : 'Roles must be unique valid role values.';
+    : 'Rollen moeten geldige, unieke waarden zijn.';
 };
 
 // Authoritative server-side role storage. `users.roles` is kept in sync for
