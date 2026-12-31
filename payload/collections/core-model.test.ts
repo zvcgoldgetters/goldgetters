@@ -624,9 +624,9 @@ describe('core Payload domain model', () => {
       required: true,
       defaultValue: 'goal',
       options: [
-        { label: 'Goal', value: 'goal' },
-        { label: 'Yellow card', value: 'yellow-card' },
-        { label: 'Red card', value: 'red-card' },
+        { label: 'Doelpunt', value: 'goal' },
+        { label: 'Gele kaart', value: 'yellow-card' },
+        { label: 'Rode kaart', value: 'red-card' },
       ],
     });
     expect(findFieldInFields(eventFields, 'ownGoal')).toMatchObject({
@@ -634,9 +634,9 @@ describe('core Payload domain model', () => {
       required: true,
       defaultValue: 'none',
       options: [
-        { label: 'None', value: 'none' },
+        { label: 'Geen', value: 'none' },
         { label: 'Goldgetters', value: 'goldgetters' },
-        { label: 'Opponent', value: 'opponent' },
+        { label: 'Tegenstander', value: 'opponent' },
       ],
     });
   });
@@ -677,7 +677,7 @@ describe('core Payload domain model', () => {
 
     expect(appearancesValidate?.([scorerId, assisterId])).toBe(true);
     expect(appearancesValidate?.([scorerId, scorerId])).toBe(
-      'A player cannot appear more than once in the same match.',
+      'Een speler kan maar één keer aan dezelfde wedstrijd deelnemen.',
     );
 
     expect(
@@ -703,7 +703,9 @@ describe('core Payload domain model', () => {
           player: scorerId,
         },
       }),
-    ).toBe('Assists can only be recorded for goals or opponent own goals.');
+    ).toBe(
+      'Assists kunnen alleen bij doelpunten of eigen doelpunten van de tegenstander worden geregistreerd.',
+    );
     expect(
       assistValidate?.(assisterId, {
         siblingData: {
@@ -712,12 +714,14 @@ describe('core Payload domain model', () => {
           player: scorerId,
         },
       }),
-    ).toBe('Assists can only be recorded for goals or opponent own goals.');
+    ).toBe(
+      'Assists kunnen alleen bij doelpunten of eigen doelpunten van de tegenstander worden geregistreerd.',
+    );
     expect(
       assistValidate?.(scorerId, {
         siblingData: { eventType: 'goal', ownGoal: 'none', player: scorerId },
       }),
-    ).toBe('A player cannot assist their own goal.');
+    ).toBe('Een speler kan geen assist geven op zijn eigen doelpunt.');
 
     expect(
       ownGoalValidate?.('goldgetters', {
@@ -733,7 +737,7 @@ describe('core Payload domain model', () => {
       ownGoalValidate?.('opponent', {
         siblingData: { eventType: 'red-card' },
       }),
-    ).toBe('Own goal can only be set on goal events.');
+    ).toBe('Een eigen doelpunt kan alleen bij een doelpunt worden ingesteld.');
   });
 
   it('uses Payload slug fields with the correct source field', () => {

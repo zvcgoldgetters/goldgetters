@@ -8,7 +8,7 @@ export const clubSettings: GlobalConfig = {
     read: isDirector,
     update: isDirector,
   }),
-  label: 'Club settings',
+  label: 'Clubinstellingen',
   fields: [
     {
       name: 'clubName',

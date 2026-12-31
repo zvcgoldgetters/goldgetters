@@ -173,12 +173,12 @@ const validateUserRoles: JSONFieldValidation = (value, options) => {
   }
 
   if (!Array.isArray(value) || value.length === 0) {
-    return 'At least one valid role is required.';
+    return 'Selecteer minstens één geldige rol.';
   }
 
   return hasUniqueValidRoles(value)
     ? true
-    : 'Roles must be unique valid role values.';
+    : 'Rollen moeten geldige, unieke waarden zijn.';
 };
 
 const pendingGrantDeletes = new WeakMap<object, Map<string, number | string>>();
