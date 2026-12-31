@@ -10,6 +10,13 @@ import {
   shortOpponentFixtureName,
 } from './statistics-fixture';
 
+const SYNTHETIC_ALBUM_COUNT = 23;
+const SYNTHETIC_NEWS_COUNT = 13;
+const SYNTHETIC_SLUG_WIDTH = 2;
+const SYNTHETIC_NEWS_YEAR = 2026;
+const SYNTHETIC_NEWS_MONTH = 0;
+const SYNTHETIC_NEWS_START_DAY = 13;
+
 function assertFixtureDatabase(databaseUri: string | undefined): void {
   const refusal =
     'Statistics fixtures require the temporary Playwright database.';
@@ -134,6 +141,68 @@ try {
       _status: 'published',
     },
   });
+  await Promise.all(
+    Array.from({ length: SYNTHETIC_ALBUM_COUNT }, (_, index) =>
+      payload.create({
+        collection: 'albums',
+        data: {
+          title: `Paginatiealbum ${String(index + 1).padStart(SYNTHETIC_SLUG_WIDTH, '0')}`,
+          eventDate: '2024-12-01',
+          _status: 'published',
+        },
+      }),
+    ),
+  );
+  const newsBody = {
+    root: {
+      type: 'root' as const,
+      direction: 'ltr' as const,
+      format: '' as const,
+      indent: 0,
+      version: 1,
+      children: [
+        {
+          type: 'paragraph' as const,
+          direction: 'ltr' as const,
+          format: '' as const,
+          indent: 0,
+          version: 1,
+          children: [
+            {
+              type: 'text' as const,
+              detail: 0,
+              format: 0,
+              mode: 'normal' as const,
+              style: '',
+              text: 'Synthetisch nieuwsbericht voor route- en paginatietests.',
+              version: 1,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  await Promise.all(
+    Array.from({ length: SYNTHETIC_NEWS_COUNT }, (_, index) =>
+      payload.create({
+        collection: 'news',
+        data: {
+          _status: 'published',
+          title: `Paginatiebericht ${String(index + 1).padStart(SYNTHETIC_SLUG_WIDTH, '0')}`,
+          slug: `paginatiebericht-${String(index + 1).padStart(SYNTHETIC_SLUG_WIDTH, '0')}`,
+          publishedAt: new Date(
+            Date.UTC(
+              SYNTHETIC_NEWS_YEAR,
+              SYNTHETIC_NEWS_MONTH,
+              SYNTHETIC_NEWS_START_DAY - index,
+            ),
+          ).toISOString(),
+          body: newsBody,
+        },
+        overrideAccess: true,
+      }),
+    ),
+  );
   await payload.create({
     collection: 'players',
     data: {

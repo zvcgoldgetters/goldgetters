@@ -14,7 +14,7 @@ test('wrapped season tabs contain both rows and filter albums by keyboard at 320
   const rail = page.getByRole('tablist', { name: 'Filter albums op seizoen' });
   const tabs = rail.getByRole('tab');
   await expect(tabs).toHaveCount(SEASON_TAB_COUNT);
-  const count = page.getByText('2 albums getoond', { exact: true });
+  const count = page.getByText('24 albums getoond', { exact: true });
   await expect(count).toBeVisible();
 
   const bounds = await rail.evaluate((element) => {

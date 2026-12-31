@@ -79,6 +79,16 @@ test('robots.txt and sitemap.xml are served with public routes and private disal
   expect(sitemapXml).toContain('<urlset');
   expect(sitemapXml).toContain('/nieuws</loc>');
   expect(sitemapXml).toContain('/wedstrijden</loc>');
+  expect(sitemapXml).toContain('/nieuws/paginatiebericht-01</loc>');
+  expect(sitemapXml).toContain('/nieuws/paginatiebericht-13</loc>');
+  expect(
+    sitemapXml.match(
+      /<loc>https?:\/\/[^<]+\/nieuws\/paginatiebericht-\d{2}<\/loc>/g,
+    ),
+  ).toHaveLength(13);
+  expect(sitemapXml).not.toContain('Paginatiebericht');
+  const articleResponse = await request.get('/nieuws/paginatiebericht-01');
+  expect(articleResponse.status()).toBe(OK_STATUS);
 });
 
 test('unknown routes return 404', async ({ page }) => {

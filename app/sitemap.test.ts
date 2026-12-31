@@ -1,27 +1,36 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PUBLIC_STATIC_ROUTES } from '@/features/seo/metadata';
+import { listPublishedNewsSlugs } from '@/features/news/data';
 import sitemap from './sitemap';
+
+vi.mock('@/features/news/data', () => ({
+  listPublishedNewsSlugs: vi.fn(),
+}));
 
 describe('app/sitemap.ts', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('returns only existing public static routes and omits /nieuws/<slug> until #97', () => {
+  it('includes existing public routes and only published news detail slugs', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://goldgetters.be');
+    vi.mocked(listPublishedNewsSlugs).mockResolvedValue([
+      'wedstrijdverslag',
+      'club-update met spatie',
+      '',
+    ]);
 
-    const entries = sitemap();
+    const entries = await sitemap();
 
-    expect(entries).toHaveLength(PUBLIC_STATIC_ROUTES.length);
-    expect(entries.map((entry) => entry.url)).toEqual(
-      PUBLIC_STATIC_ROUTES.map((route) =>
+    expect(entries.map((entry) => entry.url)).toEqual([
+      ...PUBLIC_STATIC_ROUTES.map((route) =>
         new URL(route, 'https://goldgetters.be').toString(),
       ),
-    );
-    expect(entries.some((entry) => /\/nieuws\/[^/]+$/.test(entry.url))).toBe(
-      false,
-    );
+      'https://goldgetters.be/nieuws/wedstrijdverslag',
+      'https://goldgetters.be/nieuws/club-update%20met%20spatie',
+    ]);
+    expect(listPublishedNewsSlugs).toHaveBeenCalledOnce();
   });
 });
