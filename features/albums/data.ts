@@ -119,7 +119,7 @@ function pickVariantUrl(
   return `/api/media/file/${encodeURIComponent(filename)}`;
 }
 
-function normalizePhotos(
+export function normalizePhotos(
   rawPhotos: unknown,
   albumTitle: string,
 ): PublicAlbumPhoto[] {
