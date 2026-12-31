@@ -27,10 +27,20 @@ export const revalidateNewsAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(NEWS_CACHE_TAG, '/nieuws');
 export const revalidateNewsAfterDelete: CollectionAfterDeleteHook = () =>
   revalidateCache(NEWS_CACHE_TAG, '/nieuws');
+function revalidateAlbumCaches(): void {
+  try {
+    revalidateTag(ALBUMS_CACHE_TAG, 'max');
+    revalidatePath('/fotos', 'layout');
+    revalidatePath('/wedstrijden', 'layout');
+  } catch {
+    // Next.js cache stores are unavailable in standalone scripts and Vitest.
+  }
+}
+
 export const revalidateAlbumsAfterChange: CollectionAfterChangeHook = () =>
-  revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
+  revalidateAlbumCaches();
 export const revalidateAlbumsAfterDelete: CollectionAfterDeleteHook = () =>
-  revalidateCache(ALBUMS_CACHE_TAG, '/fotos');
+  revalidateAlbumCaches();
 export const revalidateTeamAfterChange: CollectionAfterChangeHook = () =>
   revalidateCache(TEAM_CACHE_TAG, '/team');
 export const revalidateTeamAfterDelete: CollectionAfterDeleteHook = () =>

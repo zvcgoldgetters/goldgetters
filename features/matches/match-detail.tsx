@@ -1,16 +1,19 @@
-import { getTeamInitials } from '@/lib/text-formatting';
+import { formatPhotoCount, getTeamInitials } from '@/lib/text-formatting';
 import { VenueAddressLine } from './venue-address-line';
 import { computeMatchOutcome, isGoldgettersTeam } from '@/lib/matches';
 import { formatDate } from '@/lib/date-formatting';
-import { MapPin } from 'lucide-react';
+import { ArrowRight, Images, MapPin } from 'lucide-react';
 import {
   GoldgettersBadge,
   MatchResultBadge,
 } from '@/components/goldgetters/design/badge';
 import {
   GoldgettersCard,
+  GoldgettersCardBody,
   GoldgettersCardContent,
+  GoldgettersCardFooter,
   GoldgettersCardHeader,
+  MatchCardLink,
 } from '@/components/goldgetters/design/card';
 import {
   MatchCardDot,
@@ -373,6 +376,89 @@ function MatchHeadToHeadSection({
               />
             ) : null}
           </GoldgettersStack>
+        </GoldgettersCardContent>
+      </GoldgettersCard>
+    </section>
+  );
+}
+
+function MatchPhotoAlbumsSection({
+  albums,
+}: {
+  albums: NonNullable<PublicMatchDetail['albums']>;
+}) {
+  if (albums.length === 0) {
+    return null;
+  }
+  const badgeLabel =
+    albums.length === 1
+      ? formatPhotoCount(albums[0].photoCount)
+      : `${albums.length} albums`;
+
+  return (
+    <section aria-labelledby="match-photos-heading">
+      <GoldgettersCard variant="default" density="compact">
+        <GoldgettersCardHeader density="compact">
+          <GoldgettersToolbar>
+            <DisplayTitle asChild size="panel">
+              <h2 id="match-photos-heading">Foto&apos;s</h2>
+            </DisplayTitle>
+            <GoldgettersBadge tone="subtle">{badgeLabel}</GoldgettersBadge>
+          </GoldgettersToolbar>
+        </GoldgettersCardHeader>
+        <GoldgettersCardContent spacing="compact">
+          <GoldgettersGrid
+            columns={albums.length === 1 ? 'one' : 'twoSm'}
+            gap="md"
+          >
+            {albums.map((album) => {
+              const dateLabel = formatDate(album.eventDate, {
+                dateStyle: 'long',
+              });
+              const photoCountLabel = formatPhotoCount(album.photoCount);
+              return (
+                <MatchCardLink
+                  key={String(album.id)}
+                  href={`/fotos/${album.slug}`}
+                  ariaLabel={`Bekijk fotoalbum ${album.title} (${photoCountLabel})`}
+                >
+                  <GoldgettersCard variant="outlined" interactive>
+                    <MediaFrame
+                      variant="video"
+                      image={
+                        album.coverImage
+                          ? { ...album.coverImage, alt: '' }
+                          : null
+                      }
+                      fallbackLabel="ZVC"
+                    />
+                    <GoldgettersCardBody>
+                      <GoldgettersStack gap="sm">
+                        <DisplayTitle asChild size="panel">
+                          <h3>{album.title}</h3>
+                        </DisplayTitle>
+                        {dateLabel && album.eventDate ? (
+                          <MonoText>
+                            <time dateTime={album.eventDate}>{dateLabel}</time>
+                          </MonoText>
+                        ) : null}
+                      </GoldgettersStack>
+                      <GoldgettersCardFooter>
+                        <GoldgettersToolbarGroup>
+                          <Images size={14} aria-hidden="true" />
+                          <MonoText>{photoCountLabel}</MonoText>
+                        </GoldgettersToolbarGroup>
+                        <GoldgettersToolbarGroup>
+                          <BodyText size="detail">Bekijk album</BodyText>
+                          <ArrowRight size={14} aria-hidden="true" />
+                        </GoldgettersToolbarGroup>
+                      </GoldgettersCardFooter>
+                    </GoldgettersCardBody>
+                  </GoldgettersCard>
+                </MatchCardLink>
+              );
+            })}
+          </GoldgettersGrid>
         </GoldgettersCardContent>
       </GoldgettersCard>
     </section>
@@ -959,6 +1045,8 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
           <GoldgettersGrid columns="contentAside" gap="xl">
             <GoldgettersStack gap="lg">
               <MatchVenueSection venue={match.venue} mapHref={mapHref} />
+
+              <MatchPhotoAlbumsSection albums={match.albums ?? []} />
 
               <MatchHeadToHeadSection
                 headToHead={headToHead}

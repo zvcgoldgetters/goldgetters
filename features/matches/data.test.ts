@@ -147,4 +147,90 @@ describe('matches data unit behavior', () => {
     expect(matches).toHaveLength(1);
     expect(matches[0]?.title).toBe('Speeldag 7');
   });
+
+  it('includes only published linked albums with approved resized images on match detail', async () => {
+    const validImage = {
+      id: 101,
+      alt: 'Doelpunt in de tweede helft',
+      mimeType: 'image/jpeg',
+      sizes: {
+        w480: { filename: 'goal-480.webp' },
+        w960: { filename: 'goal-960.webp' },
+      },
+    };
+    const nonImage = {
+      id: 102,
+      alt: 'Wedstrijdverslag PDF',
+      mimeType: 'application/pdf',
+      sizes: { w960: { filename: 'report.pdf' } },
+    };
+    const find = vi.fn(
+      ({ collection, where }: { collection: string; where?: unknown }) => {
+        if (collection === 'matches') {
+          return {
+            docs: [
+              {
+                id: 7,
+                title: 'Speeldag 7',
+                date: '2026-11-15T20:00:00.000Z',
+                status: 'played',
+                homeTeam: null,
+                awayTeam: null,
+                homeScore: 2,
+                awayScore: 1,
+                season: null,
+                league: null,
+                venue: null,
+                appearances: [],
+                events: [],
+              },
+            ],
+          };
+        }
+        if (collection === 'albums') {
+          expect(where).toEqual({
+            and: [
+              { match: { equals: 7 } },
+              { _status: { equals: 'published' } },
+            ],
+          });
+          return {
+            docs: [
+              {
+                id: 42,
+                title: 'Speeldag 7 Fotoalbum',
+                eventDate: '2026-11-15T22:00:00.000Z',
+                photos: [validImage, nonImage],
+              },
+              {
+                id: 43,
+                title: 'Alleen PDF',
+                eventDate: '2026-11-15T22:00:00.000Z',
+                photos: [nonImage],
+              },
+            ],
+          };
+        }
+        return { docs: [] };
+      },
+    );
+
+    const detail = await findPublicMatchById(7, {
+      find: find as unknown as Pick<Payload, 'find'>['find'],
+    });
+
+    expect(detail?.albums).toEqual([
+      {
+        id: 42,
+        slug: 'speeldag-7-fotoalbum-42',
+        title: 'Speeldag 7 Fotoalbum',
+        eventDate: '2026-11-15T22:00:00.000Z',
+        photoCount: 1,
+        coverImage: {
+          src: '/api/media/file/goal-960.webp',
+          alt: 'Doelpunt in de tweede helft',
+        },
+      },
+    ]);
+  });
 });

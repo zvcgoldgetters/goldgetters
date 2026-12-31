@@ -853,4 +853,111 @@ describe('MatchDetail', () => {
     rerender(<MatchDetail match={{ ...baseMatch, opponentId: null }} />);
     expect(screen.queryByRole('link', { name: 'FC Test' })).toBeNull();
   });
+
+  it('renders a compact photo album block only when published albums are linked', () => {
+    const baseMatch = {
+      id: 102,
+      title: 'ZVC Goldgetters - FC Foto',
+      date: '2026-10-12T20:00:00.000Z',
+      status: 'played' as const,
+      homeTeamName: 'ZVC Goldgetters',
+      homeTeamImage: null,
+      awayTeamName: 'FC Foto',
+      awayTeamImage: null,
+      homeScore: 5,
+      awayScore: 3,
+      seasonName: '2026-2027',
+      leagueName: null,
+      leagueLogo: null,
+      venue: null,
+      venueName: null,
+      venueAddress: null,
+      venueImage: null,
+      appearances: [],
+      events: [],
+      headToHead: [],
+    };
+
+    const { rerender } = render(<MatchDetail match={{ ...baseMatch }} />);
+    expect(screen.queryByRole('heading', { name: "Foto's" })).toBeNull();
+
+    rerender(
+      <MatchDetail
+        match={{
+          ...baseMatch,
+          albums: [
+            {
+              id: 7,
+              slug: 'match-fotoalbum-7',
+              title: 'Match Fotoalbum',
+              eventDate: '2026-10-12T22:00:00.000Z',
+              photoCount: 12,
+              coverImage: {
+                src: '/api/media/file/cover-960.webp',
+                alt: 'Teamfoto na de wedstrijd',
+              },
+            },
+          ],
+        }}
+      />,
+    );
+
+    const photoSection = screen.getByRole('region', { name: "Foto's" });
+    expect(
+      within(photoSection)
+        .getByRole('link', {
+          name: "Bekijk fotoalbum Match Fotoalbum (12 foto's)",
+        })
+        .getAttribute('href'),
+    ).toBe('/fotos/match-fotoalbum-7');
+    expect(within(photoSection).getAllByText("12 foto's")).toHaveLength(2);
+    expect(
+      within(photoSection).getByRole('heading', { name: 'Match Fotoalbum' }),
+    ).toBeTruthy();
+
+    rerender(
+      <MatchDetail
+        match={{
+          ...baseMatch,
+          albums: [
+            {
+              id: 7,
+              slug: 'eerste-helft-7',
+              title: 'Eerste helft',
+              eventDate: null,
+              photoCount: 1,
+              coverImage: {
+                src: '/api/media/file/h1-960.webp',
+                alt: 'Eerste helft',
+              },
+            },
+            {
+              id: 8,
+              slug: 'tweede-helft-8',
+              title: 'Tweede helft',
+              eventDate: null,
+              photoCount: 4,
+              coverImage: {
+                src: '/api/media/file/h2-960.webp',
+                alt: 'Tweede helft',
+              },
+            },
+          ],
+        }}
+      />,
+    );
+
+    const multiSection = screen.getByRole('region', { name: "Foto's" });
+    expect(within(multiSection).getByText('2 albums')).toBeTruthy();
+    expect(
+      within(multiSection)
+        .getByRole('link', { name: 'Bekijk fotoalbum Eerste helft (1 foto)' })
+        .getAttribute('href'),
+    ).toBe('/fotos/eerste-helft-7');
+    expect(
+      within(multiSection)
+        .getByRole('link', { name: "Bekijk fotoalbum Tweede helft (4 foto's)" })
+        .getAttribute('href'),
+    ).toBe('/fotos/tweede-helft-8');
+  });
 });

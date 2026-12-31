@@ -118,6 +118,26 @@ describe('matches data queries', () => {
           overrideAccess: true,
         });
 
+        await payload.create({
+          collection: 'albums',
+          data: {
+            title: 'Draft album without photos',
+            match: match.id,
+            _status: 'draft',
+          },
+          overrideAccess: true,
+        });
+
+        await payload.create({
+          collection: 'albums',
+          data: {
+            title: 'Published empty album',
+            match: match.id,
+            _status: 'published',
+          },
+          overrideAccess: true,
+        });
+
         const { findPublicMatches, findPublicMatchById } =
           await import('./data');
         const summaries = await findPublicMatches(payload);
@@ -165,6 +185,7 @@ describe('matches data queries', () => {
         expect(detail?.events).toHaveLength(1);
         expect(detail?.events[0]?.playerName).toBe('Jan Scorer');
         expect(detail?.events[0]).not.toHaveProperty('notes');
+        expect(detail?.albums).toEqual([]);
 
         const missing = await findPublicMatchById('999999', payload);
         expect(missing).toBeNull();

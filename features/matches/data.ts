@@ -3,7 +3,14 @@ import { getPayload, type Payload } from 'payload';
 import { isGoldgettersTeam, type MatchStatus } from '@/lib/matches';
 import { withTransientRetry } from '@/lib/retry';
 import { normalizePublicImage } from '@/payload/media-formatting';
-import { MATCHES_CACHE_TAG } from '@/payload/collections/revalidation';
+import {
+  buildAlbumSlug,
+  normalizePhotos as normalizeAlbumPhotos,
+} from '@/features/albums/data';
+import {
+  ALBUMS_CACHE_TAG,
+  MATCHES_CACHE_TAG,
+} from '@/payload/collections/revalidation';
 import type { Match } from '@/payload-types';
 import {
   extractRelationId,
@@ -68,10 +75,20 @@ export type PublicMatchEvent = {
   assistPlayerName: string | null;
 };
 
+export type PublicMatchAlbum = {
+  id: string | number;
+  slug: string;
+  title: string;
+  eventDate: string | null;
+  photoCount: number;
+  coverImage: { src: string; alt: string } | null;
+};
+
 export type PublicMatchDetail = PublicMatchSummary & {
   venue: PublicVenue | null;
   appearances: PublicMatchAppearance[];
   events: PublicMatchEvent[];
+  albums?: PublicMatchAlbum[];
   headToHead?: PublicMatchSummary[];
 };
 
@@ -566,6 +583,58 @@ function extractMatchPlayerIds(doc: {
   };
 }
 
+async function resolvePublishedMatchAlbums(
+  client: Pick<Payload, 'find'>,
+  matchId: string | number,
+): Promise<PublicMatchAlbum[]> {
+  const result = await withTransientRetry(() =>
+    client.find({
+      collection: 'albums',
+      where: {
+        and: [
+          { match: { equals: matchId } },
+          { _status: { equals: 'published' } },
+        ],
+      },
+      select: {
+        title: true,
+        eventDate: true,
+        photos: true,
+      },
+      draft: false,
+      depth: 1,
+      pagination: false,
+      sort: ['-eventDate', '-id'],
+      overrideAccess: true,
+    }),
+  );
+
+  return result.docs.flatMap((album) => {
+    const title = toNonEmptyStringOrNull(album.title);
+    if (title === null) {
+      return [];
+    }
+    const photos = normalizeAlbumPhotos(album.photos, title);
+    const firstPhoto = photos[0];
+    if (!firstPhoto) {
+      return [];
+    }
+    return [
+      {
+        id: album.id,
+        slug: buildAlbumSlug(album.id, title),
+        title,
+        eventDate: toNonEmptyStringOrNull(album.eventDate),
+        photoCount: photos.length,
+        coverImage: {
+          src: firstPhoto.src,
+          alt: firstPhoto.alt,
+        },
+      },
+    ];
+  });
+}
+
 async function findPublicMatchByIdDirect(
   lookupId: string | number,
   payload?: Pick<Payload, 'find'>,
@@ -616,13 +685,14 @@ async function findPublicMatchByIdDirect(
   const venueId = extractRelationId(doc.venue);
   const { appearanceIds, rawEvents, allPlayerIds } = extractMatchPlayerIds(doc);
 
-  const [teamsById, seasonsById, leaguesById, venueDoc, playersById] =
+  const [teamsById, seasonsById, leaguesById, venueDoc, playersById, albums] =
     await Promise.all([
       resolveTeamDetailsMap(client, teamIds),
       resolveNameMap(client, 'seasons', seasonId !== null ? [seasonId] : []),
       resolveLeagueDetailsMap(client, leagueId !== null ? [leagueId] : []),
       resolveVenueDoc(client, venueId),
       resolvePlayersById(client, allPlayerIds),
+      resolvePublishedMatchAlbums(client, doc.id),
     ]);
 
   const venue = mapPublicVenue(venueDoc);
@@ -659,6 +729,7 @@ async function findPublicMatchByIdDirect(
     venueImage: venue?.image ?? null,
     appearances,
     events,
+    albums,
     headToHead,
   };
 }
@@ -666,9 +737,9 @@ async function findPublicMatchByIdDirect(
 const getCachedPublicMatchById = unstable_cache(
   async (lookupId: string | number): Promise<PublicMatchDetail | null> =>
     findPublicMatchByIdDirect(lookupId),
-  ['public-match-detail-v2'],
+  ['public-match-detail-v3'],
   {
-    tags: [MATCHES_CACHE_TAG],
+    tags: [MATCHES_CACHE_TAG, ALBUMS_CACHE_TAG],
     revalidate: 3600,
   },
 );
