@@ -143,6 +143,16 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        source: '/nieuws/pagina/1',
+        destination: '/nieuws',
+        permanent: true,
+      },
+      {
+        source: '/fotos/pagina/1',
+        destination: '/fotos',
+        permanent: true,
+      },
+      {
         source: '/ploeg',
         destination: '/team',
         permanent: true,

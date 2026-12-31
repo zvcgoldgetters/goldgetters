@@ -1,9 +1,10 @@
 import type { MetadataRoute } from 'next';
 import { buildSitemapEntries } from '@/features/seo/metadata';
+import { listPublishedNewsSlugs } from '@/features/news/data';
 
 export const dynamic = 'force-dynamic';
 
-// Omit /nieuws/<slug> entries until app/(frontend)/nieuws/[slug]/page.tsx exists under #97.
-export default function sitemap(): MetadataRoute.Sitemap {
-  return buildSitemapEntries();
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const slugs = await listPublishedNewsSlugs();
+  return buildSitemapEntries(slugs.map((slug) => ({ slug })));
 }
