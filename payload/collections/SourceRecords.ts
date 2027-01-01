@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig, FieldHook } from 'payload';
 import {
   createCollectionAccess,
@@ -17,6 +18,7 @@ const normalizeEmptyString: FieldHook = ({ value }): unknown => {
 export const SourceRecords: CollectionConfig = {
   slug: 'source-records',
   admin: {
+    group: ADMIN_GROUPS.systemMigration,
     useAsTitle: 'sourceId',
     defaultColumns: ['sourceId', 'sourceType', 'targetCollection'],
     hidden: hideFromAdminUnlessRoles(['administrator']),

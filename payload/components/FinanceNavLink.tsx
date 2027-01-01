@@ -3,7 +3,6 @@ import { formatAdminURL } from 'payload/shared';
 import { hasAnyRole } from '../access/roles';
 import { financeNavRoles } from '../finance/roles';
 import { FinanceNavLinkAnchor } from './FinanceNavLinkClient';
-import styles from './FinanceNavLink.module.scss';
 
 type FinanceNavLinkProps = Pick<ServerProps, 'payload' | 'user'>;
 
@@ -17,9 +16,5 @@ export function FinanceNavLink({ payload, user }: FinanceNavLinkProps) {
     path: '/finance',
   });
 
-  return (
-    <div className={styles.navLink} data-finance-nav-link>
-      <FinanceNavLinkAnchor href={href} />
-    </div>
-  );
+  return <FinanceNavLinkAnchor href={href} />;
 }

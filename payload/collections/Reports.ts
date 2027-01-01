@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowEditorialOwnerOrAdmin,
@@ -15,6 +16,7 @@ export const Reports: CollectionConfig = {
   slug: 'reports',
   versions: { drafts: true },
   admin: {
+    group: ADMIN_GROUPS.content,
     useAsTitle: 'title',
     hidden: hideFromAdminUnlessRoles(['administrator', 'editor']),
   },

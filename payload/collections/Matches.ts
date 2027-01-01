@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type {
   CollectionConfig,
   RelationshipFieldValidation,
@@ -84,6 +85,7 @@ const validateOwnGoal: SelectFieldValidation = (value, { siblingData }) => {
 export const Matches: CollectionConfig = {
   slug: 'matches',
   admin: {
+    group: ADMIN_GROUPS.clubCompetition,
     useAsTitle: 'title',
     defaultColumns: ['title', 'date', 'status'],
     hidden: hideFromAdminUnlessRoles([

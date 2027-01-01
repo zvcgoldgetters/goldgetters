@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   createCollectionAccess,
@@ -6,9 +7,11 @@ import {
 } from '../access/roles';
 
 /** Import reports contain migration metadata and are visible only to administrators. */
+
 export const ImportRuns: CollectionConfig = {
   slug: 'import-runs',
   admin: {
+    group: ADMIN_GROUPS.systemMigration,
     useAsTitle: 'runId',
     hidden: hideFromAdminUnlessRoles(['administrator']),
   },

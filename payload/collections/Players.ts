@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowRolesOrActivePlayer,
@@ -17,6 +18,7 @@ import {
 export const Players: CollectionConfig = {
   slug: 'players',
   admin: {
+    group: ADMIN_GROUPS.clubCompetition,
     useAsTitle: 'name',
     defaultColumns: ['name', 'status'],
     hidden: hideFromAdminUnlessRoles([

@@ -53,6 +53,9 @@ export default buildConfig({
   admin: {
     user: 'users',
     components: {
+      afterDashboard: [
+        '/payload/components/FinanceDashboardLink#FinanceDashboardLink',
+      ],
       afterNavLinks: ['/payload/components/FinanceNavLink#FinanceNavLink'],
       views: {
         finance: {
@@ -78,8 +81,10 @@ export default buildConfig({
     },
   },
   collections: [
-    Users,
-    RoleGrants,
+    News,
+    Reports,
+    Previews,
+    Albums,
     Players,
     Teams,
     Venues,
@@ -87,12 +92,10 @@ export default buildConfig({
     Seasons,
     Matches,
     TeamEvents,
-    Reports,
-    Previews,
-    News,
-    Albums,
     Media,
     Bookings,
+    Users,
+    RoleGrants,
     SourceRecords,
     ImportRuns,
   ]
