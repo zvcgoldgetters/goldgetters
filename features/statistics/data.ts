@@ -6,6 +6,7 @@ import { unstable_cache } from 'next/cache';
 import { normalizePublicImage } from '@/payload/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import {
+  computeAssistPairsForMatches,
   computeGoalMinuteBuckets,
   computeResultsSummary,
   computeVenueStats,
@@ -13,6 +14,7 @@ import {
   mapSummaryPlayers,
   type GoalMinuteBucket,
   type MatchOutcomeSummary,
+  type PublicAssistPairRow,
   type PublicPlayerStatsRow,
   type PublicSeasonOption,
   type PublicStatisticsData,
@@ -74,6 +76,7 @@ export type PublicOpponentDetail = {
 export type {
   GoalMinuteBucket,
   MatchOutcomeSummary,
+  PublicAssistPairRow,
   PublicPlayerStatsRow,
   PublicSeasonOption,
   PublicStatisticsData,
@@ -108,7 +111,7 @@ export async function findPublicSeasonParams(
 const getCachedPublicStatistics = unstable_cache(
   async (seasonId?: string): Promise<PublicStatisticsData> =>
     findPublicStatisticsDirect(seasonId),
-  ['public-statistics'],
+  ['public-statistics-v2'],
   {
     tags: [STATISTICS_CACHE_TAG],
     revalidate: 3600,
@@ -568,8 +571,8 @@ async function findPublicStatisticsDirect(
           client.find({
             collection: 'players',
             where: { id: { in: playerIds } },
-            select: { name: true, shirtNumber: true },
-            depth: 0,
+            select: { name: true, shirtNumber: true, photo: true },
+            depth: 1,
             pagination: false,
             overrideAccess: true,
           }),
@@ -639,6 +642,13 @@ async function findPublicStatisticsDirect(
         venueMetaById,
         goldgettersTeamIds,
       ),
+    },
+    assistPairsByCategory: {
+      competition: computeAssistPairsForMatches(
+        competitionMatches,
+        playerMetaById,
+      ),
+      friendly: computeAssistPairsForMatches(friendlyMatches, playerMetaById),
     },
   };
 }
