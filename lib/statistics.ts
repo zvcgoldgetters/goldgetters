@@ -1,3 +1,4 @@
+import { aggregateAssistPairs } from './assist-pairs';
 import { isGoldgettersTeam } from './matches';
 import { extractRelationId } from './value-normalization';
 
@@ -455,6 +456,16 @@ export type PublicVenueStatsRow = {
   lastPlayedAt: string | null;
 };
 
+export type PublicAssistPairRow = {
+  passerId: string;
+  passerName: string;
+  passerPhoto?: { src: string; alt: string } | null;
+  scorerId: string;
+  scorerName: string;
+  scorerPhoto?: { src: string; alt: string } | null;
+  count: number;
+};
+
 export type PublicStatisticsData = {
   seasons: PublicSeasonOption[];
   selectedSeasonId: string | null;
@@ -479,6 +490,10 @@ export type PublicStatisticsData = {
   venuesByCategory: {
     competition: PublicVenueStatsRow[];
     friendly: PublicVenueStatsRow[];
+  };
+  assistPairsByCategory?: {
+    competition: PublicAssistPairRow[];
+    friendly: PublicAssistPairRow[];
   };
 };
 
@@ -728,6 +743,52 @@ export function computeVenueStats(
         : [];
     })
     .toSorted(compareVenueRows);
+}
+
+export function computeAssistPairsForMatches(
+  matches: readonly EnrichedMatchRecord[],
+  playerMetaById: ReadonlyMap<
+    string,
+    {
+      name: string;
+      photo?: { src: string; alt: string } | null;
+    }
+  >,
+): PublicAssistPairRow[] {
+  const events = matches.flatMap((match) =>
+    (match.events ?? []).map((event) => ({
+      eventType: event.eventType,
+      ownGoal: event.ownGoal,
+      playerId: extractRelationId(event.player),
+      assistPlayerId: extractRelationId(event.assistPlayer),
+    })),
+  );
+
+  return aggregateAssistPairs(events)
+    .flatMap((pair) => {
+      const passer = playerMetaById.get(pair.passerId);
+      const scorer = playerMetaById.get(pair.scorerId);
+      if (!passer || !scorer) {
+        return [];
+      }
+      return [
+        {
+          passerId: pair.passerId,
+          passerName: passer.name,
+          passerPhoto: passer.photo ?? null,
+          scorerId: pair.scorerId,
+          scorerName: scorer.name,
+          scorerPhoto: scorer.photo ?? null,
+          count: pair.count,
+        },
+      ];
+    })
+    .toSorted(
+      (first, second) =>
+        second.count - first.count ||
+        first.passerName.localeCompare(second.passerName, 'nl-BE') ||
+        first.scorerName.localeCompare(second.scorerName, 'nl-BE'),
+    );
 }
 
 export function computeGoalMinuteBuckets(

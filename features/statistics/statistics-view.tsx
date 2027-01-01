@@ -39,10 +39,13 @@ import {
   SectionLabel,
 } from '@/components/goldgetters/design/typography';
 import type {
+  PublicAssistPairRow,
   PublicOpponentStatsRow,
+  PublicPlayerStatsRow,
   PublicSeasonOption,
   PublicStatisticsData,
 } from './data';
+import { AssistNetworkSection } from './assist-network';
 import { OpponentsTable } from './opponents-table';
 import { ScorersTable } from './scorers-table';
 import { buildStatisticsSeasonHref, SeasonSelect } from './season-select';
@@ -79,6 +82,13 @@ function getSeasonName(
     return null;
   }
   return seasons.find((season) => String(season.id) === seasonId)?.name ?? null;
+}
+
+function getActiveAssistPairs(
+  data: PublicStatisticsData,
+  category: MatchCategory,
+): PublicAssistPairRow[] {
+  return data.assistPairsByCategory?.[category] ?? [];
 }
 
 function formatSeasonStatus(
@@ -185,6 +195,7 @@ export function StatisticsContent({
   const activeResults = data.results[category];
   const activeGoalMinutes = data.goalMinutesByCategory[category];
   const activeVenues = data.venuesByCategory[category];
+  const activeAssistPairs = getActiveAssistPairs(data, category);
   const categoryLabel =
     category === 'competition' ? 'Competitie' : 'Vriendschappelijk';
   const showMinuteSection = activeGoalMinutes.length > 0;
@@ -281,6 +292,7 @@ export function StatisticsContent({
           <GoldgettersToolbarGroup>
             {showSections ? (
               <StatisticsAnchorNav
+                showAssistsSection={activeAssistPairs.length > 0}
                 showMinuteSection={showMinuteSection}
                 showOpponents={showOpponents}
               />
@@ -319,6 +331,8 @@ export function StatisticsContent({
                 </GoldgettersCard>
               </GoldgettersStack>
             </section>
+
+            <AssistsSection pairs={activeAssistPairs} players={activePlayers} />
 
             <section id="resultaten" aria-labelledby="resultaten-heading">
               <GoldgettersStack gap="md">
@@ -422,9 +436,11 @@ export function StatisticsContent({
 }
 
 function StatisticsAnchorNav({
+  showAssistsSection,
   showMinuteSection,
   showOpponents,
 }: {
+  showAssistsSection: boolean;
   showMinuteSection: boolean;
   showOpponents: boolean;
 }) {
@@ -433,6 +449,11 @@ function StatisticsAnchorNav({
       <InlineActionLink asChild>
         <Link href="#topschutters">Algemeen</Link>
       </InlineActionLink>
+      {showAssistsSection ? (
+        <InlineActionLink asChild>
+          <Link href="#assists">Assists</Link>
+        </InlineActionLink>
+      ) : null}
       <InlineActionLink asChild>
         <Link href="#resultaten">Resultaten</Link>
       </InlineActionLink>
@@ -450,6 +471,40 @@ function StatisticsAnchorNav({
         </InlineActionLink>
       ) : null}
     </GoldgettersAnchorNav>
+  );
+}
+
+function AssistsSection({
+  pairs,
+  players,
+}: {
+  pairs: readonly PublicAssistPairRow[];
+  players: readonly PublicPlayerStatsRow[];
+}) {
+  if (pairs.length === 0) {
+    return null;
+  }
+  return (
+    <section id="assists" aria-labelledby="assists-heading">
+      <GoldgettersStack gap="md">
+        <GoldgettersStack gap="sm">
+          <SectionLabel>Samenspel</SectionLabel>
+          <DisplayTitle asChild size="panel">
+            <h2 id="assists-heading">Assistnetwerk</h2>
+          </DisplayTitle>
+        </GoldgettersStack>
+
+        <GoldgettersCard>
+          <GoldgettersCardContent>
+            <AssistNetworkSection
+              pairs={pairs}
+              players={players}
+              emptyMessage="Geen assist-duo's geregistreerd voor deze selectie."
+            />
+          </GoldgettersCardContent>
+        </GoldgettersCard>
+      </GoldgettersStack>
+    </section>
   );
 }
 

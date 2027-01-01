@@ -1,3 +1,4 @@
+import { normalizePublicImage } from '@/payload/media-formatting';
 import { isGoldgettersTeam } from '@/lib/matches';
 import {
   extractRelationId,
@@ -179,8 +180,16 @@ export function mapPlayerMetaById(
     id: string | number;
     name?: unknown;
     shirtNumber?: unknown;
+    photo?: unknown;
   }[],
-): Map<string, { name: string; shirtNumber: number | null }> {
+): Map<
+  string,
+  {
+    name: string;
+    shirtNumber: number | null;
+    photo: { src: string; alt: string } | null;
+  }
+> {
   return new Map(
     docs.flatMap((doc) => {
       const name = toNonEmptyStringOrNull(doc.name);
@@ -191,6 +200,10 @@ export function mapPlayerMetaById(
               {
                 name,
                 shirtNumber: toFiniteNumberOrNull(doc.shirtNumber),
+                photo: normalizePublicImage(
+                  doc.photo as Parameters<typeof normalizePublicImage>[0],
+                  name,
+                ),
               },
             ] as const,
           ]
