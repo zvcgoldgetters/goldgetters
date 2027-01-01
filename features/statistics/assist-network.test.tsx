@@ -49,7 +49,7 @@ describe('AssistNetworkSection', () => {
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('shows an accessible tooltip label for each directed network edge and does not dim the duo list', () => {
+  it('shows accessible network edges and a linked, full-width assist matrix', () => {
     const pairs: PublicAssistPairRow[] = [
       {
         passerId: '1',
@@ -88,9 +88,6 @@ describe('AssistNetworkSection', () => {
     const svg = screen.getByRole('group', {
       name: 'Top 2 assistrelaties, van aangever naar doelpuntenmaker',
     });
-    expect(svg.closest('div.grid')?.className).toContain(
-      'lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]',
-    );
     const edges = within(svg).getAllByRole('img');
     expect(edges).toHaveLength(2);
     expect(edges[0].getAttribute('aria-label')).toBe(
@@ -113,11 +110,20 @@ describe('AssistNetworkSection', () => {
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
+    expect(matrix.className).toContain('w-full');
+    expect(matrix.className).toContain('table-fixed');
     const highlightedCell = within(matrix).getByRole('cell', {
       name: 'Jan Janssens naar Piet Peeters: 5 assists',
     });
     expect(highlightedCell.getAttribute('tabindex')).toBe('0');
     expect(svg.querySelectorAll('image')).toHaveLength(2);
+    expect(within(matrix).getAllByRole('link')).toHaveLength(4);
+    expect(
+      within(matrix).getAllByRole('link', { name: 'Speler Jan Janssens' }),
+    ).toHaveLength(2);
+    expect(
+      within(matrix).getAllByRole('img', { name: 'Jan Janssens' }),
+    ).toHaveLength(2);
     const firstNode = within(svg).getAllByRole('link')[0];
     expect(firstNode.getAttribute('aria-label')).toContain('assists gegeven');
     expect(firstNode.getAttribute('title')).toContain('assists ontvangen');
@@ -163,14 +169,14 @@ describe('AssistNetworkSection', () => {
     expect(
       screen.getByRole('table', {
         name: 'Assistmatrix: aangever per doelpuntenmaker',
-      }),
-    ).toBeTruthy();
+      }).className,
+    ).toContain('table-fixed');
     expect(screen.queryByRole('list', { name: "Gerichte assist-duo's" })).toBe(
       null,
     );
   });
 
-  it('shows exact directed counts in the adjacency matrix and Sankey details', () => {
+  it('shows exact directed counts and fades zero cells in the adjacency matrix', () => {
     const pairs: PublicAssistPairRow[] = [
       {
         passerId: 'a',
@@ -215,26 +221,18 @@ describe('AssistNetworkSection', () => {
         name: 'Bram B naar Aline A: 2 assists',
       }).textContent,
     ).toBe('2');
-    expect(
-      within(matrix).getByRole('cell', {
-        name: 'Bram B naar Cleo C: 0 assists',
-      }).textContent,
-    ).toBe('0');
-
-    const sankey = screen.getByRole('group', {
-      name: 'Sankey-diagram van aangever naar doelpuntenmaker',
+    const zeroCell = within(matrix).getByRole('cell', {
+      name: 'Bram B naar Cleo C: 0 assists',
     });
-    expect(within(sankey).getAllByRole('img')).toHaveLength(3);
+    expect(zeroCell.textContent).toBe('0');
+    expect(zeroCell.className).toContain('bg-brand-surface/25');
+    expect(zeroCell.className).toContain('text-brand-ink/40');
+    expect(screen.queryByText('Assiststromen')).toBeNull();
     expect(
-      within(sankey).getByRole('img', {
-        name: 'Aline A naar Bram B: 3 assists',
+      screen.queryByRole('group', {
+        name: 'Sankey-diagram van aangever naar doelpuntenmaker',
       }),
-    ).toBeTruthy();
-    const details = screen.getByRole('list', {
-      name: 'Assiststromen met exacte aantallen',
-    });
-    expect(within(details).getByText('Aline A → Bram B')).toBeTruthy();
-    expect(within(details).getAllByRole('listitem')).toHaveLength(3);
+    ).toBeNull();
   });
 
   it('sums reciprocal and one-way pairs once, with each direction visible', () => {
@@ -275,12 +273,8 @@ describe('AssistNetworkSection', () => {
     const rows = within(duos).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByText('7')).toBeTruthy();
-    expect(
-      within(rows[0]).getByText('5 → 2 assists per richting'),
-    ).toBeTruthy();
-    expect(
-      within(rows[1]).getByText('4 → 0 assists per richting'),
-    ).toBeTruthy();
+    expect(within(rows[0]).getByText('5 → 2 per richting')).toBeTruthy();
+    expect(within(rows[1]).getByText('4 → 0 per richting')).toBeTruthy();
   });
 
   it('replaces the directed-pair list with a full keyboard-accessible matrix', () => {

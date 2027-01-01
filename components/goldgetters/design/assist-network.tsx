@@ -2,8 +2,8 @@
 
 import { useId, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { BodyText, MonoText } from '@/components/goldgetters/design/typography';
-import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import type { PublicAssistPairRow } from '@/lib/statistics';
 
@@ -23,16 +23,7 @@ const MIN_STROKE_WIDTH = 1.5;
 const MAX_STROKE_WIDTH = 5;
 const DEFAULT_EDGE_OPACITY = 0.4;
 const DIMMED_EDGE_OPACITY = 0.1;
-const MIN_FLOW_WIDTH = 2;
-const MAX_FLOW_WIDTH = 14;
 const EMPTY_MAX_VALUE = 1;
-const SANKEY_VIEWBOX_WIDTH = 760;
-const SANKEY_VIEWBOX_HEIGHT = 500;
-const SANKEY_NODE_TOP = 36;
-const SANKEY_NODE_SPAN = 440;
-const SANKEY_NODE_BAR_HEIGHT = 14;
-const SANKEY_LEFT_EDGE = 190;
-const SANKEY_RIGHT_EDGE = 570;
 
 type NetworkNode = {
   id: string;
@@ -402,7 +393,7 @@ function AssistNetwork({
 }
 
 const HEAT_CLASSES = [
-  'bg-brand-surface',
+  'bg-brand-surface/25 text-brand-ink/40',
   'bg-brand-accent/10',
   'bg-brand-accent/20',
   'bg-brand-accent/35',
@@ -417,16 +408,25 @@ function AssistMatrix({
   pairs: readonly PublicAssistPairRow[];
   setActiveTarget: (target: ActiveNetworkTarget) => void;
 }) {
-  const playersById = pairs.reduce<Record<string, string>>(
-    (current, pair) => ({
+  const playersById = pairs.reduce<
+    Record<string, { name: string; photo: { src: string; alt: string } | null }>
+  >((current, pair) => {
+    const passer = current[pair.passerId];
+    const scorer = current[pair.scorerId];
+    return {
       ...current,
-      [pair.passerId]: pair.passerName,
-      [pair.scorerId]: pair.scorerName,
-    }),
-    {},
-  );
+      [pair.passerId]: {
+        name: pair.passerName,
+        photo: pair.passerPhoto ?? passer?.photo ?? null,
+      },
+      [pair.scorerId]: {
+        name: pair.scorerName,
+        photo: pair.scorerPhoto ?? scorer?.photo ?? null,
+      },
+    };
+  }, {});
   const players = Object.entries(playersById).toSorted(
-    ([, first], [, second]) => first.localeCompare(second, 'nl-BE'),
+    ([, first], [, second]) => first.name.localeCompare(second.name, 'nl-BE'),
   );
   const counts = new Map(
     pairs.map((pair) => [`${pair.passerId}->${pair.scorerId}`, pair.count]),
@@ -441,44 +441,98 @@ function AssistMatrix({
         Aangever staat op de rij; doelpuntenmaker staat op de kolom. Elke cel
         toont het exacte aantal.
       </BodyText>
-      <div className="max-w-full overflow-auto rounded-md border border-brand-border">
+      <div className="w-full max-w-full rounded-md border border-brand-border sm:overflow-x-auto lg:overflow-x-hidden">
         <table
-          className="border-separate border-spacing-0 text-xs"
+          className="w-full table-fixed border-separate border-spacing-0 text-xs"
           aria-label="Assistmatrix: aangever per doelpuntenmaker"
         >
+          <colgroup>
+            <col className="w-28 sm:w-36" />
+            {players.map(([id]) => (
+              <col key={id} />
+            ))}
+          </colgroup>
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-20 min-w-32 border-b border-r border-brand-border bg-brand-surface p-2 text-left"
+                className="sticky left-0 z-20 w-16 border-b border-r border-brand-border bg-brand-surface p-1 text-left sm:w-40 sm:p-2"
               >
-                Aangever ↓ / doelpuntenmaker →
+                Aangever ↓
               </th>
-              {players.map(([id, name]) => (
+              {players.map(([id, player]) => (
                 <th
                   key={id}
                   scope="col"
-                  className="min-w-16 border-b border-brand-border bg-brand-surface p-2 text-center"
+                  className="h-24 border-b border-brand-border bg-brand-surface p-0.5 text-center align-bottom sm:h-32 sm:p-1"
                 >
-                  <span className="block max-w-20 truncate" title={name}>
-                    {getShortName(name)}
-                  </span>
+                  <Link
+                    href={`/team/${id}`}
+                    title={player.name}
+                    aria-label={`Speler ${player.name}`}
+                    className="mx-auto flex h-full w-full flex-col items-center justify-end gap-1 rounded-md text-brand-ink hover:text-brand-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+                  >
+                    {player.photo ? (
+                      <Image
+                        src={player.photo.src}
+                        alt={player.photo.alt}
+                        width={20}
+                        height={20}
+                        unoptimized
+                        className="size-2.5 shrink-0 rounded-full object-cover sm:size-5"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex size-2.5 shrink-0 items-center justify-center rounded-full bg-brand-surface-warm text-[6px] font-semibold sm:size-5 sm:text-[9px]"
+                      >
+                        {player.name.slice(0, 1)}
+                      </span>
+                    )}
+                    <span className="[writing-mode:vertical-rl] rotate-180 text-[8px] leading-none sm:text-[10px]">
+                      {player.name}
+                    </span>
+                  </Link>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {players.map(([passerId, passerName]) => (
+            {players.map(([passerId, passer]) => (
               <tr key={passerId}>
                 <th
                   scope="row"
-                  className="sticky left-0 z-10 min-w-32 border-b border-r border-brand-border bg-brand-surface p-2 text-left"
+                  className="sticky left-0 z-10 border-b border-r border-brand-border bg-brand-surface p-1 text-left sm:p-1.5"
                 >
-                  <span className="block max-w-36 truncate" title={passerName}>
-                    {passerName}
-                  </span>
+                  <Link
+                    href={`/team/${passerId}`}
+                    title={passer.name}
+                    aria-label={`Speler ${passer.name}`}
+                    className="flex min-w-0 items-center gap-1.5 rounded-md text-brand-ink hover:text-brand-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    {passer.photo ? (
+                      <Image
+                        src={passer.photo.src}
+                        alt={passer.photo.alt}
+                        width={20}
+                        height={20}
+                        unoptimized
+                        className="size-2.5 shrink-0 rounded-full object-cover sm:size-5"
+                      />
+                    ) : (
+                      <span
+                        aria-hidden="true"
+                        className="flex size-2.5 shrink-0 items-center justify-center rounded-full bg-brand-surface-warm text-[6px] font-semibold sm:size-5 sm:text-[9px]"
+                      >
+                        {passer.name.slice(0, 1)}
+                      </span>
+                    )}
+                    <span className="min-w-0 truncate text-[9px] sm:text-xs">
+                      {getShortName(passer.name)}
+                    </span>
+                  </Link>
                 </th>
-                {players.map(([scorerId, scorerName]) => {
+                {players.map(([scorerId, scorer]) => {
                   const count = counts.get(`${passerId}->${scorerId}`) ?? 0;
                   const intensity =
                     count === 0
@@ -490,9 +544,9 @@ function AssistMatrix({
                   return (
                     <td
                       key={scorerId}
-                      aria-label={`${passerName} naar ${scorerName}: ${count} ${count === 1 ? 'assist' : 'assists'}`}
+                      aria-label={`${passer.name} naar ${scorer.name}: ${count} ${count === 1 ? 'assist' : 'assists'}`}
                       tabIndex={0}
-                      className={`border-b border-brand-border p-2 text-center font-mono focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary ${HEAT_CLASSES[intensity]}`}
+                      className={`border-b border-brand-border px-0 py-2 text-center font-mono text-[9px] tabular-nums focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary sm:text-xs ${HEAT_CLASSES[intensity]}`}
                       onPointerEnter={() =>
                         setActiveTarget({
                           kind: 'pair',
@@ -521,170 +575,6 @@ function AssistMatrix({
   );
 }
 
-type SankeyNode = {
-  id: string;
-  name: string;
-  positionY: number;
-  total: number;
-};
-
-function AssistSankey({ pairs }: { pairs: readonly PublicAssistPairRow[] }) {
-  const [passers, scorers] = pairs.reduce<
-    [Record<string, SankeyNode>, Record<string, SankeyNode>]
-  >(
-    ([currentPassers, currentScorers], pair) => {
-      const currentPasser = currentPassers[pair.passerId] ?? {
-        id: pair.passerId,
-        name: pair.passerName,
-        positionY: 0,
-        total: 0,
-      };
-      const currentScorer = currentScorers[pair.scorerId] ?? {
-        id: pair.scorerId,
-        name: pair.scorerName,
-        positionY: 0,
-        total: 0,
-      };
-      return [
-        {
-          ...currentPassers,
-          [pair.passerId]: {
-            ...currentPasser,
-            total: currentPasser.total + pair.count,
-          },
-        },
-        {
-          ...currentScorers,
-          [pair.scorerId]: {
-            ...currentScorer,
-            total: currentScorer.total + pair.count,
-          },
-        },
-      ];
-    },
-    [{}, {}],
-  );
-  const sortAndPosition = (nodes: Record<string, SankeyNode>) =>
-    Object.values(nodes)
-      .toSorted(
-        (first, second) =>
-          second.total - first.total ||
-          first.name.localeCompare(second.name, 'nl-BE'),
-      )
-      .map((node, index, list) => ({
-        ...node,
-        positionY:
-          SANKEY_NODE_TOP +
-          (index * SANKEY_NODE_SPAN) /
-            Math.max(list.length - 1, EMPTY_MAX_VALUE),
-      }));
-  const left = sortAndPosition(passers);
-  const right = sortAndPosition(scorers);
-  const leftById = new Map(left.map((node) => [node.id, node]));
-  const rightById = new Map(right.map((node) => [node.id, node]));
-  const max = Math.max(...pairs.map((pair) => pair.count), EMPTY_MAX_VALUE);
-  return (
-    <GoldgettersStack gap="sm">
-      <h3 className="font-display text-lg font-semibold text-brand-ink">
-        Assiststromen
-      </h3>
-      <BodyText size="detail" tone="muted">
-        Lijnbreedte toont het aantal; elke lijn is ook met toetsenbordfocus en
-        naam toegankelijk.
-      </BodyText>
-      <svg
-        viewBox={`0 0 ${SANKEY_VIEWBOX_WIDTH} ${SANKEY_VIEWBOX_HEIGHT}`}
-        className="h-auto w-full"
-        role="group"
-        aria-label="Sankey-diagram van aangever naar doelpuntenmaker"
-      >
-        {pairs.toReversed().map((pair) => {
-          const from = leftById.get(pair.passerId);
-          const to = rightById.get(pair.scorerId);
-          if (!from || !to) {
-            return null;
-          }
-          const width =
-            MIN_FLOW_WIDTH +
-            (pair.count / max) * (MAX_FLOW_WIDTH - MIN_FLOW_WIDTH);
-          const label = `${pair.passerName} naar ${pair.scorerName}: ${pair.count} ${pair.count === 1 ? 'assist' : 'assists'}`;
-          return (
-            <path
-              key={`${pair.passerId}->${pair.scorerId}`}
-              d={`M ${SANKEY_LEFT_EDGE} ${from.positionY} C 320 ${from.positionY}, 440 ${to.positionY}, ${SANKEY_RIGHT_EDGE} ${to.positionY}`}
-              fill="none"
-              strokeWidth={width}
-              className="stroke-brand-accent/60 hover:stroke-brand-accent focus-visible:stroke-brand-accent"
-              role="img"
-              aria-label={label}
-              tabIndex={0}
-            >
-              <title>{label}</title>
-            </path>
-          );
-        })}
-        {left.map((node) => (
-          <g key={`passer-${node.id}`}>
-            <rect
-              x="178"
-              y={node.positionY - SANKEY_NODE_BAR_HEIGHT / HALF}
-              width="12"
-              height={SANKEY_NODE_BAR_HEIGHT}
-              rx="2"
-              className="fill-brand-accent"
-            />
-            <text
-              x="168"
-              y={node.positionY}
-              textAnchor="end"
-              dominantBaseline="central"
-              className="fill-brand-ink text-[12px]"
-            >
-              {getShortName(node.name)}
-            </text>
-          </g>
-        ))}
-        {right.map((node) => (
-          <g key={`scorer-${node.id}`}>
-            <rect
-              x="570"
-              y={node.positionY - SANKEY_NODE_BAR_HEIGHT / HALF}
-              width="12"
-              height={SANKEY_NODE_BAR_HEIGHT}
-              rx="2"
-              className="fill-brand-accent"
-            />
-            <text
-              x="592"
-              y={node.positionY}
-              dominantBaseline="central"
-              className="fill-brand-ink text-[12px]"
-            >
-              {getShortName(node.name)}
-            </text>
-          </g>
-        ))}
-      </svg>
-      <ol
-        aria-label="Assiststromen met exacte aantallen"
-        className="max-h-64 overflow-auto divide-y divide-brand-border/70 border-y border-brand-border"
-      >
-        {pairs.map((pair) => (
-          <li
-            key={`${pair.passerId}-${pair.scorerId}`}
-            className="flex items-center justify-between gap-3 py-1.5 text-sm"
-          >
-            <span>
-              {pair.passerName} → {pair.scorerName}
-            </span>
-            <MonoText>{pair.count}</MonoText>
-          </li>
-        ))}
-      </ol>
-    </GoldgettersStack>
-  );
-}
-
 function ReciprocalDuoList({
   pairs,
 }: {
@@ -701,36 +591,65 @@ function ReciprocalDuoList({
       </BodyText>
       <ol
         aria-label="Duo's met samengetelde assists"
-        className="grid gap-x-6 divide-y divide-brand-border/70 border-y border-brand-border sm:grid-cols-2 sm:divide-y-0"
+        className="divide-y divide-brand-border/70 border-y border-brand-border"
       >
         {duos.map((duo) => (
           <li
             key={duo.key}
-            className="flex items-center justify-between gap-3 py-2.5"
+            className="flex items-center justify-between gap-3 py-3"
           >
-            <div className="min-w-0">
-              <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
+              <div className="flex min-w-0 items-center gap-1 sm:gap-2">
                 <Link
                   href={`/team/${duo.firstId}`}
-                  className="truncate rounded-md text-sm font-medium text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  aria-label={`Speler ${duo.firstName}`}
+                  className="flex min-w-0 items-center gap-1 rounded-md text-sm font-medium text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
+                  {duo.firstPhoto ? (
+                    <Image
+                      src={duo.firstPhoto.src}
+                      alt={duo.firstPhoto.alt}
+                      width={28}
+                      height={28}
+                      unoptimized
+                      className="size-7 shrink-0 rounded-full object-cover"
+                    />
+                  ) : null}
                   {duo.firstName}
                 </Link>
-                <span aria-hidden="true">↔</span>
+                <span aria-hidden="true" className="shrink-0 text-brand-ink/50">
+                  ↔
+                </span>
                 <Link
                   href={`/team/${duo.secondId}`}
-                  className="truncate rounded-md text-sm font-medium text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  aria-label={`Speler ${duo.secondName}`}
+                  className="flex min-w-0 items-center gap-1 rounded-md text-sm font-medium text-brand-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
+                  {duo.secondPhoto ? (
+                    <Image
+                      src={duo.secondPhoto.src}
+                      alt={duo.secondPhoto.alt}
+                      width={28}
+                      height={28}
+                      unoptimized
+                      className="size-7 shrink-0 rounded-full object-cover"
+                    />
+                  ) : null}
                   {duo.secondName}
                 </Link>
               </div>
-              <BodyText size="compact" tone="muted">
-                {duo.firstToSecond} → {duo.secondToFirst} assists per richting
-              </BodyText>
+              <span className="hidden text-xs text-brand-ink/60 sm:inline">
+                {duo.firstToSecond} → {duo.secondToFirst} per richting
+              </span>
             </div>
-            <MonoText className="shrink-0 font-semibold text-brand-ink">
-              {duo.total}
-            </MonoText>
+            <div className="flex shrink-0 flex-col items-end">
+              <MonoText className="font-display text-lg font-semibold text-brand-ink">
+                {duo.total}
+              </MonoText>
+              <span className="text-[10px] text-brand-ink/60 sm:hidden">
+                {duo.firstToSecond} → {duo.secondToFirst}
+              </span>
+            </div>
           </li>
         ))}
       </ol>
@@ -756,15 +675,12 @@ export function AssistNetworkDisplay({
   }
   return (
     <GoldgettersStack gap="xl">
-      <GoldgettersGrid columns="networkSplit" gap="lg">
-        <AssistNetwork
-          pairs={pairs}
-          activeTarget={activeTarget}
-          setActiveTarget={setActiveTarget}
-        />
-        <AssistMatrix pairs={pairs} setActiveTarget={setActiveTarget} />
-      </GoldgettersGrid>
-      <AssistSankey pairs={pairs} />
+      <AssistNetwork
+        pairs={pairs}
+        activeTarget={activeTarget}
+        setActiveTarget={setActiveTarget}
+      />
+      <AssistMatrix pairs={pairs} setActiveTarget={setActiveTarget} />
       <ReciprocalDuoList pairs={pairs} />
     </GoldgettersStack>
   );
