@@ -401,6 +401,11 @@ const HEAT_CLASSES = [
   'bg-brand-accent/70 text-brand-surface',
 ] as const;
 
+type MatrixPlayer = {
+  name: string;
+  photo: { src: string; alt: string } | null;
+};
+
 function AssistMatrix({
   pairs,
   setActiveTarget,
@@ -408,26 +413,29 @@ function AssistMatrix({
   pairs: readonly PublicAssistPairRow[];
   setActiveTarget: (target: ActiveNetworkTarget) => void;
 }) {
-  const playersById = pairs.reduce<
-    Record<string, { name: string; photo: { src: string; alt: string } | null }>
-  >((current, pair) => {
-    const passer = current[pair.passerId];
-    const scorer = current[pair.scorerId];
-    return {
-      ...current,
-      [pair.passerId]: {
-        name: pair.passerName,
-        photo: pair.passerPhoto ?? passer?.photo ?? null,
-      },
-      [pair.scorerId]: {
-        name: pair.scorerName,
-        photo: pair.scorerPhoto ?? scorer?.photo ?? null,
-      },
-    };
-  }, {});
-  const players = Object.entries(playersById).toSorted(
-    ([, first], [, second]) => first.name.localeCompare(second.name, 'nl-BE'),
+  const playersById = pairs.reduce<Record<string, MatrixPlayer | undefined>>(
+    (current, pair) => {
+      const passer = current[pair.passerId];
+      const scorer = current[pair.scorerId];
+      return {
+        ...current,
+        [pair.passerId]: {
+          name: pair.passerName,
+          photo: pair.passerPhoto ?? passer?.photo ?? null,
+        },
+        [pair.scorerId]: {
+          name: pair.scorerName,
+          photo: pair.scorerPhoto ?? scorer?.photo ?? null,
+        },
+      };
+    },
+    {},
   );
+  const players = Object.entries(playersById)
+    .flatMap(([id, player]) => (player ? [[id, player] as const] : []))
+    .toSorted(([, first], [, second]) =>
+      first.name.localeCompare(second.name, 'nl-BE'),
+    );
   const counts = new Map(
     pairs.map((pair) => [`${pair.passerId}->${pair.scorerId}`, pair.count]),
   );
@@ -441,7 +449,7 @@ function AssistMatrix({
         Aangever staat op de rij; doelpuntenmaker staat op de kolom. Elke cel
         toont het exacte aantal.
       </BodyText>
-      <div className="w-full max-w-full rounded-md border border-brand-border sm:overflow-x-auto lg:overflow-x-hidden">
+      <div className="w-full max-w-full overflow-hidden rounded-md border border-brand-border">
         <table
           className="w-full table-fixed border-separate border-spacing-0 text-xs"
           aria-label="Assistmatrix: aangever per doelpuntenmaker"
@@ -614,8 +622,15 @@ function ReciprocalDuoList({
                       unoptimized
                       className="size-7 shrink-0 rounded-full object-cover"
                     />
-                  ) : null}
-                  {duo.firstName}
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-surface-warm text-xs font-semibold"
+                    >
+                      {duo.firstName.slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="min-w-0 truncate">{duo.firstName}</span>
                 </Link>
                 <span aria-hidden="true" className="shrink-0 text-brand-ink/50">
                   ↔
@@ -634,8 +649,15 @@ function ReciprocalDuoList({
                       unoptimized
                       className="size-7 shrink-0 rounded-full object-cover"
                     />
-                  ) : null}
-                  {duo.secondName}
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-surface-warm text-xs font-semibold"
+                    >
+                      {duo.secondName.slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="min-w-0 truncate">{duo.secondName}</span>
                 </Link>
               </div>
               <span className="hidden text-xs text-brand-ink/60 sm:inline">
