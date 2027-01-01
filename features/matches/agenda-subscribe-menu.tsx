@@ -23,7 +23,7 @@ export function AgendaSubscribeMenu({ siteOrigin }: { siteOrigin: string }) {
   return (
     <ActionMenuRoot>
       <ActionMenuTrigger>
-        <GoldgettersButton type="button" tone="control">
+        <GoldgettersButton type="button" tone="secondary">
           <CalendarPlus size={15} aria-hidden="true" />
           <span>Agenda</span>
           <ActionMenuChevron />

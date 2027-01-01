@@ -13,6 +13,16 @@ async function lintAs(filePath: string, source: string) {
 }
 
 describe('Goldgetters component styling boundary', () => {
+  it('rejects className in feature components', async () => {
+    const messages = await lintAs(
+      'features/news/news-list.tsx',
+      'export function Probe() { return <div className="p-4" />; }',
+    );
+    expect(
+      messages.some((message) => message.ruleId === 'no-restricted-syntax'),
+    ).toBe(true);
+  }, 60_000);
+
   it('rejects className and style props in site and section components', async () => {
     const messages = await lintAs(
       'components/goldgetters/site/footer.test.tsx',

@@ -84,8 +84,8 @@ export function OpponentDetailView({
                   </DisplayTitle>
 
                   {opponent.matches.length === 0 ? (
-                    <GoldgettersCard density="compact">
-                      <GoldgettersCardContent spacing="compact">
+                    <GoldgettersCard>
+                      <GoldgettersCardContent>
                         <BodyText size="base" tone="muted">
                           Er zijn nog geen gespeelde wedstrijden tegen{' '}
                           {opponent.name}.
@@ -104,26 +104,26 @@ export function OpponentDetailView({
 
             <GoldgettersStack gap="lg">
               {opponent.logo ? (
-                <GoldgettersCard density="compact">
-                  <GoldgettersCardHeader density="compact">
+                <GoldgettersCard>
+                  <GoldgettersCardHeader>
                     <DisplayTitle asChild size="panel">
                       <h2>Logo</h2>
                     </DisplayTitle>
                   </GoldgettersCardHeader>
-                  <GoldgettersCardContent spacing="compact">
+                  <GoldgettersCardContent>
                     <MediaFrame image={opponent.logo} variant="crest" />
                   </GoldgettersCardContent>
                 </GoldgettersCard>
               ) : null}
 
               {opponent.website ? (
-                <GoldgettersCard density="compact">
-                  <GoldgettersCardHeader density="compact">
+                <GoldgettersCard>
+                  <GoldgettersCardHeader>
                     <DisplayTitle asChild size="panel">
                       <h2>Ploeginformatie</h2>
                     </DisplayTitle>
                   </GoldgettersCardHeader>
-                  <GoldgettersCardContent spacing="compact">
+                  <GoldgettersCardContent>
                     <BodyText size="base">
                       Website:{' '}
                       <EditorialLink
@@ -139,13 +139,13 @@ export function OpponentDetailView({
                 </GoldgettersCard>
               ) : null}
 
-              <GoldgettersCard density="compact">
-                <GoldgettersCardHeader density="compact">
+              <GoldgettersCard>
+                <GoldgettersCardHeader>
                   <DisplayTitle asChild size="panel">
                     <h2>Ploegstatistieken</h2>
                   </DisplayTitle>
                 </GoldgettersCardHeader>
-                <GoldgettersCardContent spacing="compact">
+                <GoldgettersCardContent>
                   <OpponentStatisticsList
                     label={`Prestaties van ZVC Goldgetters tegen ${opponent.name}`}
                   >

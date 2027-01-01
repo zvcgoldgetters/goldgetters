@@ -162,7 +162,7 @@ describe('NewsList', () => {
       name: 'Volgende pagina met nieuwsberichten',
     });
     expect(nextLink.getAttribute('href')).toBe('/nieuws/pagina/2');
-    expect(nextLink.className).toContain('rounded-lg');
+    expect(nextLink.className).toContain('rounded-md');
     expect(
       screen.queryByRole('link', { name: 'Vorige pagina met nieuwsberichten' }),
     ).toBeNull();

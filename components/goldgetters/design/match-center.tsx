@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { cn } from '@/components/ui/utils';
+import {
+  GoldgettersCard,
+  GoldgettersCardContent,
+  GoldgettersCardFooter,
+} from './card';
 
 export function MatchCenterGrid({ children }: { children: ReactNode }) {
   return (
@@ -12,17 +17,11 @@ export function MatchCenterGrid({ children }: { children: ReactNode }) {
 
 export function MatchSpotlightCard({ children }: { children: ReactNode }) {
   return (
-    <div className="relative flex min-w-0 flex-col justify-between gap-6 overflow-hidden rounded-[20px] border border-brand-accent/35 bg-brand-surface-warm bg-[image:radial-gradient(ellipse_at_50%_0%,rgb(212_175_55_/_0.18),transparent_64%)] p-5 shadow-sm sm:p-7 lg:col-span-7">
-      {children}
-    </div>
-  );
-}
-
-export function MatchTopMeta({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      {children}
-    </div>
+    <GoldgettersCard variant="warm" className="lg:col-span-7">
+      <GoldgettersCardContent className="justify-between gap-6 bg-[image:radial-gradient(ellipse_at_50%_0%,rgb(212_175_55_/_0.18),transparent_64%)]">
+        {children}
+      </GoldgettersCardContent>
+    </GoldgettersCard>
   );
 }
 
@@ -98,9 +97,9 @@ export function MatchScoreValue({
 
 export function MatchFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-brand-border pt-4 text-sm text-brand-copy">
+    <GoldgettersCardFooter className="text-sm text-brand-copy">
       {children}
-    </div>
+    </GoldgettersCardFooter>
   );
 }
 
@@ -112,35 +111,15 @@ export function MatchSideStack({ children }: { children: ReactNode }) {
 
 export function MatchSidePanel({ children }: { children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-4 rounded-[20px] border border-brand-border bg-brand-surface-warm p-5 shadow-sm">
-      {children}
-    </div>
+    <GoldgettersCard variant="warm">
+      <GoldgettersCardContent>{children}</GoldgettersCardContent>
+    </GoldgettersCard>
   );
-}
-
-export function FormRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {children}
-    </div>
-  );
-}
-
-export function FormBadges({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
 }
 
 export function UpcomingSection({ children }: { children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 border-t border-brand-border pt-4">
-      {children}
-    </div>
-  );
-}
-
-export function PanelHeader({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-2">
       {children}
     </div>
   );

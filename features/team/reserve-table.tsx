@@ -1,5 +1,7 @@
 'use client';
 
+import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
+
 import { useId, useState } from 'react';
 import {
   FilterTabPanel,
@@ -25,7 +27,6 @@ import {
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
 import { GoldgettersStack } from '@/components/goldgetters/layout/stack';
 import { GoldgettersToolbar } from '@/components/goldgetters/layout/toolbar';
-import { Badge } from '@/components/ui/badge';
 import {
   Table,
   TableBody,
@@ -75,7 +76,7 @@ export function ReserveTable({
             <DisplayTitle asChild size="panel">
               <h2 id="team-reserve-heading">Aanvullende selectie</h2>
             </DisplayTitle>
-            <Badge variant="outline">{filtered.length}</Badge>
+            <GoldgettersBadge tone="subtle">{filtered.length}</GoldgettersBadge>
           </GoldgettersGrid>
 
           <FilterTabs

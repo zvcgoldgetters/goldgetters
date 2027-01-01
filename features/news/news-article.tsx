@@ -115,7 +115,7 @@ export function NewsArticle({
                     });
                     return (
                       <article key={related.id}>
-                        <GoldgettersCard variant="outlined">
+                        <GoldgettersCard>
                           <GoldgettersCardContent>
                             <GoldgettersStack gap="sm">
                               {relatedDate ? (

@@ -51,7 +51,7 @@ describe('match list helpers', () => {
     );
     expect(getMatchTypeTone('Beker')).toBe('gold');
     expect(getMatchTypeTone('Vriendschappelijk')).toBe('subtle');
-    expect(getMatchTypeTone('Competitie')).toBe('neutral');
+    expect(getMatchTypeTone('Competitie')).toBe('subtle');
   });
 
   it('derives team initials and venue map links', () => {
@@ -622,7 +622,8 @@ describe('MatchesList', () => {
     );
     expect(venueCardContents.length).toBe(responsiveCopies);
     venueCardContents.forEach((content) => {
-      expect(content.className).toContain('pt-6');
+      expect(content.className).toContain('p-5');
+      expect(content.className).toContain('sm:p-6');
       expect(content.className).not.toContain('pt-0');
     });
     expect(screen.getAllByText('G').length).toBeGreaterThanOrEqual(

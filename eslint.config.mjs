@@ -119,6 +119,20 @@ const eslintConfig = [
     },
   },
   {
+    files: ['features/**/*.tsx'],
+    ignores: ['**/*.test.tsx', '**/*.spec.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "JSXAttribute[name.name='className']",
+          message:
+            'Move styling to a reusable design or layout component and use its semantic props.',
+        },
+      ],
+    },
+  },
+  {
     files: ['components/goldgetters/site/**/*.{js,jsx,ts,tsx}'],
     rules: {
       'no-restricted-syntax': [

@@ -11,7 +11,6 @@ import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
   GoldgettersCard,
-  GoldgettersCardBody,
   GoldgettersCardContent,
   GoldgettersCardFooter,
 } from '@/components/goldgetters/design/card';
@@ -111,7 +110,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
           </GoldgettersStack>
 
           {featuredAlbum ? (
-            <GoldgettersCard variant="flushWarm" interactive>
+            <GoldgettersCard variant="warm" interactive>
               <GoldgettersGrid columns="featuredSplit" gap="none">
                 <Link
                   href={`/fotos/${featuredAlbum.slug}`}
@@ -124,7 +123,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                     preload
                   />
                 </Link>
-                <GoldgettersCardBody>
+                <GoldgettersCardContent>
                   <GoldgettersToolbarGroup>
                     <GoldgettersBadge tone="gold">
                       Uitgelicht album
@@ -158,7 +157,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                       </Link>
                     </GoldgettersButton>
                   </GoldgettersCardFooter>
-                </GoldgettersCardBody>
+                </GoldgettersCardContent>
               </GoldgettersGrid>
             </GoldgettersCard>
           ) : (
@@ -214,7 +213,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
 
                       return (
                         <article key={album.id}>
-                          <GoldgettersCard variant="outlined">
+                          <GoldgettersCard>
                             <Link
                               href={`/fotos/${album.slug}`}
                               aria-label={`Open album ${album.title}`}
@@ -225,7 +224,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                                 fallbackLabel="ZVC"
                               />
                             </Link>
-                            <GoldgettersCardBody>
+                            <GoldgettersCardContent>
                               <GoldgettersToolbarGroup>
                                 {album.seasonLabel ? (
                                   <GoldgettersBadge
@@ -260,7 +259,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                                   </Link>
                                 </InlineActionLink>
                               </GoldgettersCardFooter>
-                            </GoldgettersCardBody>
+                            </GoldgettersCardContent>
                           </GoldgettersCard>
                         </article>
                       );

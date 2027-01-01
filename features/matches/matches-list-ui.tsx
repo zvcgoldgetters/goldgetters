@@ -12,7 +12,7 @@ import {
 import {
   GoldgettersCard,
   GoldgettersCardContent,
-  MatchCardLink,
+  CardLink,
 } from '@/components/goldgetters/design/card';
 import {
   DesktopTableFrame,
@@ -457,12 +457,12 @@ function MatchRowCard({
     showMatchOutcome && match.homeScore !== null && match.awayScore !== null;
 
   return (
-    <MatchCardLink
+    <CardLink
       href={matchHref}
       ariaLabel={`Wedstrijd ${formatMatchTeams(match)} op ${formatDate(match.date, { dateStyle: 'medium', timeStyle: 'short' }) ?? match.date}`}
     >
-      <GoldgettersCard variant="outlined">
-        <GoldgettersCardContent spacing="compact">
+      <GoldgettersCard>
+        <GoldgettersCardContent>
           <GoldgettersStack gap="sm">
             <GoldgettersToolbarGroup>
               <MatchTypeBadge type={matchType} />
@@ -493,7 +493,7 @@ function MatchRowCard({
           </GoldgettersStack>
         </GoldgettersCardContent>
       </GoldgettersCard>
-    </MatchCardLink>
+    </CardLink>
   );
 }
 

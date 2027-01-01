@@ -1,3 +1,7 @@
+import {
+  GoldgettersToolbar,
+  GoldgettersToolbarGroup,
+} from '@/components/goldgetters/layout/toolbar';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { nl } from '@/lib/i18n/nl';
@@ -9,8 +13,6 @@ import {
 } from '@/components/goldgetters/design/badge';
 import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
-  FormBadges,
-  FormRow,
   MatchCenterGrid,
   MatchCrestRing,
   MatchFooter,
@@ -21,9 +23,7 @@ import {
   MatchSpotlightCard,
   MatchTeam,
   MatchTeamName,
-  MatchTopMeta,
   MatchVersus,
-  PanelHeader,
   ScorerItem,
   ScorersList,
   UpcomingItem,
@@ -101,7 +101,7 @@ function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
 
   return (
     <>
-      <MatchTopMeta>
+      <GoldgettersToolbar>
         <GoldgettersBadge tone="gold">
           {isPlayed ? copy.latestResultBadge : copy.nextMatchBadge}
         </GoldgettersBadge>
@@ -110,7 +110,7 @@ function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
             {featured.leagueName}
           </GoldgettersBadge>
         ) : null}
-      </MatchTopMeta>
+      </GoldgettersToolbar>
 
       <MatchVersus>
         <MatchTeam>
@@ -119,7 +119,7 @@ function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
               variant="crest"
               image={featured.homeTeamImage}
               fallbackLabel={getTeamInitials(featured.homeTeamName)}
-              className="size-full"
+              fit="container"
             />
           </MatchCrestRing>
           <MatchTeamName isGoldgetters={homeIsGoldgetters}>
@@ -149,7 +149,7 @@ function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
               variant="crest"
               image={featured.awayTeamImage}
               fallbackLabel={getTeamInitials(featured.awayTeamName)}
-              className="size-full"
+              fit="container"
             />
           </MatchCrestRing>
           <MatchTeamName isGoldgetters={awayIsGoldgetters}>
@@ -160,7 +160,7 @@ function MatchSpotlightContent({ featured }: { featured: PublicMatchSummary }) {
 
       <MatchFooter>
         <span>{featured.venueName ?? ''}</span>
-        <GoldgettersButton asChild tone="gold">
+        <GoldgettersButton asChild>
           <Link href={`/wedstrijden/${featured.id}`}>
             {isPlayed ? copy.matchReportCta : copy.matchDetailsCta}
             <ArrowRight data-icon="inline-end" aria-hidden="true" />
@@ -211,25 +211,25 @@ export function HomeMatchCenterSection({
         <MatchSideStack>
           <MatchSidePanel>
             {matchState.recentForm.length > 0 ? (
-              <FormRow>
+              <GoldgettersToolbar>
                 <DisplayTitle asChild size="detail">
                   <h3>{copy.recentFormLabel}</h3>
                 </DisplayTitle>
-                <FormBadges>
+                <GoldgettersToolbarGroup>
                   {matchState.recentForm.map((item) => (
                     <MatchResultBadge key={item.id} outcome={item.outcome} />
                   ))}
-                </FormBadges>
-              </FormRow>
+                </GoldgettersToolbarGroup>
+              </GoldgettersToolbar>
             ) : null}
 
             <UpcomingSection>
-              <PanelHeader>
+              <GoldgettersToolbar>
                 <SectionLabel>{copy.upcomingTitle}</SectionLabel>
                 <SectionLink href="/wedstrijden">
                   {copy.calendarShortCta}
                 </SectionLink>
-              </PanelHeader>
+              </GoldgettersToolbar>
               {sidebarUpcoming.length > 0 ? (
                 <UpcomingList>
                   {sidebarUpcoming.map((match) => (
@@ -256,12 +256,12 @@ export function HomeMatchCenterSection({
           </MatchSidePanel>
 
           <MatchSidePanel>
-            <PanelHeader>
+            <GoldgettersToolbar>
               <SectionLabel>{copy.scorersTitle}</SectionLabel>
               <SectionLink href="/statistieken">
                 {copy.scorersShortCta}
               </SectionLink>
-            </PanelHeader>
+            </GoldgettersToolbar>
             {topScorers.length > 0 ? (
               <ScorersList>
                 {topScorers.map((player) => (

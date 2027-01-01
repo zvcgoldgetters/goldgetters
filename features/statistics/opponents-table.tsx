@@ -1,3 +1,4 @@
+import { GoldgettersCardContent } from '@/components/goldgetters/design/card';
 import { getTeamInitials } from '@/lib/text-formatting';
 import { Fragment } from 'react';
 import {
@@ -107,9 +108,11 @@ export function OpponentsTable({
 }) {
   if (opponents.length === 0) {
     return (
-      <BodyText size="base" tone="muted">
-        Er zijn nog geen uitslagen per tegenstander beschikbaar.
-      </BodyText>
+      <GoldgettersCardContent>
+        <BodyText size="base" tone="muted">
+          Er zijn nog geen uitslagen per tegenstander beschikbaar.
+        </BodyText>
+      </GoldgettersCardContent>
     );
   }
 
@@ -117,16 +120,18 @@ export function OpponentsTable({
 
   return (
     <GoldgettersStack gap="sm">
-      <BodyText size="compact" tone="muted">
-        {numericColumns.map(([abbreviation, label], index) => (
-          <Fragment key={abbreviation}>
-            {index > 0 ? ' · ' : null}
-            <StatisticsLegendTerm>
-              {`${abbreviation} = ${label.toLowerCase()}`}
-            </StatisticsLegendTerm>
-          </Fragment>
-        ))}
-      </BodyText>
+      <GoldgettersCardContent>
+        <BodyText size="compact" tone="muted">
+          {numericColumns.map(([abbreviation, label], index) => (
+            <Fragment key={abbreviation}>
+              {index > 0 ? ' · ' : null}
+              <StatisticsLegendTerm>
+                {`${abbreviation} = ${label.toLowerCase()}`}
+              </StatisticsLegendTerm>
+            </Fragment>
+          ))}
+        </BodyText>
+      </GoldgettersCardContent>
       <OpponentTableScrollRegion label="Statistieken per tegenstander">
         <Table>
           <TableHeader>

@@ -9,11 +9,10 @@ import {
 } from '@/components/goldgetters/design/badge';
 import {
   GoldgettersCard,
-  GoldgettersCardBody,
   GoldgettersCardContent,
   GoldgettersCardFooter,
   GoldgettersCardHeader,
-  MatchCardLink,
+  CardLink,
 } from '@/components/goldgetters/design/card';
 import {
   MatchCardDot,
@@ -313,8 +312,8 @@ function MatchHeadToHeadSection({
   }
   return (
     <section aria-labelledby="match-h2h-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <GoldgettersToolbar>
             <DisplayTitle asChild size="panel">
               <h2 id="match-h2h-heading">Onderlinge uitslagen</h2>
@@ -336,7 +335,7 @@ function MatchHeadToHeadSection({
             .
           </BodyText>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
+        <GoldgettersCardContent>
           <GoldgettersStack gap="md">
             {headToHeadStats.played > 0 ? (
               <GoldgettersStack gap="sm">
@@ -397,8 +396,8 @@ function MatchPhotoAlbumsSection({
 
   return (
     <section aria-labelledby="match-photos-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <GoldgettersToolbar>
             <DisplayTitle asChild size="panel">
               <h2 id="match-photos-heading">Foto&apos;s</h2>
@@ -406,7 +405,7 @@ function MatchPhotoAlbumsSection({
             <GoldgettersBadge tone="subtle">{badgeLabel}</GoldgettersBadge>
           </GoldgettersToolbar>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
+        <GoldgettersCardContent>
           <GoldgettersGrid
             columns={albums.length === 1 ? 'one' : 'twoSm'}
             gap="md"
@@ -417,12 +416,12 @@ function MatchPhotoAlbumsSection({
               });
               const photoCountLabel = formatPhotoCount(album.photoCount);
               return (
-                <MatchCardLink
+                <CardLink
                   key={String(album.id)}
                   href={`/fotos/${album.slug}`}
                   ariaLabel={`Bekijk fotoalbum ${album.title} (${photoCountLabel})`}
                 >
-                  <GoldgettersCard variant="outlined" interactive>
+                  <GoldgettersCard interactive>
                     <MediaFrame
                       variant="video"
                       image={
@@ -432,7 +431,7 @@ function MatchPhotoAlbumsSection({
                       }
                       fallbackLabel="ZVC"
                     />
-                    <GoldgettersCardBody>
+                    <GoldgettersCardContent>
                       <GoldgettersStack gap="sm">
                         <DisplayTitle asChild size="panel">
                           <h3>{album.title}</h3>
@@ -453,9 +452,9 @@ function MatchPhotoAlbumsSection({
                           <ArrowRight size={14} aria-hidden="true" />
                         </GoldgettersToolbarGroup>
                       </GoldgettersCardFooter>
-                    </GoldgettersCardBody>
+                    </GoldgettersCardContent>
                   </GoldgettersCard>
-                </MatchCardLink>
+                </CardLink>
               );
             })}
           </GoldgettersGrid>
@@ -477,15 +476,15 @@ function MatchVenueSection({
   }
   return (
     <MatchVenueAside id="locatie" aria-labelledby="match-venue-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <DisplayTitle asChild size="panel">
             <h2 id="match-venue-heading">Locatie</h2>
           </DisplayTitle>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
+        <GoldgettersCardContent>
           <GoldgettersStack gap="sm">
-            <GoldgettersCard variant="flushWarm">
+            <GoldgettersCard variant="warm">
               <MediaFrame
                 variant="venueHero"
                 image={venue.image}
@@ -511,8 +510,8 @@ function MatchCardsSection({ cardEvents }: { cardEvents: PublicMatchEvent[] }) {
   }
   return (
     <section aria-labelledby="match-cards-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <GoldgettersToolbar>
             <DisplayTitle asChild size="panel">
               <h2 id="match-cards-heading">Kaarten</h2>
@@ -522,7 +521,7 @@ function MatchCardsSection({ cardEvents }: { cardEvents: PublicMatchEvent[] }) {
             </GoldgettersBadge>
           </GoldgettersToolbar>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
+        <GoldgettersCardContent>
           <MatchTimeline>
             {cardEvents.map((event) => (
               <MatchTimelineItem key={event.id} tone="neutral">
@@ -552,8 +551,8 @@ function MatchAppearancesSection({
 }) {
   return (
     <section aria-labelledby="match-appearances-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <GoldgettersToolbar>
             <DisplayTitle asChild size="panel">
               <h2 id="match-appearances-heading">Ploeg</h2>
@@ -564,7 +563,7 @@ function MatchAppearancesSection({
             </GoldgettersBadge>
           </GoldgettersToolbar>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
+        <GoldgettersCardContent>
           {appearances.length === 0 ? (
             <BodyText size="base" tone="muted">
               Geen opstelling beschikbaar.
@@ -772,15 +771,13 @@ function MatchTimelineSection({
 
   return (
     <section aria-labelledby="match-events-heading">
-      <GoldgettersCard variant="default" density="compact">
-        <GoldgettersCardHeader density="compact">
+      <GoldgettersCard>
+        <GoldgettersCardHeader>
           <DisplayTitle asChild size="panel">
             <h2 id="match-events-heading">Tijdlijn</h2>
           </DisplayTitle>
         </GoldgettersCardHeader>
-        <GoldgettersCardContent spacing="compact">
-          {timelineContent}
-        </GoldgettersCardContent>
+        <GoldgettersCardContent>{timelineContent}</GoldgettersCardContent>
       </GoldgettersCard>
     </section>
   );
@@ -1074,15 +1071,15 @@ export function MatchDetail({ match }: { match: PublicMatchDetail }) {
 
               {topScorers.length > 0 ? (
                 <section aria-labelledby="match-topscorers-heading">
-                  <GoldgettersCard variant="default" density="compact">
-                    <GoldgettersCardHeader density="compact">
+                  <GoldgettersCard>
+                    <GoldgettersCardHeader>
                       <DisplayTitle asChild size="panel">
                         <h2 id="match-topscorers-heading">
                           Topschutters in deze match
                         </h2>
                       </DisplayTitle>
                     </GoldgettersCardHeader>
-                    <GoldgettersCardContent spacing="compact">
+                    <GoldgettersCardContent>
                       <MatchTopScorersTable
                         rows={topScorers.map((scorer) => ({
                           name: scorer.name,

@@ -279,7 +279,7 @@ export function ContactSubmitButton({
     <GoldgettersButton
       tone="primary"
       className={cn(
-        'min-h-11 w-full shrink-0 scroll-mt-24 rounded-[var(--radius)] px-6 py-2.5 text-sm font-medium aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:w-auto',
+        'w-full shrink-0 scroll-mt-24 aria-disabled:pointer-events-none aria-disabled:opacity-50 sm:w-auto',
         className,
       )}
       {...props}

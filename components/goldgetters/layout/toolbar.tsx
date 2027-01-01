@@ -1,6 +1,27 @@
 import React from 'react';
 import { cn } from '@/components/ui/utils';
 
+export function GoldgettersResponsiveRow({
+  children,
+  compact = false,
+}: {
+  children: React.ReactNode;
+  compact?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        'flex flex-col items-start sm:flex-row sm:items-center',
+        compact
+          ? 'w-full gap-1.5 sm:w-auto sm:gap-3'
+          : 'gap-4 sm:justify-between',
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function GoldgettersToolbar({
   children,
   divider,
