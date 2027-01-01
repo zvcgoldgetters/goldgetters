@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type {
   CollectionConfig,
   JSONFieldValidation,
@@ -20,9 +21,10 @@ const validateRoles: JSONFieldValidation = (value) => {
 // Authoritative server-side role storage. `users.roles` is kept in sync for
 // admin display and pre-cutover migration compatibility, but authorization
 // resolves roles exclusively from this collection.
+
 export const RoleGrants: CollectionConfig = {
   slug: 'role-grants',
-  admin: { hidden: true },
+  admin: { group: ADMIN_GROUPS.systemMigration, hidden: true },
   access: { create: denyAll, read: denyAll, update: denyAll, delete: denyAll },
   fields: [
     {

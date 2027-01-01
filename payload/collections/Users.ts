@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
@@ -346,6 +347,7 @@ const syncRoleGrantAfterChange: CollectionAfterChangeHook<UserDoc> = async ({
 export const Users: CollectionConfig = {
   slug: 'users',
   admin: {
+    group: ADMIN_GROUPS.systemMigration,
     useAsTitle: 'email',
     defaultColumns: ['email', 'roles'],
     hidden: hideFromAdminUnlessRoles(['administrator', 'director']),

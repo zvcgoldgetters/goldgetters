@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowRoles,
@@ -10,6 +11,7 @@ import { relationship } from './shared';
 export const TeamEvents: CollectionConfig = {
   slug: 'team-events',
   admin: {
+    group: ADMIN_GROUPS.clubCompetition,
     useAsTitle: 'title',
     hidden: hideFromAdminUnlessRoles([
       'administrator',

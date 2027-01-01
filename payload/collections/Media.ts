@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowEditorialOwnerOrAdmin,
@@ -18,6 +19,7 @@ import {
 export const Media: CollectionConfig = {
   slug: 'media',
   admin: {
+    group: ADMIN_GROUPS.media,
     useAsTitle: 'filename',
     hidden: hideFromAdminUnlessRoles(['administrator', 'editor']),
   },

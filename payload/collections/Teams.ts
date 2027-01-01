@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowRoles,
@@ -20,6 +21,7 @@ export const Teams: CollectionConfig = {
     name: true,
   },
   admin: {
+    group: ADMIN_GROUPS.clubCompetition,
     useAsTitle: 'name',
     hidden: hideFromAdminUnlessRoles(['administrator', 'team-manager']),
   },

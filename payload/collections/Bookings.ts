@@ -1,3 +1,4 @@
+import { ADMIN_GROUPS } from './admin-groups';
 import type { CollectionConfig } from 'payload';
 import {
   allowRolesOrActivePlayer,
@@ -9,6 +10,7 @@ import { relationship } from './shared';
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
   admin: {
+    group: ADMIN_GROUPS.finance,
     useAsTitle: 'category',
     defaultColumns: [
       'category',
