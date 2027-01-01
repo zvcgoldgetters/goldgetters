@@ -112,6 +112,7 @@ describe('AssistNetworkSection', () => {
     });
     expect(matrix.className).toContain('w-full');
     expect(matrix.className).toContain('table-fixed');
+    expect(matrix.parentElement?.className).toContain('overflow-hidden');
     const highlightedCell = within(matrix).getByRole('cell', {
       name: 'Jan Janssens naar Piet Peeters: 5 assists',
     });
@@ -272,6 +273,12 @@ describe('AssistNetworkSection', () => {
     });
     const rows = within(duos).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
+    expect(duos.className).not.toContain('grid-cols-2');
+    expect(
+      within(rows[0])
+        .getByRole('link', { name: 'Speler Jan Janssens' })
+        .getAttribute('href'),
+    ).toBe('/team/1');
     expect(within(rows[0]).getByText('7')).toBeTruthy();
     expect(within(rows[0]).getByText('5 → 2 per richting')).toBeTruthy();
     expect(within(rows[1]).getByText('4 → 0 per richting')).toBeTruthy();
