@@ -65,6 +65,10 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
       visible: '',
       clip: 'overflow-x-clip',
     },
+    width: {
+      default: '',
+      narrow: 'md:max-w-xl',
+    },
   },
   defaultVariants: {
     gap: 'lg',
@@ -77,6 +81,7 @@ const goldgettersGridVariants = cva('grid [&>*]:min-w-0', {
     minHeight: 'none',
     listStyle: 'default',
     overflowX: 'visible',
+    width: 'default',
   },
 });
 
@@ -99,6 +104,7 @@ export function GoldgettersGrid({
   minHeight,
   listStyle,
   overflowX,
+  width,
   asChild = false,
   ...props
 }: GoldgettersGridProps) {
@@ -117,6 +123,7 @@ export function GoldgettersGrid({
           minHeight,
           listStyle,
           overflowX,
+          width,
         }),
         className,
       )}

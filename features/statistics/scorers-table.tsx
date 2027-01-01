@@ -1,5 +1,7 @@
 'use client';
 
+import { GoldgettersToolbarGroup } from '@/components/goldgetters/layout/toolbar';
+
 import { useState } from 'react';
 import {
   NumericHeatCell,
@@ -30,14 +32,14 @@ function PlayerCell({
 }) {
   return (
     <StickyTextCell>
-      <span className="inline-flex items-center gap-2">
+      <GoldgettersToolbarGroup>
         <span>{name}</span>
         {shirtNumber !== null ? (
-          <MonoText className="text-xs text-brand-muted">
+          <MonoText size="compact" tone="muted">
             #{shirtNumber}
           </MonoText>
         ) : null}
-      </span>
+      </GoldgettersToolbarGroup>
     </StickyTextCell>
   );
 }

@@ -106,7 +106,7 @@ export function AlbumDetail({ album }: AlbumDetailProps) {
               ))}
             </GoldgettersGrid>
           ) : (
-            <GoldgettersCard variant="subtle">
+            <GoldgettersCard>
               <GoldgettersCardContent>
                 <BodyText role="status" size="base" tone="muted">
                   Dit album bevat nog geen zichtbare foto&apos;s.

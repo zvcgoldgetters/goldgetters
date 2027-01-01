@@ -6,7 +6,6 @@ import {
   GoldgettersBadge,
   MatchResultBadge,
 } from '@/components/goldgetters/design/badge';
-import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
@@ -60,7 +59,7 @@ import {
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
-import { Button } from '@/components/ui/button';
+import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
   Table,
@@ -313,8 +312,8 @@ function SeasonsSection({ stats }: { stats: PlayerCategoryStats }) {
         </GoldgettersToolbar>
 
         <Collapsible open={showAllSeasons} onOpenChange={setShowAllSeasons}>
-          <GoldgettersCard variant="default" density="compact">
-            <GoldgettersCardContent spacing="compact">
+          <GoldgettersCard>
+            <GoldgettersCardContent>
               <GoldgettersStack gap="lg">
                 <PlayerChartInset>
                   <FilterTabPanel
@@ -512,7 +511,7 @@ function SeasonsSection({ stats }: { stats: PlayerCategoryStats }) {
           {hasHiddenSeasons ? (
             <GoldgettersCenteredRow>
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm">
+                <GoldgettersButton tone="secondary" size="sm">
                   {showAllSeasons ? (
                     <>
                       Toon minder seizoenen
@@ -525,7 +524,7 @@ function SeasonsSection({ stats }: { stats: PlayerCategoryStats }) {
                       <ChevronDown size={16} aria-hidden="true" />
                     </>
                   )}
-                </Button>
+                </GoldgettersButton>
               </CollapsibleTrigger>
             </GoldgettersCenteredRow>
           ) : null}
@@ -727,8 +726,8 @@ function GoalTimingSection({ stats }: { stats: PlayerCategoryStats }) {
           </BodyText>
         </GoldgettersStack>
 
-        <GoldgettersCard variant="default" density="compact">
-          <GoldgettersCardContent spacing="compact">
+        <GoldgettersCard>
+          <GoldgettersCardContent>
             <PlayerChartInset>
               <PlayerGoalTimingChart
                 buckets={stats.goalTimingBuckets}
@@ -744,8 +743,8 @@ function GoalTimingSection({ stats }: { stats: PlayerCategoryStats }) {
 
 function PlayerHistoryEmptyState() {
   return (
-    <GoldgettersCard variant="default" density="compact">
-      <GoldgettersCardContent spacing="compact">
+    <GoldgettersCard>
+      <GoldgettersCardContent>
         <GoldgettersStack gap="sm">
           <DisplayTitle asChild size="panel">
             <h2>Geen wedstrijdhistoriek beschikbaar</h2>
@@ -988,7 +987,7 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
             {tables}
             <GoldgettersCenteredRow>
               <CollapsibleTrigger asChild>
-                <Button variant="ghost" size="sm">
+                <GoldgettersButton tone="secondary" size="sm">
                   {showAllMatches ? (
                     <>
                       Toon minder
@@ -1000,7 +999,7 @@ function PlayerMatchesSection({ stats }: { stats: PlayerCategoryStats }) {
                       <ChevronDown size={16} aria-hidden="true" />
                     </>
                   )}
-                </Button>
+                </GoldgettersButton>
               </CollapsibleTrigger>
             </GoldgettersCenteredRow>
           </Collapsible>

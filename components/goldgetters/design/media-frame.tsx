@@ -28,6 +28,7 @@ type MediaFrameProps = {
   fallbackLabel?: string;
   variant?: MediaFrameVariant;
   rounded?: 'none' | 'xl';
+  fit?: 'default' | 'container';
   sizes?: string;
   preload?: boolean;
   className?: string;
@@ -99,6 +100,7 @@ export function MediaFrame({
   fallbackLabel,
   variant = 'video',
   rounded = 'none',
+  fit = 'default',
   sizes,
   preload = false,
   className,
@@ -107,12 +109,10 @@ export function MediaFrame({
     <div
       className={cn(
         'relative isolate flex items-center justify-center overflow-hidden',
-        variant !== 'crest' &&
-          variant !== 'crestSmall' &&
-          variant !== 'crestAvatar' &&
-          variant !== 'square' &&
+        !['crest', 'crestSmall', 'crestAvatar', 'square'].includes(variant) &&
           'bg-brand-surface-subtle',
         containerVariants[variant],
+        fit === 'container' && 'size-full',
         rounded === 'xl' && 'rounded-[20px] border border-brand-border',
         className,
       )}

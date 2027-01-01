@@ -70,16 +70,11 @@ export function computeOutcome(match: PublicMatchSummary) {
   });
 }
 
-export function getMatchTypeTone(
-  type: MatchTypeCategory,
-): 'gold' | 'subtle' | 'neutral' {
+export function getMatchTypeTone(type: MatchTypeCategory): 'gold' | 'subtle' {
   if (type === 'Beker') {
     return 'gold';
   }
-  if (type === 'Vriendschappelijk') {
-    return 'subtle';
-  }
-  return 'neutral';
+  return 'subtle';
 }
 
 export function getVenueMapUrl(venue: {

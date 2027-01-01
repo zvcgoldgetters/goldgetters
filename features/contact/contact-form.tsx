@@ -411,7 +411,7 @@ export function ContactForm() {
     turnstileInteractive || turnstileLoadError || Boolean(errors.turnstile);
 
   return (
-    <GoldgettersCard variant="default">
+    <GoldgettersCard>
       <GoldgettersCardHeader>
         <GoldgettersStack gap="md">
           <SectionLabel>{nl.contact.form.label}</SectionLabel>

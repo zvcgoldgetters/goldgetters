@@ -23,6 +23,7 @@ import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import {
   GoldgettersAnchorNav,
   GoldgettersToolbar,
+  GoldgettersResponsiveRow,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
 import {
@@ -32,10 +33,11 @@ import {
 } from './statistics-charts';
 import {
   BodyText,
+  InlineActionLink,
+  StatusText,
   DisplayTitle,
   SectionLabel,
 } from '@/components/goldgetters/design/typography';
-import { Button } from '@/components/ui/button';
 import type {
   PublicOpponentStatsRow,
   PublicSeasonOption,
@@ -246,7 +248,7 @@ export function StatisticsContent({
         <GoldgettersToolbar>
           <GoldgettersToolbarGroup>
             {data.seasons.length > 0 ? (
-              <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:flex-row sm:items-center sm:gap-3">
+              <GoldgettersResponsiveRow compact>
                 <SeasonSelect
                   seasons={data.seasons}
                   selectedSeasonId={data.selectedSeasonId}
@@ -254,15 +256,14 @@ export function StatisticsContent({
                   busy={showSeasonLoading}
                   triggerRef={seasonTriggerRef}
                 />
-                <p
+                <StatusText
                   role={transition ? undefined : 'status'}
                   aria-live={transition ? undefined : 'polite'}
                   aria-atomic={transition ? undefined : 'true'}
-                  className="min-h-5 text-sm leading-5 text-brand-muted sm:min-w-60"
                 >
                   {seasonStatusText}
-                </p>
-              </div>
+                </StatusText>
+              </GoldgettersResponsiveRow>
             ) : null}
             {showSections ? (
               <FilterButtonGroup
@@ -402,7 +403,7 @@ export function StatisticsContent({
                 </GoldgettersStack>
 
                 <GoldgettersCard>
-                  <GoldgettersCardContent spacing="compact">
+                  <GoldgettersCardContent>
                     <VenuesTable
                       venues={activeVenues}
                       emptyMessage="Geen zaalstatistieken gevonden voor dit seizoen."
@@ -429,24 +430,24 @@ function StatisticsAnchorNav({
 }) {
   return (
     <GoldgettersAnchorNav aria-label="Sectienavigatie">
-      <Button variant="ghost" size="sm" asChild>
+      <InlineActionLink asChild>
         <Link href="#topschutters">Algemeen</Link>
-      </Button>
-      <Button variant="ghost" size="sm" asChild>
+      </InlineActionLink>
+      <InlineActionLink asChild>
         <Link href="#resultaten">Resultaten</Link>
-      </Button>
+      </InlineActionLink>
       {showMinuteSection ? (
-        <Button variant="ghost" size="sm" asChild>
+        <InlineActionLink asChild>
           <Link href="#tijdstip">Tijdstip</Link>
-        </Button>
+        </InlineActionLink>
       ) : null}
-      <Button variant="ghost" size="sm" asChild>
+      <InlineActionLink asChild>
         <Link href="#zalen">Zalen</Link>
-      </Button>
+      </InlineActionLink>
       {showOpponents ? (
-        <Button variant="ghost" size="sm" asChild>
+        <InlineActionLink asChild>
           <Link href="#tegenstanders">Tegenstanders</Link>
-        </Button>
+        </InlineActionLink>
       ) : null}
     </GoldgettersAnchorNav>
   );
@@ -468,9 +469,7 @@ function OpponentsSection({
         </GoldgettersStack>
 
         <GoldgettersCard>
-          <GoldgettersCardContent spacing="compact">
-            <OpponentsTable opponents={opponents} />
-          </GoldgettersCardContent>
+          <OpponentsTable opponents={opponents} />
         </GoldgettersCard>
       </GoldgettersStack>
     </section>

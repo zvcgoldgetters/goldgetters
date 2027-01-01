@@ -10,19 +10,19 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { cn } from '@/components/ui/utils';
+import { GoldgettersCard, GoldgettersCardContent } from './card';
 
 export function MatchHeroStrip({
   className,
+  children,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn(
-        'flex flex-col justify-between gap-6 rounded-[20px] border border-brand-border bg-brand-surface-warm p-6 shadow-sm lg:flex-row lg:items-center',
-        className,
-      )}
-      {...props}
-    />
+    <GoldgettersCard variant="warm" className={className} {...props}>
+      <GoldgettersCardContent className="justify-between gap-6 lg:flex-row lg:items-center">
+        {children}
+      </GoldgettersCardContent>
+    </GoldgettersCard>
   );
 }
 

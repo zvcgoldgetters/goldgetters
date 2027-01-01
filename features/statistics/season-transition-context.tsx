@@ -1,5 +1,7 @@
 'use client';
 
+import { StatusText } from '@/components/goldgetters/design/typography';
+
 import { usePathname } from 'next/navigation';
 import {
   createContext,
@@ -263,14 +265,14 @@ export function StatisticsTransitionProvider({
 
   return (
     <StatisticsTransitionContext.Provider value={value}>
-      <p
+      <StatusText
+        visuallyHidden
         role="status"
         aria-live="polite"
         aria-atomic="true"
-        className="sr-only"
       >
         {announcement}
-      </p>
+      </StatusText>
       {children}
     </StatisticsTransitionContext.Provider>
   );

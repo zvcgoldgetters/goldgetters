@@ -368,7 +368,7 @@ export function MatchesContent({
             </GoldgettersStack>
             <GoldgettersGrid columns="twoSm" gap="lg">
               {venues.map((venue) => (
-                <GoldgettersCard key={venue.name} variant="flushWarm">
+                <GoldgettersCard key={venue.name} variant="warm">
                   <MediaFrame
                     variant="venue"
                     image={venue.image}

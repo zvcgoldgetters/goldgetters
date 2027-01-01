@@ -1,7 +1,6 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { cn } from '@/components/ui/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export type FilterTabOption<T extends string> = {
@@ -10,6 +9,12 @@ export type FilterTabOption<T extends string> = {
 };
 
 export type FilterButtonOption<T extends string> = FilterTabOption<T>;
+
+const filterListClassName =
+  'inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-brand-surface-subtle p-1';
+
+const filterOptionClassName =
+  'h-auto min-h-11 flex-none rounded-sm border border-transparent px-4 py-2 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary focus-visible:ring-0 motion-reduce:transition-none data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink';
 
 export function FilterButtonGroup<T extends string>({
   ariaLabel,
@@ -23,22 +28,15 @@ export function FilterButtonGroup<T extends string>({
   onValueChange: (value: T) => void;
 }) {
   return (
-    <div
-      aria-label={ariaLabel}
-      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg bg-brand-surface-subtle p-1"
-      role="group"
-    >
+    <div aria-label={ariaLabel} className={filterListClassName} role="group">
       {options.map((option) => {
         const selected = option.value === value;
 
         return (
           <button
             aria-pressed={selected}
-            className={cn(
-              'min-h-11 flex-none rounded-sm px-4 py-2 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary motion-reduce:transition-none',
-              'data-[selected=true]:bg-brand-surface data-[selected=true]:text-brand-ink data-[selected=true]:shadow-xs dark:data-[selected=true]:border-transparent dark:data-[selected=true]:bg-brand-surface dark:data-[selected=true]:text-brand-ink',
-            )}
-            data-selected={selected}
+            className={filterOptionClassName}
+            data-state={selected ? 'active' : 'inactive'}
             key={option.value}
             onClick={() => onValueChange(option.value)}
             type="button"
@@ -82,12 +80,12 @@ export function FilterTabs<T extends string>({
     >
       <TabsList
         aria-label={ariaLabel}
-        className="inline-flex max-w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto items-center gap-1 rounded-lg bg-brand-surface-subtle p-1"
+        className={`${filterListClassName} group-data-[orientation=horizontal]/tabs:h-auto`}
       >
         {options.map((option) => (
           <TabsTrigger
             aria-controls={getPanelId?.(option.value) ?? panelId}
-            className="h-auto min-h-11 flex-none rounded-sm px-4 py-2 text-sm font-normal text-brand-copy transition-colors duration-150 ease-state-change hover:text-brand-ink motion-reduce:transition-none data-[state=active]:bg-brand-surface data-[state=active]:text-brand-ink data-[state=active]:shadow-xs dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-brand-surface dark:data-[state=active]:text-brand-ink"
+            className={filterOptionClassName}
             id={getFilterTabId(idPrefix, option.value)}
             key={option.value}
             value={option.value}

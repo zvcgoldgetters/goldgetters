@@ -267,7 +267,6 @@ export function GoldgettersHero({
           <GoldgettersHeroActions variant={variant}>
             <GoldgettersButton
               asChild
-              tone={variant === 'landing' ? 'gold' : 'primary'}
               size="lg"
               className="min-h-11 w-full sm:w-auto"
             >

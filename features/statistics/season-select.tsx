@@ -154,7 +154,6 @@ export function SeasonSelectControl({
         ref={triggerRef}
         aria-label="Kies seizoen"
         aria-busy={busy || undefined}
-        className="w-full sm:w-auto"
         onPointerEnter={onPrefetch}
         onFocus={onPrefetch}
       >

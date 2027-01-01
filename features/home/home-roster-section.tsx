@@ -1,8 +1,10 @@
 import { nl } from '@/lib/i18n/nl';
 import { GoldgettersBadge } from '@/components/goldgetters/design/badge';
-import { GoldgettersCard } from '@/components/goldgetters/design/card';
+import {
+  GoldgettersCard,
+  GoldgettersCardContent,
+} from '@/components/goldgetters/design/card';
 import { CardCarousel } from '@/components/goldgetters/design/card-carousel';
-import { ContentCardBody } from '@/components/goldgetters/design/content-grid';
 import {
   RosterCardHeaderRow,
   RosterCardIdentity,
@@ -78,13 +80,13 @@ export function HomeRosterSection({
             const badgeLabel = getPlayerBadgeLabel(player);
 
             return (
-              <GoldgettersCard key={player.id} variant="flush">
+              <GoldgettersCard key={player.id}>
                 <RosterPortraitFrame
                   fallbackLabel={player.initials}
                   image={player.photo}
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                 />
-                <ContentCardBody>
+                <GoldgettersCardContent>
                   <RosterCardHeaderRow>
                     <RosterCardIdentity>
                       <RosterCardTitleRow>
@@ -104,7 +106,7 @@ export function HomeRosterSection({
                       <ShirtNumberBadge number={player.shirtNumber} />
                     ) : null}
                   </RosterCardHeaderRow>
-                </ContentCardBody>
+                </GoldgettersCardContent>
               </GoldgettersCard>
             );
           })}

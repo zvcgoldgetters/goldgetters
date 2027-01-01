@@ -114,6 +114,11 @@ colors, borders, radii and shadows through semantic theme tokens in
 `app/(frontend)/globals.css`. Keep custom classes for layout, responsive
 behavior and distinctive visuals that the theme cannot express.
 
+Feature components must not set `className` props. Compose shared components
+from `components/goldgetters/design/` and `components/goldgetters/layout/` using
+their semantic props. Add reusable styling there when needed. ESLint enforces
+this boundary for feature TSX files.
+
 - Keep `components/ui/*` as standard shadcn/ui primitives. Their internal primitive classes are fine; do not add Goldgetters-specific brand overrides or variants there.
 - Keep Goldgetters-specific styling, variants, `className`, and inline `style` props in `components/goldgetters/design/*`. Put structural layout wrappers in `design/*` or `layout/*`, rather than adding ad-hoc overrides. ESLint rejects JSX `className` and `style` props in `components/goldgetters/site/*`; those components should compose design and layout components. Feature-specific sections belong in their owning feature.
 

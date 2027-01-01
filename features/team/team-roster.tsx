@@ -22,7 +22,6 @@ import { ShirtNumberBadge } from '@/components/goldgetters/design/shirt-number-b
 import {
   BodyText,
   DisplayTitle,
-  MonoText,
 } from '@/components/goldgetters/design/typography';
 import { GoldgettersContainer } from '@/components/goldgetters/layout/container';
 import { GoldgettersGrid } from '@/components/goldgetters/layout/grid';
@@ -32,7 +31,6 @@ import {
   GoldgettersToolbar,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { formatElapsedDuration } from '@/lib/date-formatting';
 import type {
@@ -87,7 +85,7 @@ function SquadSummary({ hero }: { hero: TeamHeroData }) {
         {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende kern
       </BodyText>
       {hero.leagueName ? (
-        <Badge variant="outline">{hero.leagueName}</Badge>
+        <GoldgettersBadge tone="subtle">{hero.leagueName}</GoldgettersBadge>
       ) : null}
     </GoldgettersToolbarGroup>
   );
@@ -105,7 +103,7 @@ function HeroAsideCard({
   const isSingle = hasLogo !== hasKitImage;
 
   return (
-    <GoldgettersCard variant="flush">
+    <GoldgettersCard>
       <TeamHeroMediaBand single={isSingle}>
         {hasLogo ? (
           <TeamHeroMediaItem>
@@ -153,7 +151,7 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
   const isSingleAside = hasLogo !== hasKitImage;
 
   const imageCard = hasImage ? (
-    <GoldgettersCard variant="flush">
+    <GoldgettersCard>
       <MediaFrame
         image={hero.image}
         preload
@@ -166,7 +164,7 @@ function HeroBand({ hero }: { hero: TeamHeroData }) {
             {hero.coreCount} kernspelers · {hero.reserveCount} aansluitende kern
           </BodyText>
           {hero.leagueName ? (
-            <Badge variant="outline">{hero.leagueName}</Badge>
+            <GoldgettersBadge tone="subtle">{hero.leagueName}</GoldgettersBadge>
           ) : null}
         </GoldgettersToolbar>
       </GoldgettersCardContent>
@@ -214,7 +212,7 @@ function CorePlayerCard({
   const tenureLabel = formatElapsedDuration(player, currentYear);
 
   return (
-    <GoldgettersCard variant="flush" interactive>
+    <GoldgettersCard interactive>
       <RosterPortraitFrame
         fallbackLabel={player.initials}
         image={player.photo}
@@ -338,7 +336,9 @@ export function TeamRosterContent({ roster }: { roster: TeamRosterData }) {
                 <DisplayTitle asChild size="panel">
                   <h2 id="team-core-heading">Spelerskern</h2>
                 </DisplayTitle>
-                <Badge variant="outline">{roster.corePlayers.length}</Badge>
+                <GoldgettersBadge tone="subtle">
+                  {roster.corePlayers.length}
+                </GoldgettersBadge>
               </GoldgettersToolbarGroup>
 
               {roster.corePlayers.length === 0 ? (

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
   Pagination,
   PaginationContent,
@@ -37,7 +37,7 @@ export function PagePagination({
       <PaginationContent className="grid w-full grid-cols-3 items-center gap-2">
         <PaginationItem>
           {previousHref && (
-            <Button asChild variant="outline" className="rounded-lg">
+            <GoldgettersButton asChild tone="secondary">
               <Link
                 href={previousHref}
                 aria-label={
@@ -49,7 +49,7 @@ export function PagePagination({
                 {showIcons && <ArrowLeft size={16} aria-hidden="true" />}
                 {previousLabel}
               </Link>
-            </Button>
+            </GoldgettersButton>
           )}
         </PaginationItem>
         <PaginationItem className="text-center font-mono text-sm text-muted-foreground">
@@ -57,7 +57,7 @@ export function PagePagination({
         </PaginationItem>
         <PaginationItem className="justify-self-end">
           {nextHref && (
-            <Button asChild variant="outline" className="rounded-lg">
+            <GoldgettersButton asChild tone="secondary">
               <Link
                 href={nextHref}
                 aria-label={
@@ -69,7 +69,7 @@ export function PagePagination({
                 {nextLabel}
                 {showIcons && <ArrowRight size={16} aria-hidden="true" />}
               </Link>
-            </Button>
+            </GoldgettersButton>
           )}
         </PaginationItem>
       </PaginationContent>

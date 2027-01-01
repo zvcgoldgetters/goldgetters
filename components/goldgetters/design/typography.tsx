@@ -116,60 +116,69 @@ export const textLinkVariants = cva(
   },
 );
 
-const wordmarkVariants = cva('min-w-0 text-gold', {
-  variants: {
-    variant: {
-      header:
-        'max-w-[58vw] truncate font-display text-base font-bold tracking-[-0.02em] sm:max-w-none sm:text-xl',
-    },
-  },
-  defaultVariants: {
-    variant: 'header',
-  },
-});
-
-type WordmarkProps = React.HTMLAttributes<HTMLSpanElement> &
-  VariantProps<typeof wordmarkVariants>;
-
-export function Wordmark({ className, variant, ...props }: WordmarkProps) {
-  return (
-    <span className={cn(wordmarkVariants({ variant }), className)} {...props} />
-  );
-}
-
-export const sectionLabelVariants = cva(
-  'max-w-full break-words text-xs font-normal tracking-[0.02em] text-brand-gold-ink sm:text-sm',
-  {
-    variants: {
-      tone: {
-        default: '',
-      },
-    },
-    defaultVariants: {
-      tone: 'default',
-    },
-  },
-);
-
-type SectionLabelProps = React.HTMLAttributes<HTMLParagraphElement> &
-  VariantProps<typeof sectionLabelVariants>;
-
-export function SectionLabel({ className, tone, ...props }: SectionLabelProps) {
-  return (
-    <p className={cn(sectionLabelVariants({ tone }), className)} {...props} />
-  );
-}
-
-export function MonoText({
+export function Wordmark({
   className,
   ...props
 }: React.HTMLAttributes<HTMLSpanElement>) {
   return (
     <span
       className={cn(
-        'font-mono text-sm font-medium leading-5 tabular-nums text-brand-copy',
+        'min-w-0 text-gold max-w-[58vw] truncate font-display text-base font-bold tracking-[-0.02em] sm:max-w-none sm:text-xl',
         className,
       )}
+      {...props}
+    />
+  );
+}
+
+export function SectionLabel({
+  className,
+  ...props
+}: React.HTMLAttributes<HTMLParagraphElement>) {
+  return (
+    <p
+      className={cn(
+        'max-w-full break-words text-xs font-normal tracking-[0.02em] text-brand-gold-ink sm:text-sm',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MonoText({
+  className,
+  tone = 'default',
+  size = 'default',
+  ...props
+}: React.HTMLAttributes<HTMLSpanElement> & {
+  tone?: 'default' | 'muted';
+  size?: 'default' | 'compact';
+}) {
+  return (
+    <span
+      className={cn(
+        'font-mono font-medium leading-5 tabular-nums',
+        size === 'compact' ? 'text-xs' : 'text-sm',
+        tone === 'muted' ? 'text-brand-muted' : 'text-brand-copy',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function StatusText({
+  visuallyHidden = false,
+  ...props
+}: React.HTMLAttributes<HTMLParagraphElement> & { visuallyHidden?: boolean }) {
+  return (
+    <p
+      className={
+        visuallyHidden
+          ? 'sr-only'
+          : 'min-h-5 text-sm leading-5 text-brand-muted sm:min-w-60'
+      }
       {...props}
     />
   );

@@ -3,28 +3,21 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/components/ui/utils';
 
 type GoldgettersBadgeProps = React.ComponentProps<typeof Badge> & {
-  tone?:
-    'gold' | 'primary' | 'subtle' | 'neutral' | 'success' | 'danger' | 'muted';
+  tone?: 'gold' | 'subtle' | 'success' | 'danger';
 };
 
 const variants = {
   gold: 'secondary',
-  primary: 'default',
   subtle: 'outline',
-  neutral: 'secondary',
   success: 'secondary',
   danger: 'destructive',
-  muted: 'secondary',
 } as const;
 
 const tones = {
   gold: 'bg-accent text-accent-foreground',
-  primary: '',
   subtle: 'bg-muted text-muted-foreground',
-  neutral: '',
   success: 'bg-brand-success text-brand-success-foreground',
   danger: '',
-  muted: 'text-muted-foreground',
 };
 
 export function GoldgettersBadge({

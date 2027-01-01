@@ -59,6 +59,7 @@ const makePlayer = (
 
 describe('TeamRoster', () => {
   it('renders the hero, compact core cards with comparable tenure, and filterable reserves', () => {
+    const currentYear = new Date().getUTCFullYear();
     const corePlayers = Array.from({ length: 7 }, (_, index) =>
       makePlayer({
         id: index + 1,
@@ -140,16 +141,16 @@ describe('TeamRoster', () => {
       screen.getByText('7 kernspelers · 2 aansluitende kern'),
     ).toBeTruthy();
     const longTenure = screen.getByRole('progressbar', {
-      name: 'Kern Speler 1: 15 jaar lid sinds 2011',
+      name: `Kern Speler 1: ${currentYear - 2011} jaar lid sinds 2011`,
     });
     const recentTenure = screen.getByRole('progressbar', {
-      name: 'Kern Speler 2: 6 jaar lid sinds 2020',
+      name: `Kern Speler 2: ${currentYear - 2020} jaar lid sinds 2020`,
     });
     expect(Number(longTenure.getAttribute('value'))).toBeGreaterThan(
       Number(recentTenure.getAttribute('value')),
     );
-    expect(longTenure.getAttribute('max')).toBe('15');
-    expect(recentTenure.getAttribute('max')).toBe('15');
+    expect(longTenure.getAttribute('max')).toBe(String(currentYear - 2011));
+    expect(recentTenure.getAttribute('max')).toBe(String(currentYear - 2011));
     expect(screen.getByLabelText('Rugnummer 1')).toBeTruthy();
     expect(screen.getByText('Kapitein')).toBeTruthy();
     expect(screen.queryByText('Verjaardagskalender')).toBeNull();
@@ -171,7 +172,7 @@ describe('TeamRoster', () => {
     expect(reservePlayerLink.closest('tr')?.className).toContain('relative');
     expect(
       within(reserveRegion).getByRole('progressbar', {
-        name: 'Reserve Keeper: 6 jaar lid sinds 2020',
+        name: `Reserve Keeper: ${currentYear - 2020} jaar lid sinds 2020`,
       }),
     ).toBeTruthy();
 
@@ -295,13 +296,13 @@ describe('TeamRoster', () => {
     expect(screen.getByText('Uitrusting')).toBeTruthy();
     const logoImage = screen.getByAltText('Clublogo');
     const asideCard = logoImage.closest('[data-slot="card"]');
-    expect(asideCard?.className).toContain('bg-brand-surface');
+    expect(asideCard?.className).toContain('bg-card');
     expect(asideCard?.className).toContain('py-0');
     expect(asideCard?.className).toContain('gap-0');
     const teamPhotoCard = screen
       .getByAltText('Ploegfoto')
       .closest('[data-slot="card"]');
-    expect(teamPhotoCard?.className).toContain('bg-brand-surface');
+    expect(teamPhotoCard?.className).toContain('bg-card');
     expect(logoImage.parentElement?.className).not.toContain('border');
     expect(logoImage.parentElement?.className).not.toContain('rounded-xl');
     expect(logoImage.closest('.grid')?.classList.contains('grid-cols-2')).toBe(

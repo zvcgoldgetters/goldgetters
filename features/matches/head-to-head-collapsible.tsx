@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { GoldgettersCenteredRow } from '@/components/goldgetters/layout/toolbar';
-import { Button } from '@/components/ui/button';
+import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { buildPublicTeamHref } from '@/lib/statistics';
 import type { PublicMatchSummary } from './data';
@@ -85,7 +85,7 @@ export function HeadToHeadTable({
       {table}
       <GoldgettersCenteredRow>
         <CollapsibleTrigger asChild>
-          <Button variant="ghost" size="sm">
+          <GoldgettersButton tone="secondary" size="sm">
             {open ? (
               <>
                 Toon minder
@@ -97,7 +97,7 @@ export function HeadToHeadTable({
                 <ChevronDown size={16} aria-hidden="true" />
               </>
             )}
-          </Button>
+          </GoldgettersButton>
         </CollapsibleTrigger>
       </GoldgettersCenteredRow>
     </Collapsible>

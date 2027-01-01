@@ -7,6 +7,7 @@ import { GoldgettersButton } from '@/components/goldgetters/design/button';
 import {
   GoldgettersCard,
   GoldgettersCardContent,
+  GoldgettersCardFooter,
 } from '@/components/goldgetters/design/card';
 import { MediaSpotlight } from '@/components/goldgetters/design/media-spotlight';
 import {
@@ -23,6 +24,7 @@ import { GoldgettersStage } from '@/components/goldgetters/layout/stage';
 import { formatDate } from '@/lib/date-formatting';
 import {
   GoldgettersToolbar,
+  GoldgettersResponsiveRow,
   GoldgettersToolbarGroup,
 } from '@/components/goldgetters/layout/toolbar';
 import type { PublicNewsListing } from './list-data';
@@ -46,7 +48,7 @@ function FeaturedArticle({
 
   return (
     <li>
-      <GoldgettersCard variant="featured">
+      <GoldgettersCard variant="warm">
         <GoldgettersGrid
           asChild
           columns="featuredSplit"
@@ -55,17 +57,17 @@ function FeaturedArticle({
         >
           <article>
             <MediaSpotlight fallbackLabel="ZVC" image={article.image} preload />
-            <GoldgettersCardContent spacing="featured">
+            <GoldgettersCardContent>
               <GoldgettersToolbarGroup>
                 <GoldgettersBadge tone="gold">Uitgelicht</GoldgettersBadge>
                 {formattedDate ? (
-                  <MonoText className="text-brand-muted">
+                  <MonoText tone="muted">
                     <time dateTime={article.publishedAt ?? undefined}>
                       {formattedDate}
                     </time>
                   </MonoText>
                 ) : null}
-                <MonoText className="text-brand-muted">
+                <MonoText tone="muted">
                   {article.readingTimeMinutes} min
                 </MonoText>
               </GoldgettersToolbarGroup>
@@ -106,49 +108,40 @@ function NewsArticleCard({
 
   return (
     <li>
-      <GoldgettersCard variant="outlined">
-        <article className="flex h-full flex-col">
-          <MediaSpotlight
-            fallbackLabel="ZVC"
-            image={article.image}
-            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            variant="card"
-          />
-          <GoldgettersCardContent
-            className="flex flex-1 flex-col"
-            spacing="compact"
-          >
-            <GoldgettersStack className="flex-1 justify-between" gap="sm">
-              <GoldgettersToolbarGroup>
-                {formattedDate ? (
-                  <MonoText className="text-brand-muted">
-                    <time dateTime={article.publishedAt ?? undefined}>
-                      {formattedDate}
-                    </time>
-                  </MonoText>
-                ) : null}
-              </GoldgettersToolbarGroup>
-              <DisplayTitle asChild size="panel">
-                <h2>{article.title}</h2>
-              </DisplayTitle>
-              {article.excerpt ? (
-                <BodyText clamp="two" size="detail" tone="muted">
-                  {article.excerpt}
-                </BodyText>
-              ) : null}
-              <GoldgettersToolbar divider="sm">
-                <MonoText className="text-brand-muted">
-                  {article.readingTimeMinutes} min
-                </MonoText>
-                <InlineActionLink asChild>
-                  <Link href={`/nieuws/${encodeURIComponent(article.slug)}`}>
-                    Lees meer <ArrowRight aria-hidden="true" size={14} />
-                  </Link>
-                </InlineActionLink>
-              </GoldgettersToolbar>
-            </GoldgettersStack>
-          </GoldgettersCardContent>
-        </article>
+      <GoldgettersCard>
+        <MediaSpotlight
+          fallbackLabel="ZVC"
+          image={article.image}
+          sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          variant="card"
+        />
+        <GoldgettersCardContent>
+          <GoldgettersToolbarGroup>
+            {formattedDate ? (
+              <MonoText tone="muted">
+                <time dateTime={article.publishedAt ?? undefined}>
+                  {formattedDate}
+                </time>
+              </MonoText>
+            ) : null}
+          </GoldgettersToolbarGroup>
+          <DisplayTitle asChild size="panel">
+            <h2>{article.title}</h2>
+          </DisplayTitle>
+          {article.excerpt ? (
+            <BodyText clamp="two" size="detail" tone="muted">
+              {article.excerpt}
+            </BodyText>
+          ) : null}
+          <GoldgettersCardFooter>
+            <MonoText tone="muted">{article.readingTimeMinutes} min</MonoText>
+            <InlineActionLink asChild>
+              <Link href={`/nieuws/${encodeURIComponent(article.slug)}`}>
+                Lees meer <ArrowRight aria-hidden="true" size={14} />
+              </Link>
+            </InlineActionLink>
+          </GoldgettersCardFooter>
+        </GoldgettersCardContent>
       </GoldgettersCard>
     </li>
   );
@@ -175,7 +168,7 @@ export function NewsList({
               currentLabel={`Pagina ${currentPage}`}
             />
           ) : null}
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <GoldgettersResponsiveRow>
             <GoldgettersStack gap="md" maxWidth="intro">
               <GoldgettersToolbarGroup>
                 <GoldgettersBadge tone="gold">
@@ -193,17 +186,13 @@ export function NewsList({
                 kleedkamer van ZVC Goldgetters.
               </BodyText>
             </GoldgettersStack>
-            <GoldgettersButton
-              asChild
-              className="shrink-0 self-start sm:self-center"
-              tone="control"
-            >
+            <GoldgettersButton asChild tone="secondary">
               <a href="/rss.xml">
                 <Rss aria-hidden="true" size={16} />
                 RSS-feed
               </a>
             </GoldgettersButton>
-          </div>
+          </GoldgettersResponsiveRow>
 
           {articles.length === 0 ? (
             <Empty>

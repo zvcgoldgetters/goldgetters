@@ -515,7 +515,7 @@ export function OpponentTableTeamLink({
   return (
     <Link
       href={href}
-      className="group inline-flex max-w-26 items-center gap-1 rounded-sm font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-96 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="group inline-flex max-w-26 items-center gap-1 rounded-sm font-medium min-[360px]:max-w-[7.5rem] sm:max-w-52 sm:gap-2 md:max-w-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
       {children}
     </Link>
@@ -545,7 +545,7 @@ export function OpponentTableTeamName({
   children: React.ReactNode;
 }) {
   return (
-    <span className="min-w-0 wrap-break-word whitespace-normal underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink group-hover:decoration-current motion-reduce:transition-none">
+    <span className="min-w-0 wrap-break-word whitespace-normal underline decoration-current/35 underline-offset-4 transition-colors duration-150 ease-state-change group-hover:text-brand-gold-ink group-hover:decoration-current motion-reduce:transition-none md:whitespace-nowrap">
       {children}
     </span>
   );
