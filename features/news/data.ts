@@ -10,6 +10,7 @@ import {
 import { normalizePublicImage } from '@/payload/media-formatting';
 import { withTransientRetry } from '@/lib/retry';
 import { NEWS_CACHE_TAG } from '@/payload/collections/revalidation';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 
 const WORDS_PER_MINUTE = 200;
 const MAX_RELATED_EXCERPT = 130;
@@ -48,8 +49,7 @@ async function findPublishedNewsBySlugDirect(
   payload?: Pick<Payload, 'find'>,
 ): Promise<PublicNewsArticle | null> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const result = await withTransientRetry(() =>
     client.find({
       collection: 'news',
@@ -104,8 +104,7 @@ async function findRelatedPublishedNewsDirect(
   payload?: Pick<Payload, 'find'>,
 ): Promise<PublicNewsRelatedSummary[]> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const result = await withTransientRetry(() =>
     client.find({
       collection: 'news',
@@ -206,8 +205,7 @@ export async function listPublishedNewsSlugs(
   payload?: Pick<Payload, 'find'>,
 ): Promise<string[]> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const loadPage = async (page: number): Promise<string[]> => {
     const result = await withTransientRetry(() =>
       client.find({

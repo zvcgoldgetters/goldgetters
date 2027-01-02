@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockCount = vi.fn();
 
-vi.mock('@/payload.config', () => ({
-  default: Promise.resolve({}),
+vi.mock('@/payload/config/requestPayloadConfig', () => ({
+  getRequestPayloadConfig: () => Promise.resolve({}),
 }));
 
 vi.mock('payload', () => ({

@@ -11,7 +11,9 @@ import {
   computeOpponentStats,
 } from './opponent-stats';
 
-vi.mock('@/payload.config', () => ({ default: {} }));
+vi.mock('@/payload/config/requestPayloadConfig', () => ({
+  getRequestPayloadConfig: () => Promise.resolve({}),
+}));
 
 type CollectionDocsMap = {
   seasons: Record<string, unknown>[];

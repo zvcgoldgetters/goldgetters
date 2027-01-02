@@ -46,7 +46,14 @@ export const Media: CollectionConfig = {
       withoutEnlargement: true,
       formatOptions: { format: 'webp' as const, options: { quality: 80 } },
     })),
-    mimeTypes: ['image/*', 'application/pdf', 'video/*'],
+    mimeTypes: [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'application/pdf',
+      'video/*',
+    ],
     pasteURL: false,
   },
   fields: [

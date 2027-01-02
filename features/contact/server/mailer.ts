@@ -5,7 +5,11 @@ import {
   isContactCategory,
 } from '@/lib/contact/categories';
 import { extractSafeSmtpError } from '@/lib/email/safe-error';
-import { serverEnv, isSmtpConfigured } from '@/lib/env/server';
+import {
+  isSmtpConfigured,
+  serverEnv,
+  type resolveServerEnv,
+} from '@/lib/env/server';
 import type { ContactFormData } from '@/features/contact/schema';
 
 const SMTP_TLS_PORT = 465;
@@ -21,20 +25,21 @@ function escapeHtml(value: string): string {
 
 export async function sendContactEmail(
   data: ContactFormData,
+  runtimeEnv: ReturnType<typeof resolveServerEnv> = serverEnv,
 ): Promise<boolean> {
-  if (!isSmtpConfigured()) {
+  if (!isSmtpConfigured(runtimeEnv)) {
     return false;
   }
 
-  const isImplicitTls = serverEnv.smtpPort === SMTP_TLS_PORT;
+  const isImplicitTls = runtimeEnv.smtpPort === SMTP_TLS_PORT;
   const transporter = nodemailer.createTransport({
-    host: serverEnv.smtpHost,
-    port: serverEnv.smtpPort,
+    host: runtimeEnv.smtpHost,
+    port: runtimeEnv.smtpPort,
     secure: isImplicitTls,
     ...(isImplicitTls ? {} : { requireTLS: true }),
     auth: {
-      user: serverEnv.smtpUser,
-      pass: serverEnv.smtpPass,
+      user: runtimeEnv.smtpUser,
+      pass: runtimeEnv.smtpPass,
     },
   });
 
@@ -48,8 +53,8 @@ export async function sendContactEmail(
     return false;
   }
 
-  const contactEmailTo = serverEnv.contactEmailTo || serverEnv.smtpUser;
-  const contactEmailFrom = serverEnv.contactEmailFrom || serverEnv.smtpUser;
+  const contactEmailTo = runtimeEnv.contactEmailTo || runtimeEnv.smtpUser;
+  const contactEmailFrom = runtimeEnv.contactEmailFrom || runtimeEnv.smtpUser;
   const category = isContactCategory(data.category)
     ? data.category
     : DEFAULT_CONTACT_CATEGORY;

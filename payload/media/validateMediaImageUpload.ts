@@ -1,8 +1,8 @@
-import { readFile } from 'node:fs/promises';
 import { APIError, type CollectionBeforeOperationHook } from 'payload';
-import sharp from 'sharp';
+import { fileTypeFromBuffer } from 'file-type/core';
+import { jsquashSharp } from './jsquashSharp';
 
-/** Payload can omit all configured sizes for a small image, so validate its pixels before that path. */
+/** Use the shared in-memory decoder to validate images before Payload's size-generation path. */
 export const validateMediaImageUpload: CollectionBeforeOperationHook<
   'media'
 > = async ({ req }) => {
@@ -13,21 +13,30 @@ export const validateMediaImageUpload: CollectionBeforeOperationHook<
 
   try {
     const data = await (async () => {
-      if (file.data.length) {
+      if (file.data.byteLength) {
         return file.data;
       }
       if (file.tempFilePath) {
-        return readFile(file.tempFilePath);
+        return (await import('node:fs/promises')).readFile(file.tempFilePath);
       }
       return undefined;
     })();
-    if (!data?.length) {
+    if (!data || !data.byteLength) {
       throw new Error('Image file has no readable bytes');
     }
-    await sharp(data, { failOn: 'warning' }).stats();
+    if (!file.data.byteLength) {
+      // Payload's following native size-generation hook reads this request file.
+      // eslint-disable-next-line functional/immutable-data
+      req.file = { ...file, data, tempFilePath: undefined };
+    }
+    const detected = await fileTypeFromBuffer(data);
+    if (!detected || detected.mime !== file.mimetype) {
+      throw new Error('Image signature does not match declared MIME type');
+    }
+    await jsquashSharp(data).stats();
   } catch {
     throw new APIError(
-      'Het afbeeldingsbestand is onvolledig of onleesbaar.',
+      'Het afbeeldingsbestand is onvolledig, ongeldig of niet ondersteund.',
       400,
     );
   }

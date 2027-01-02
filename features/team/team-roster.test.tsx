@@ -140,17 +140,23 @@ describe('TeamRoster', () => {
     expect(
       screen.getByText('7 kernspelers · 2 aansluitende kern'),
     ).toBeTruthy();
+    const longTenureJoinedYear = corePlayers[0]?.joinedYear ?? currentYear;
+    const recentTenureJoinedYear = corePlayers[1]?.joinedYear ?? currentYear;
+    const reserveTenureJoinedYear =
+      reservePlayers[0]?.joinedYear ?? currentYear;
+    const longTenureYears = currentYear - longTenureJoinedYear;
+    const recentTenureYears = currentYear - recentTenureJoinedYear;
     const longTenure = screen.getByRole('progressbar', {
-      name: `Kern Speler 1: ${currentYear - 2011} jaar lid sinds 2011`,
+      name: `Kern Speler 1: ${longTenureYears} jaar lid sinds ${longTenureJoinedYear}`,
     });
     const recentTenure = screen.getByRole('progressbar', {
-      name: `Kern Speler 2: ${currentYear - 2020} jaar lid sinds 2020`,
+      name: `Kern Speler 2: ${recentTenureYears} jaar lid sinds ${recentTenureJoinedYear}`,
     });
     expect(Number(longTenure.getAttribute('value'))).toBeGreaterThan(
       Number(recentTenure.getAttribute('value')),
     );
-    expect(longTenure.getAttribute('max')).toBe(String(currentYear - 2011));
-    expect(recentTenure.getAttribute('max')).toBe(String(currentYear - 2011));
+    expect(longTenure.getAttribute('max')).toBe(String(longTenureYears));
+    expect(recentTenure.getAttribute('max')).toBe(String(longTenureYears));
     expect(screen.getByLabelText('Rugnummer 1')).toBeTruthy();
     expect(screen.getByText('Kapitein')).toBeTruthy();
     expect(screen.queryByText('Verjaardagskalender')).toBeNull();
@@ -172,7 +178,7 @@ describe('TeamRoster', () => {
     expect(reservePlayerLink.closest('tr')?.className).toContain('relative');
     expect(
       within(reserveRegion).getByRole('progressbar', {
-        name: `Reserve Keeper: ${currentYear - 2020} jaar lid sinds 2020`,
+        name: `Reserve Keeper: ${currentYear - reserveTenureJoinedYear} jaar lid sinds ${reserveTenureJoinedYear}`,
       }),
     ).toBeTruthy();
 

@@ -7,6 +7,7 @@ import { getInitials } from '@/lib/text-formatting';
 import { toNonEmptyStringOrNull } from '@/lib/value-normalization';
 import { withTransientRetry } from '@/lib/retry';
 import { TEAM_CACHE_TAG } from '@/payload/collections/revalidation';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 
 export type PublicPlayerStatus = Extract<
   Player['status'],
@@ -73,8 +74,7 @@ async function findPublicTeamRosterDirect(
   payload?: Pick<Payload, 'find'> & Partial<Pick<Payload, 'findGlobal'>>,
 ): Promise<TeamRosterData> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
 
   const playersResult = await withTransientRetry(() =>
     client.find({

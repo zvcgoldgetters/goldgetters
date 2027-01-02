@@ -1,4 +1,5 @@
 import { getPayload, type Payload } from 'payload';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 
 const POSITIVE_INT_PATTERN = /^[1-9]\d*$/;
 const PUBLIC_PLAYER_STATUSES = new Set([
@@ -30,10 +31,7 @@ export async function resolveLegacyDrupalUserRedirectPath(
 
   const payload =
     payloadClient ??
-    (await (async () => {
-      const { default: configPromise } = await import('@payload-config');
-      return getPayload({ config: configPromise });
-    })());
+    (await getPayload({ config: await getRequestPayloadConfig() }));
 
   const sourceRecords = await payload.find({
     collection: 'source-records',

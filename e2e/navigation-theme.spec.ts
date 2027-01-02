@@ -575,15 +575,9 @@ testWithVisibleScrollbar(
     await expectNoHorizontalOverflow(page);
 
     // Mirror react-remove-scroll-bar's late (0,1,1) injection on classic desktop scrollbars.
-    await page.evaluate(() => {
-      const style = document.createElement('style');
-      style.setAttribute('id', 'simulated-scroll-lock-style');
-      style.append(
-        document.createTextNode(
-          'body[data-scroll-locked] { margin-right: 15px !important; padding-right: 15px !important; --removed-body-scroll-bar-size: 15px; }',
-        ),
-      );
-      document.head.appendChild(style);
+    const simulatedScrollLockStyle = await page.addStyleTag({
+      content:
+        'body[data-scroll-locked] { margin-right: 15px !important; padding-right: 15px !important; --removed-body-scroll-bar-size: 15px; }',
     });
     const agendaTrigger = page.locator('[data-slot="dropdown-menu-trigger"]');
     await expect(agendaTrigger).toBeVisible();
@@ -652,8 +646,10 @@ testWithVisibleScrollbar(
       /.+/,
     );
     await expect(page.locator('html')).toHaveCSS('overflow-y', 'scroll');
-    await page.evaluate(() => {
-      document.getElementById('simulated-scroll-lock-style')?.remove();
+    await simulatedScrollLockStyle.evaluate((style) => {
+      if (style instanceof Element) {
+        style.remove();
+      }
     });
     if (hasClassicScrollbar) {
       await clickScrollbarTrack();

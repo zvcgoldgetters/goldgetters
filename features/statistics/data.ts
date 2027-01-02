@@ -18,7 +18,7 @@ import {
   type PublicStatisticsData,
   type PublicVenueStatsRow,
 } from '@/lib/statistics';
-import config from '@/payload.config';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 import { STATISTICS_CACHE_TAG } from '@/payload/collections/revalidation';
 import { getPayload, type Payload, type Where } from 'payload';
 import {
@@ -84,7 +84,9 @@ export async function findPublicSeasonParams(
   payload?: Payload,
 ): Promise<string[]> {
   try {
-    const client = payload ?? (await getPayload({ config }));
+    const client =
+      payload ??
+      (await getPayload({ config: await getRequestPayloadConfig() }));
     const seasonsResult = await withTransientRetry(() =>
       client.find({
         collection: 'seasons',
@@ -137,7 +139,8 @@ export async function findPublicOpponentStatistics(
 async function findPublicOpponentStatisticsDirect(
   payload?: Payload,
 ): Promise<PublicOpponentStatsRow[]> {
-  const client = payload ?? (await getPayload({ config }));
+  const client =
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const [teamsResult, matchesResult] = await Promise.all([
     withTransientRetry(() =>
       client.find({
@@ -260,7 +263,8 @@ async function findPublicOpponentDetailDirect(
     return null;
   }
 
-  const client = payload ?? (await getPayload({ config }));
+  const client =
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const [teamsResult, matchesResult] = await Promise.all([
     withTransientRetry(() =>
       client.find({
@@ -439,7 +443,8 @@ async function findPublicStatisticsDirect(
   seasonId?: string,
   payload?: Payload,
 ): Promise<PublicStatisticsData> {
-  const client = payload ?? (await getPayload({ config }));
+  const client =
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
 
   const seasonsResult = await withTransientRetry(() =>
     client.find({

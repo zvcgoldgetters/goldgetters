@@ -9,7 +9,9 @@ vi.mock('next/cache', () => ({
   unstable_cache: unstableCacheMock,
 }));
 vi.mock('payload', () => ({ getPayload }));
-vi.mock('@/payload.config', () => ({ default: Promise.resolve({}) }));
+vi.mock('@/payload/config/requestPayloadConfig', () => ({
+  getRequestPayloadConfig: () => Promise.resolve({}),
+}));
 
 describe('listPublishedNews', () => {
   beforeEach(() => {

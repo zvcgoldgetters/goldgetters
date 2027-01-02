@@ -45,4 +45,5 @@ See the linked documents in this directory for the detailed backlog and decision
 - [URLs and Views](urls-and-views.md)
 - [Repeatable import runbook](import-runbook.md)
 - [Backup, rollback, and recovery plan](backup-and-rollback.md)
+- [Selectable Cloudflare Workers deployment](cloudflare-workers-deployment.md)
 - [Roadmap and task backlog](roadmap.md)
