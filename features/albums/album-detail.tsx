@@ -101,6 +101,8 @@ export function AlbumDetail({ album }: AlbumDetailProps) {
                     variant="thumbnail"
                     image={{ src: photo.src, alt: photo.alt }}
                     fallbackLabel="ZVC"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    preload={index === 0}
                   />
                 </GoldgettersButton>
               ))}

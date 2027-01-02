@@ -81,7 +81,7 @@ const fallbackVariants: Record<MediaFrameVariant, string> = {
 };
 
 const defaultSizes: Record<MediaFrameVariant, string> = {
-  featured: '100vw',
+  featured: '(max-width: 768px) 100vw, 55vw',
   video: '100vw',
   venue: '(max-width: 640px) 100vw, 50vw',
   venueHero: '(max-width: 1024px) 100vw, 60vw',
@@ -91,7 +91,7 @@ const defaultSizes: Record<MediaFrameVariant, string> = {
   crestSmall: '24px',
   crestAvatar: '32px',
   avatar: '32px',
-  thumbnail: '(max-width: 640px) 50vw, 25vw',
+  thumbnail: '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw',
   square: '140px',
 };
 
@@ -127,7 +127,9 @@ export function MediaFrame({
               typeof image.focalY === 'number') &&
               'object-[position:var(--media-focal)]',
           )}
+          fetchPriority={preload ? 'high' : undefined}
           fill
+          loading={preload ? 'eager' : 'lazy'}
           preload={preload}
           sizes={sizes ?? defaultSizes[variant]}
           src={image.src}

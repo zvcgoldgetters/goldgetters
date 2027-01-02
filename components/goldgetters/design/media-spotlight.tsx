@@ -44,7 +44,9 @@ export function MediaSpotlight({
         <Image
           alt={image.alt}
           className="absolute inset-0 z-0 size-full object-cover"
+          fetchPriority={preload ? 'high' : undefined}
           fill
+          loading={preload ? 'eager' : 'lazy'}
           preload={preload}
           sizes={sizes}
           src={image.src}
