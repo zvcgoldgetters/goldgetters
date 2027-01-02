@@ -112,14 +112,15 @@ describe('AssistNetworkSection', () => {
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
+    const scrollRegion = matrix.closest('[role="region"]');
     expect(matrix.className).toContain('w-full');
     expect(matrix.className).toContain('table-fixed');
-    expect(matrix.parentElement?.className).toContain('overflow-x-auto');
-    expect(matrix.parentElement?.getAttribute('role')).toBe('region');
-    expect(matrix.parentElement?.getAttribute('tabindex')).toBe('0');
-    expect(matrix.parentElement?.getAttribute('style')).toContain(
-      '--matrix-min-width',
+    expect(matrix.parentElement?.getAttribute('data-slot')).toBe(
+      'table-container',
     );
+    expect(scrollRegion?.className).toContain('overflow-x-auto');
+    expect(scrollRegion?.getAttribute('tabindex')).toBe('0');
+    expect(scrollRegion?.getAttribute('style')).toContain('--matrix-min-width');
     const unassistedCell = within(matrix).getByRole('cell', {
       name: 'Jan Janssens naar Jan Janssens: 3 goals zonder assist',
     });
@@ -355,10 +356,10 @@ describe('AssistNetworkSection', () => {
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
+    const scrollRegion = matrix.closest('[role="region"]');
     expect(matrix.querySelectorAll('tbody tr')).toHaveLength(24);
     expect(matrix.querySelectorAll('thead th')).toHaveLength(25);
-    expect(matrix.parentElement?.getAttribute('role')).toBe('region');
-    expect(matrix.parentElement?.getAttribute('tabindex')).toBe('0');
+    expect(scrollRegion?.getAttribute('tabindex')).toBe('0');
     expect(matrix.querySelectorAll('td[tabindex]')).toHaveLength(0);
     expect(matrix.querySelectorAll('tbody td').length).toBe(576);
   });

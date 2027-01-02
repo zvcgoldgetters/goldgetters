@@ -703,3 +703,154 @@ export function MatchHistoryResultGroup({
     </div>
   );
 }
+
+export const MATRIX_HEAT_CLASSES = [
+  'bg-brand-surface/25 text-brand-muted',
+  'bg-brand-accent/10',
+  'bg-brand-accent/20',
+  'bg-brand-accent/35',
+  'bg-brand-accent/50',
+  'bg-brand-accent/70 text-brand-accent-foreground',
+] as const;
+
+export function MatrixScrollRegion({
+  label,
+  minWidthRem,
+  children,
+}: {
+  label: string;
+  minWidthRem: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      aria-label={label}
+      className="w-full max-w-full overflow-x-auto rounded-md border border-brand-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&_[data-slot=table-container]]:overflow-visible"
+      role="region"
+      style={
+        { '--matrix-min-width': `${minWidthRem}rem` } as React.CSSProperties
+      }
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
+}
+
+export function MatrixTable({
+  ariaLabel,
+  className,
+  ...props
+}: React.ComponentProps<typeof Table> & { ariaLabel: string }) {
+  return (
+    <Table
+      aria-label={ariaLabel}
+      className={cn(
+        'w-full min-w-[max(100%,var(--matrix-min-width))] table-fixed border-separate border-spacing-0 text-xs',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatrixColGroup({
+  columnKeys,
+}: {
+  columnKeys: readonly string[];
+}) {
+  return (
+    <colgroup>
+      <col className="w-32 sm:w-36" />
+      {columnKeys.map((key) => (
+        <col key={key} />
+      ))}
+    </colgroup>
+  );
+}
+
+export function MatrixRow({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableRow>) {
+  return (
+    <TableRow
+      className={cn('border-b-0 hover:bg-transparent', className)}
+      {...props}
+    />
+  );
+}
+
+export function MatrixCornerHead({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableHead>) {
+  return (
+    <TableHead
+      scope="col"
+      className={cn(
+        'sticky left-0 z-20 h-auto w-32 border-r border-b border-brand-border bg-brand-surface p-1 text-left align-middle whitespace-normal sm:w-36 sm:p-2',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatrixColumnHead({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableHead>) {
+  return (
+    <TableHead
+      scope="col"
+      className={cn(
+        'h-24 border-b border-brand-border bg-brand-surface p-0.5 text-center align-bottom whitespace-normal sm:h-32 sm:p-1',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatrixRowHead({
+  className,
+  ...props
+}: React.ComponentProps<typeof TableHead>) {
+  return (
+    <TableHead
+      scope="row"
+      className={cn(
+        'sticky left-0 z-10 h-auto border-r border-b border-brand-border bg-brand-surface p-1 text-left align-middle whitespace-normal sm:p-1.5',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function MatrixHeatCell({
+  intensity,
+  outlined = false,
+  className,
+  ...props
+}: React.ComponentProps<typeof TableCell> & {
+  intensity: number;
+  outlined?: boolean;
+}) {
+  const safeIntensity = Math.min(
+    Math.max(intensity, 0),
+    MATRIX_HEAT_CLASSES.length - 1,
+  );
+  return (
+    <TableCell
+      className={cn(
+        'border-b border-brand-border px-0 py-2 text-center font-mono text-[11px] tabular-nums sm:text-xs',
+        MATRIX_HEAT_CLASSES[safeIntensity],
+        outlined && 'ring-1 ring-inset ring-brand-outline/60',
+        className,
+      )}
+      {...props}
+    />
+  );
+}

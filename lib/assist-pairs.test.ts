@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   aggregateAssistPairs,
+  buildAssistMatrixModel,
+  buildReciprocalDuos,
+  getMatrixHeatIntensity,
   getPlayerAssistPartners,
+  getShortDisplayName,
+  getSplitPercentages,
 } from '@/lib/assist-pairs';
 
 describe('assist-pairs', () => {
@@ -69,5 +74,68 @@ describe('assist-pairs', () => {
         total: 1,
       },
     ]);
+  });
+
+  it('builds reciprocal duos, matrix model, heat intensity, and split helpers', () => {
+    const duos = buildReciprocalDuos([
+      {
+        passerId: '1',
+        passerName: 'Jan Janssens',
+        scorerId: '2',
+        scorerName: 'Piet Peeters',
+        count: 3,
+      },
+      {
+        passerId: '2',
+        passerName: 'Piet Peeters',
+        scorerId: '1',
+        scorerName: 'Jan Janssens',
+        count: 1,
+      },
+      {
+        passerId: '1',
+        passerName: 'Jan Janssens',
+        scorerId: '1',
+        scorerName: 'Jan Janssens',
+        count: 5,
+      },
+    ]);
+    expect(duos).toHaveLength(1);
+    expect(duos[0]).toMatchObject({
+      key: '1::2',
+      firstToSecond: 3,
+      secondToFirst: 1,
+      total: 4,
+      rank: 1,
+      isTied: false,
+      sharePercent: 100,
+    });
+
+    const matrix = buildAssistMatrixModel(
+      [
+        {
+          passerId: '2',
+          passerName: 'Piet Peeters',
+          scorerId: '1',
+          scorerName: 'Jan Janssens',
+          count: 4,
+        },
+      ],
+      [
+        { id: '1', name: 'Jan Janssens' },
+        { id: '2', name: 'Piet Peeters' },
+      ],
+    );
+    expect(matrix.sortedPlayers.map(([id]) => id)).toEqual(['1', '2']);
+    expect(matrix.counts.get('2->1')).toBe(4);
+    expect(matrix.maxCount).toBe(4);
+
+    expect(getMatrixHeatIntensity(0, 4, 6)).toBe(0);
+    expect(getMatrixHeatIntensity(4, 4, 6)).toBe(5);
+    expect(getSplitPercentages(3, 1)).toEqual({
+      firstPercent: 75,
+      secondPercent: 25,
+    });
+    expect(getShortDisplayName('Jan Janssens')).toBe('Jan');
   });
 });
