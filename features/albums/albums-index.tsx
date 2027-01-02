@@ -120,6 +120,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                     variant="featured"
                     image={featuredAlbum.coverImage}
                     fallbackLabel="ZVC"
+                    sizes="(max-width: 768px) 100vw, 55vw"
                     preload
                   />
                 </Link>
@@ -222,6 +223,7 @@ export function AlbumsIndex({ result }: AlbumsIndexProps) {
                                 variant="video"
                                 image={album.coverImage}
                                 fallbackLabel="ZVC"
+                                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                               />
                             </Link>
                             <GoldgettersCardContent>

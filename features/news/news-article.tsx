@@ -87,6 +87,7 @@ export function NewsArticle({
                   variant="video"
                   rounded="xl"
                   image={article.image}
+                  sizes="(max-width: 1280px) 100vw, 1200px"
                   preload
                 />
               ) : null}
