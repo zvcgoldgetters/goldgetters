@@ -5,7 +5,7 @@ import {
 } from '@/lib/assist-pairs';
 
 describe('assist-pairs', () => {
-  it('aggregates directed (passer -> scorer) pairs and ignores non-goals, own goals, and self-assists', () => {
+  it('aggregates directed pairs and unassisted diagonal goals, ignoring own goals and self-assists', () => {
     const pairs = aggregateAssistPairs([
       { eventType: 'goal', ownGoal: 'none', playerId: 1, assistPlayerId: 2 },
       { eventType: 'goal', ownGoal: 'none', playerId: 1, assistPlayerId: 2 },
@@ -28,6 +28,7 @@ describe('assist-pairs', () => {
 
     expect(pairs).toEqual([
       { passerId: '2', scorerId: '1', count: 2 },
+      { passerId: '1', scorerId: '1', count: 1 },
       { passerId: '1', scorerId: '2', count: 1 },
     ]);
   });
@@ -38,6 +39,12 @@ describe('assist-pairs', () => {
       { eventType: 'goal', ownGoal: 'none', playerId: 10, assistPlayerId: 20 },
       { eventType: 'goal', ownGoal: 'none', playerId: 20, assistPlayerId: 10 },
       { eventType: 'goal', ownGoal: 'none', playerId: 30, assistPlayerId: 10 },
+      {
+        eventType: 'goal',
+        ownGoal: 'none',
+        playerId: 10,
+        assistPlayerId: null,
+      },
     ]);
 
     const nameMap = new Map([

@@ -30,13 +30,15 @@ function toCleanId(value: string | number | null | undefined): string | null {
 }
 
 /**
- * Aggregates directed (passer -> scorer) assist pairs from match events.
+ * Aggregates directed assist pairs and unassisted goals (scorer -> scorer)
+ * from match events. Diagonal pairs let the club-wide matrix show goals that
+ * had no credited assister without treating them as a player partnership.
  * Reusable for both single-player views (#287) and club-wide assist views (#292).
  */
 export function aggregateAssistPairs(
   events: readonly AssistEventInput[],
 ): AssistPairCount[] {
-  const counts = events.reduce<Record<string, AssistPairCount>>(
+  const counts = events.reduce<Record<string, AssistPairCount | undefined>>(
     (acc, event) => {
       if (event.eventType !== 'goal' || event.ownGoal === 'goldgetters') {
         return acc;
@@ -44,33 +46,41 @@ export function aggregateAssistPairs(
 
       const passerId = toCleanId(event.assistPlayerId);
       const scorerId = toCleanId(event.playerId);
-      if (passerId === null || scorerId === null || passerId === scorerId) {
+      if (scorerId === null) {
         return acc;
       }
 
-      const key = `${passerId}\u0000${scorerId}`;
+      const sourceId = passerId ?? scorerId;
+      if (sourceId === scorerId && passerId !== null) {
+        return acc;
+      }
+
+      const key = `${sourceId}\u0000${scorerId}`;
       const existing = acc[key];
       return {
         ...acc,
         [key]: existing
           ? { ...existing, count: existing.count + 1 }
-          : { passerId, scorerId, count: 1 },
+          : { passerId: sourceId, scorerId, count: 1 },
       };
     },
     {},
   );
 
-  return Object.values(counts).toSorted(
-    (first, second) =>
-      second.count - first.count ||
-      first.passerId.localeCompare(second.passerId) ||
-      first.scorerId.localeCompare(second.scorerId),
-  );
+  return Object.values(counts)
+    .flatMap((pair) => (pair ? [pair] : []))
+    .toSorted(
+      (first, second) =>
+        second.count - first.count ||
+        first.passerId.localeCompare(second.passerId) ||
+        first.scorerId.localeCompare(second.scorerId),
+    );
 }
 
 /**
  * Derives combined "Assist van" / "Assist aan" partner rows for a single player
- * from pre-aggregated assist pairs.
+ * from pre-aggregated assist pairs. Diagonal rows represent unassisted goals
+ * and are deliberately excluded from partner totals.
  */
 export function getPlayerAssistPartners(
   pairs: readonly AssistPairCount[],

@@ -32,7 +32,13 @@ function makePlayers(pairs: readonly PublicAssistPairRow[]) {
   ];
 }
 
-const emptyMessage = "Geen assist-duo's geregistreerd.";
+const emptyMessage = 'Geen goals geregistreerd voor deze selectie.';
+
+function switchToMatrixTab() {
+  const tab = screen.getByRole('tab', { name: 'Assistmatrix' });
+  fireEvent.mouseDown(tab, { button: 0, ctrlKey: false });
+  fireEvent.click(tab);
+}
 
 describe('AssistNetworkSection', () => {
   it('renders the empty message when no assist pairs exist', () => {
@@ -45,11 +51,11 @@ describe('AssistNetworkSection', () => {
     );
 
     expect(screen.getByText(emptyMessage)).toBeTruthy();
-    expect(screen.queryByRole('group')).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
 
-  it('shows accessible network edges and a linked, full-width assist matrix', () => {
+  it('switches to a linked, full-width matrix with diagonal unassisted goals', () => {
     const pairs: PublicAssistPairRow[] = [
       {
         passerId: '1',
@@ -65,6 +71,21 @@ describe('AssistNetworkSection', () => {
           alt: 'Piet Peeters',
         },
         count: 5,
+      },
+      {
+        passerId: '1',
+        passerName: 'Jan Janssens',
+        passerPhoto: {
+          src: '/api/media/file/jan-w480.webp',
+          alt: 'Jan Janssens',
+        },
+        scorerId: '1',
+        scorerName: 'Jan Janssens',
+        scorerPhoto: {
+          src: '/api/media/file/jan-w480.webp',
+          alt: 'Jan Janssens',
+        },
+        count: 3,
       },
       {
         passerId: '2',
@@ -85,39 +106,30 @@ describe('AssistNetworkSection', () => {
       />,
     );
 
-    const svg = screen.getByRole('group', {
-      name: 'Top 2 assistrelaties, van aangever naar doelpuntenmaker',
-    });
-    const edges = within(svg).getAllByRole('img');
-    expect(edges).toHaveLength(2);
-    expect(edges[0].getAttribute('aria-label')).toBe(
-      'Jan Janssens assisteert Piet Peeters: 5 assists',
-    );
-    expect(edges[0].querySelector('title')?.textContent).toBe(
-      'Jan Janssens assisteert Piet Peeters: 5 assists',
-    );
-    expect(edges.every((edge) => edge.getAttribute('tabindex') === '0')).toBe(
-      true,
-    );
-    expect(svg.querySelector('marker')?.getAttribute('markerUnits')).toBe(
-      'userSpaceOnUse',
-    );
-    expect(edges.map((edge) => edge.getAttribute('opacity'))).toEqual([
-      '0.4',
-      '0.4',
-    ]);
+    expect(screen.queryByRole('table')).toBeNull();
+    switchToMatrixTab();
 
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
     expect(matrix.className).toContain('w-full');
     expect(matrix.className).toContain('table-fixed');
-    expect(matrix.parentElement?.className).toContain('overflow-hidden');
-    const highlightedCell = within(matrix).getByRole('cell', {
+    expect(matrix.parentElement?.className).toContain('overflow-x-auto');
+    expect(matrix.parentElement?.getAttribute('role')).toBe('region');
+    expect(matrix.parentElement?.getAttribute('tabindex')).toBe('0');
+    expect(matrix.parentElement?.getAttribute('style')).toContain(
+      '--matrix-min-width',
+    );
+    const unassistedCell = within(matrix).getByRole('cell', {
+      name: 'Jan Janssens naar Jan Janssens: 3 goals zonder assist',
+    });
+    expect(within(unassistedCell).getByText('3')).toBeTruthy();
+    expect(unassistedCell.className).toContain('ring-1');
+    const assistedCell = within(matrix).getByRole('cell', {
       name: 'Jan Janssens naar Piet Peeters: 5 assists',
     });
-    expect(highlightedCell.getAttribute('tabindex')).toBe('0');
-    expect(svg.querySelectorAll('image')).toHaveLength(2);
+    expect(assistedCell.hasAttribute('tabindex')).toBe(false);
+    expect(assistedCell.className).toContain('text-brand-accent-foreground');
     expect(within(matrix).getAllByRole('link')).toHaveLength(4);
     expect(
       within(matrix).getAllByRole('link', { name: 'Speler Jan Janssens' }),
@@ -125,56 +137,6 @@ describe('AssistNetworkSection', () => {
     expect(
       within(matrix).getAllByRole('img', { name: 'Jan Janssens' }),
     ).toHaveLength(2);
-    const firstNode = within(svg).getAllByRole('link')[0];
-    expect(firstNode.getAttribute('aria-label')).toContain('assists gegeven');
-    expect(firstNode.getAttribute('title')).toContain('assists ontvangen');
-
-    fireEvent.pointerEnter(highlightedCell);
-    expect(edges[0].getAttribute('opacity')).toBe('1');
-    expect(edges[1].getAttribute('opacity')).toBe('0.1');
-    fireEvent.pointerLeave(highlightedCell);
-    expect(edges.every((edge) => edge.getAttribute('opacity') === '0.4')).toBe(
-      true,
-    );
-
-    fireEvent.focus(firstNode);
-    expect(edges[0].getAttribute('opacity')).toBe('1');
-    expect(edges[1].getAttribute('opacity')).toBe('1');
-  });
-
-  it('limits the network to eight strongest directed pairs and scales stroke width by assists', () => {
-    const pairs = makePairs(12);
-    render(
-      <AssistNetworkSection
-        pairs={pairs}
-        players={makePlayers(pairs)}
-        emptyMessage={emptyMessage}
-      />,
-    );
-
-    const svg = screen.getByRole('group', {
-      name: 'Top 8 assistrelaties, van aangever naar doelpuntenmaker',
-    });
-    const edges = within(svg).getAllByRole('img');
-    const widths = edges.map((edge) =>
-      Number(edge.getAttribute('stroke-width')),
-    );
-    expect(edges).toHaveLength(8);
-    expect(within(svg).getAllByRole('link')).toHaveLength(16);
-    expect(widths[0]).toBeGreaterThan(widths.at(-1) ?? 0);
-    expect(
-      screen.getByText(/Alleen de 8 sterkste gerichte assistrelaties/),
-    ).toBeTruthy();
-    expect(screen.queryByText(/zodat iedereen/)).toBeNull();
-    expect(screen.queryByText(/extra verbindingen/)).toBeNull();
-    expect(
-      screen.getByRole('table', {
-        name: 'Assistmatrix: aangever per doelpuntenmaker',
-      }).className,
-    ).toContain('table-fixed');
-    expect(screen.queryByRole('list', { name: "Gerichte assist-duo's" })).toBe(
-      null,
-    );
   });
 
   it('shows exact directed counts and fades zero cells in the adjacency matrix', () => {
@@ -209,34 +171,34 @@ describe('AssistNetworkSection', () => {
       />,
     );
 
+    switchToMatrixTab();
+
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
     expect(
-      within(matrix).getByRole('cell', {
-        name: 'Aline A naar Bram B: 3 assists',
-      }).textContent,
-    ).toBe('3');
+      within(
+        within(matrix).getByRole('cell', {
+          name: 'Aline A naar Bram B: 3 assists',
+        }),
+      ).getByText('3'),
+    ).toBeTruthy();
     expect(
-      within(matrix).getByRole('cell', {
-        name: 'Bram B naar Aline A: 2 assists',
-      }).textContent,
-    ).toBe('2');
+      within(
+        within(matrix).getByRole('cell', {
+          name: 'Bram B naar Aline A: 2 assists',
+        }),
+      ).getByText('2'),
+    ).toBeTruthy();
     const zeroCell = within(matrix).getByRole('cell', {
       name: 'Bram B naar Cleo C: 0 assists',
     });
-    expect(zeroCell.textContent).toBe('0');
+    expect(within(zeroCell).getByText('0')).toBeTruthy();
     expect(zeroCell.className).toContain('bg-brand-surface/25');
-    expect(zeroCell.className).toContain('text-brand-ink/40');
-    expect(screen.queryByText('Assiststromen')).toBeNull();
-    expect(
-      screen.queryByRole('group', {
-        name: 'Sankey-diagram van aangever naar doelpuntenmaker',
-      }),
-    ).toBeNull();
+    expect(zeroCell.className).toContain('text-brand-muted');
   });
 
-  it('sums reciprocal and one-way pairs once, with each direction visible', () => {
+  it('sums reciprocal and one-way pairs with explicit directionality, monogram fallback, and share chip', () => {
     const pairs: PublicAssistPairRow[] = [
       {
         passerId: '1',
@@ -256,8 +218,15 @@ describe('AssistNetworkSection', () => {
         passerId: '3',
         passerName: 'Karel Karelse',
         scorerId: '4',
-        scorerName: 'Luc Lucasse',
+        scorerName: 'Kim',
         count: 4,
+      },
+      {
+        passerId: '3',
+        passerName: 'Karel Karelse',
+        scorerId: '3',
+        scorerName: 'Karel Karelse',
+        count: 6,
       },
     ];
     render(
@@ -268,23 +237,110 @@ describe('AssistNetworkSection', () => {
       />,
     );
 
-    const duos = screen.getByRole('list', {
-      name: "Duo's met samengetelde assists",
+    const podium = screen.getByRole('list', {
+      name: "Top duo's met samengetelde assists",
     });
-    const rows = within(duos).getAllByRole('listitem');
+    const rows = within(podium).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(duos.className).not.toContain('grid-cols-2');
+    expect(podium.className).toContain('grid-cols-1');
+    expect(podium.className).toContain('md:grid-cols-3');
+    expect(within(rows[0]).getByLabelText('Rang 1')).toBeTruthy();
+    expect(within(rows[1]).getByLabelText('Rang 2')).toBeTruthy();
     expect(
       within(rows[0])
         .getByRole('link', { name: 'Speler Jan Janssens' })
         .getAttribute('href'),
     ).toBe('/team/1');
     expect(within(rows[0]).getByText('7')).toBeTruthy();
-    expect(within(rows[0]).getByText('5 → 2 per richting')).toBeTruthy();
-    expect(within(rows[1]).getByText('4 → 0 per richting')).toBeTruthy();
+    expect(within(rows[0]).getByText('64% van assists')).toBeTruthy();
+    expect(within(rows[0]).getByText('Jan→Piet 5')).toBeTruthy();
+    expect(within(rows[0]).getByText('Piet→Jan 2')).toBeTruthy();
+    expect(within(rows[1]).getByText('Karel→Kim 4')).toBeTruthy();
+    expect(within(rows[1]).getByText('Kim→Karel 0')).toBeTruthy();
+    expect(within(rows[1]).getByText('KI')).toBeTruthy();
+    expect(within(rows[0]).getByText('JJ')).toBeTruthy();
+    expect(
+      within(rows[0]).getByText(
+        'Jan Janssens naar Piet Peeters: 5 assists, Piet Peeters naar Jan Janssens: 2 assists',
+      ),
+    ).toBeTruthy();
   });
 
-  it('replaces the directed-pair list with a full keyboard-accessible matrix', () => {
+  it('caps the default list at 10 with an expand toggle, podium split, and tie markers', () => {
+    const pairs: PublicAssistPairRow[] = [
+      ...makePairs(12),
+      {
+        passerId: '50',
+        passerName: 'Nils A',
+        scorerId: '51',
+        scorerName: 'Robin B',
+        count: 5,
+      },
+    ];
+    render(
+      <AssistNetworkSection
+        pairs={pairs}
+        players={makePlayers(pairs)}
+        emptyMessage={emptyMessage}
+      />,
+    );
+
+    const podium = screen.getByRole('list', {
+      name: "Top duo's met samengetelde assists",
+    });
+    expect(within(podium).getAllByRole('listitem')).toHaveLength(3);
+
+    const rest = screen.getByRole('list', {
+      name: "Overige duo's met samengetelde assists",
+    });
+    expect(rest.className).toContain('grid-cols-1');
+    expect(rest.className).toContain('md:grid-cols-2');
+    expect(within(rest).getAllByRole('listitem')).toHaveLength(7);
+
+    const tiedBadges = screen.getAllByText('=8');
+    expect(tiedBadges).toHaveLength(2);
+    expect(screen.getAllByLabelText('Gedeelde rang 8')).toHaveLength(2);
+
+    const toggle = screen.getByRole('button', { name: 'Toon alle 13' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+
+    expect(within(rest).getAllByRole('listitem')).toHaveLength(10);
+    expect(
+      screen
+        .getByRole('button', { name: 'Toon top 10' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it('shows only the matrix when only unassisted goals exist', () => {
+    const pairs: PublicAssistPairRow[] = [
+      {
+        passerId: '1',
+        passerName: 'Solo Player',
+        scorerId: '1',
+        scorerName: 'Solo Player',
+        count: 3,
+      },
+    ];
+    render(
+      <AssistNetworkSection
+        pairs={pairs}
+        players={[{ playerId: '1', playerName: 'Solo Player' }]}
+        emptyMessage={emptyMessage}
+      />,
+    );
+
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(
+      screen.getByRole('table', {
+        name: 'Assistmatrix: aangever per doelpuntenmaker',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('keeps the scrollable matrix free of per-cell tab stops', () => {
     const pairs = makePairs(12);
     render(
       <AssistNetworkSection
@@ -294,14 +350,16 @@ describe('AssistNetworkSection', () => {
       />,
     );
 
+    switchToMatrixTab();
+
     const matrix = screen.getByRole('table', {
       name: 'Assistmatrix: aangever per doelpuntenmaker',
     });
     expect(matrix.querySelectorAll('tbody tr')).toHaveLength(24);
     expect(matrix.querySelectorAll('thead th')).toHaveLength(25);
-    expect(matrix.querySelectorAll('td[tabindex="0"]')).toHaveLength(576);
-    expect(screen.queryByRole('list', { name: "Gerichte assist-duo's" })).toBe(
-      null,
-    );
+    expect(matrix.parentElement?.getAttribute('role')).toBe('region');
+    expect(matrix.parentElement?.getAttribute('tabindex')).toBe('0');
+    expect(matrix.querySelectorAll('td[tabindex]')).toHaveLength(0);
+    expect(matrix.querySelectorAll('tbody td').length).toBe(576);
   });
 });

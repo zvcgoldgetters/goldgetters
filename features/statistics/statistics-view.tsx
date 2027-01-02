@@ -490,7 +490,7 @@ function AssistsSection({
         <GoldgettersStack gap="sm">
           <SectionLabel>Samenspel</SectionLabel>
           <DisplayTitle asChild size="panel">
-            <h2 id="assists-heading">Assistnetwerk</h2>
+            <h2 id="assists-heading">Assists en goals zonder assist</h2>
           </DisplayTitle>
         </GoldgettersStack>
 
@@ -499,7 +499,7 @@ function AssistsSection({
             <AssistNetworkSection
               pairs={pairs}
               players={players}
-              emptyMessage="Geen assist-duo's geregistreerd voor deze selectie."
+              emptyMessage="Geen goals geregistreerd voor deze selectie."
             />
           </GoldgettersCardContent>
         </GoldgettersCard>
