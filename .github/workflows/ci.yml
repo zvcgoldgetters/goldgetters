@@ -129,6 +129,17 @@ jobs:
           DATABASE_URI: file:${{ runner.temp }}/goldgetters-build.db
           PAYLOAD_SECRET: ci-only-build-secret-not-for-production
         run: npm run ci
+      - name: Prepare disposable database for Cloudflare build
+        env:
+          DATABASE_URI: file:${{ runner.temp }}/goldgetters-workers-build.db
+          PAYLOAD_SECRET: ci-only-workers-build-secret-not-for-production
+        run: npm run migrate
+      - name: Build Cloudflare Workers bundle
+        env:
+          DATABASE_URI: file:${{ runner.temp }}/goldgetters-workers-build.db
+          PAYLOAD_SECRET: ci-only-workers-build-secret-not-for-production
+          S3_ENABLED: 'false'
+        run: npm run cloudflare:build
 
   migration-tests:
     needs: setup

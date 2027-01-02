@@ -12,6 +12,7 @@ import { normalizePublicImage } from '@/payload/media-formatting';
 import { parsePositivePageParam } from '@/lib/pagination';
 import { withTransientRetry } from '@/lib/retry';
 import { NEWS_CACHE_TAG } from '@/payload/collections/revalidation';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 
 export const PUBLIC_NEWS_PAGE_SIZE = 12;
 export type PublicNewsSummary = {
@@ -47,8 +48,7 @@ async function findPublishedNewsPageDirect(
   payload?: Pick<Payload, 'find'>,
 ): Promise<RawNewsPage> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
 
   return withTransientRetry(() =>
     client.find({

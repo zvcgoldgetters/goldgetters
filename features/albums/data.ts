@@ -2,6 +2,7 @@ import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
 import { withTransientRetry } from '@/lib/retry';
 import { ALBUMS_CACHE_TAG } from '@/payload/collections/revalidation';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 
 const PREFERRED_CARD_SIZES = ['w960', 'w480', 'w1600'] as const;
 const PREFERRED_FULL_SIZES = ['w1600', 'w960', 'w480'] as const;
@@ -185,8 +186,7 @@ async function findAllPublishedAlbumsDirect(
   payload?: Pick<Payload, 'find'>,
 ): Promise<PublicAlbumSummary[]> {
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const result = await withTransientRetry(() =>
     client.find({
       collection: 'albums',
@@ -243,8 +243,7 @@ async function findPublishedAlbumBySlugDirect(
   }
 
   const client =
-    payload ??
-    (await getPayload({ config: (await import('@/payload.config')).default }));
+    payload ?? (await getPayload({ config: await getRequestPayloadConfig() }));
   const result = await withTransientRetry(() =>
     client.find({
       collection: 'albums',

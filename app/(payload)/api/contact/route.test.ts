@@ -13,6 +13,11 @@ const { getSecretMock, sendContactEmailMock, verifyTurnstileTokenMock } =
     verifyTurnstileTokenMock: vi.fn(),
   }));
 
+vi.mock('@/lib/env/request', () => ({
+  getRequestServerEnv: () =>
+    Promise.resolve({ turnstileSecretKey: getSecretMock() }),
+}));
+
 vi.mock('@/features/contact/server/mailer', () => ({
   sendContactEmail: sendContactEmailMock,
 }));
@@ -76,21 +81,29 @@ describe('POST /api/contact', () => {
 
     const omitted = await POST(makeRequest(validPayload));
     expect(omitted.status).toBe(HTTP_OK);
-    expect(sendContactEmailMock).toHaveBeenNthCalledWith(1, {
-      ...validPayload,
-      category: 'algemeen',
-      turnstileToken: undefined,
-    });
+    expect(sendContactEmailMock).toHaveBeenNthCalledWith(
+      1,
+      {
+        ...validPayload,
+        category: 'algemeen',
+        turnstileToken: undefined,
+      },
+      expect.any(Object),
+    );
 
     const matchRequest = await POST(
       makeRequest({ ...validPayload, category: 'wedstrijdaanvraag' }),
     );
     expect(matchRequest.status).toBe(HTTP_OK);
-    expect(sendContactEmailMock).toHaveBeenNthCalledWith(SECOND_CALL, {
-      ...validPayload,
-      category: 'wedstrijdaanvraag',
-      turnstileToken: undefined,
-    });
+    expect(sendContactEmailMock).toHaveBeenNthCalledWith(
+      SECOND_CALL,
+      {
+        ...validPayload,
+        category: 'wedstrijdaanvraag',
+        turnstileToken: undefined,
+      },
+      expect.any(Object),
+    );
   });
 
   it('requires and verifies Turnstile when turnstileSecretKey is configured', async () => {
@@ -105,7 +118,10 @@ describe('POST /api/contact', () => {
       makeRequest({ ...validPayload, turnstileToken: 'bad-token' }),
     );
     expect(invalidToken.status).toBe(HTTP_BAD_REQUEST);
-    expect(verifyTurnstileTokenMock).toHaveBeenCalledWith('bad-token');
+    expect(verifyTurnstileTokenMock).toHaveBeenCalledWith(
+      'bad-token',
+      'secret',
+    );
   });
 
   it('returns 500 when email sending fails and 200 when it succeeds', async () => {

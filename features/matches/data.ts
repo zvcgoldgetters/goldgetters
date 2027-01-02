@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 import { isGoldgettersTeam, type MatchStatus } from '@/lib/matches';
 import { withTransientRetry } from '@/lib/retry';
 import { normalizePublicImage } from '@/payload/media-formatting';
@@ -350,7 +351,7 @@ async function getPayloadClient(
   if (payload !== undefined) {
     return payload;
   }
-  return getPayload({ config: (await import('@/payload.config')).default });
+  return getPayload({ config: await getRequestPayloadConfig() });
 }
 
 async function findPublicMatchesDirect(

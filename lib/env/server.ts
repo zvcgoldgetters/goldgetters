@@ -1,9 +1,5 @@
 import { readEnvFrom, isTruthyEnvValue } from './values';
 
-function readEnv(name: string): string | undefined {
-  return readEnvFrom(process.env, name);
-}
-
 function normalizeServerOrigin(rawUrl: string | undefined): string | undefined {
   if (!rawUrl) {
     return undefined;
@@ -72,40 +68,40 @@ export function resolvePayloadCsrfOrigins(
   );
 }
 
-function readEnvOrEmpty(name: string): string {
-  return readEnv(name) ?? '';
+export function resolveServerEnv(env: NodeJS.ProcessEnv = process.env) {
+  const get = (name: string) => readEnvFrom(env, name);
+  const getOrEmpty = (name: string) => get(name) ?? '';
+  return {
+    smtpHost: getOrEmpty('SMTP_HOST'),
+    smtpPort: Number.parseInt(get('SMTP_PORT') ?? '587', 10),
+    smtpUser: getOrEmpty('SMTP_USER'),
+    smtpPass: getOrEmpty('SMTP_PASS'),
+    contactEmailTo: getOrEmpty('CONTACT_EMAIL_TO'),
+    contactEmailFrom: getOrEmpty('CONTACT_EMAIL_FROM'),
+    payloadEmailFrom:
+      get('PAYLOAD_EMAIL_FROM') ??
+      get('CONTACT_EMAIL_FROM') ??
+      get('SMTP_USER') ??
+      'noreply@goldgetters.local',
+    payloadEmailFromName: get('PAYLOAD_EMAIL_FROM_NAME') ?? 'Goldgetters',
+    turnstileSecretKey: getOrEmpty('TURNSTILE_SECRET_KEY'),
+    payloadSecret: getOrEmpty('PAYLOAD_SECRET'),
+    payloadAdminEmail: getOrEmpty('PAYLOAD_ADMIN_EMAIL'),
+    payloadAdminPassword: getOrEmpty('PAYLOAD_ADMIN_PASSWORD'),
+    payloadAutoLoginEnabled: isTruthyEnvValue(
+      get('PAYLOAD_AUTO_LOGIN_ENABLED'),
+    ),
+    payloadCsrfOrigins: resolvePayloadCsrfOrigins(env),
+    payloadExplicitServerUrl: resolveExplicitPayloadServerUrl(env),
+    payloadServerUrl: resolvePayloadServerUrl(env),
+    databaseUri:
+      get('DATABASE_URI') ?? get('DATABASE_URL') ?? 'file:./payload.db',
+    databaseAuthToken: get('DATABASE_AUTH_TOKEN'),
+  } as const;
 }
 
-export const serverEnv = {
-  smtpHost: readEnvOrEmpty('SMTP_HOST'),
-  smtpPort: Number.parseInt(readEnv('SMTP_PORT') ?? '587', 10),
-  smtpUser: readEnvOrEmpty('SMTP_USER'),
-  smtpPass: readEnvOrEmpty('SMTP_PASS'),
-  contactEmailTo: readEnvOrEmpty('CONTACT_EMAIL_TO'),
-  contactEmailFrom: readEnvOrEmpty('CONTACT_EMAIL_FROM'),
-  payloadEmailFrom:
-    readEnv('PAYLOAD_EMAIL_FROM') ??
-    readEnv('CONTACT_EMAIL_FROM') ??
-    readEnv('SMTP_USER') ??
-    'noreply@goldgetters.local',
-  payloadEmailFromName: readEnv('PAYLOAD_EMAIL_FROM_NAME') ?? 'Goldgetters',
-  turnstileSecretKey: readEnvOrEmpty('TURNSTILE_SECRET_KEY'),
-  payloadSecret: readEnvOrEmpty('PAYLOAD_SECRET'),
-  payloadAdminEmail: readEnvOrEmpty('PAYLOAD_ADMIN_EMAIL'),
-  payloadAdminPassword: readEnvOrEmpty('PAYLOAD_ADMIN_PASSWORD'),
-  payloadAutoLoginEnabled: isTruthyEnvValue(
-    readEnv('PAYLOAD_AUTO_LOGIN_ENABLED'),
-  ),
-  payloadCsrfOrigins: resolvePayloadCsrfOrigins(),
-  payloadExplicitServerUrl: resolveExplicitPayloadServerUrl(),
-  payloadServerUrl: resolvePayloadServerUrl(),
-  databaseUri:
-    readEnv('DATABASE_URI') ?? readEnv('DATABASE_URL') ?? 'file:./payload.db',
-  databaseAuthToken: readEnv('DATABASE_AUTH_TOKEN'),
-} as const;
+export const serverEnv = resolveServerEnv();
 
-export function isSmtpConfigured(): boolean {
-  return Boolean(
-    serverEnv.smtpHost && serverEnv.smtpUser && serverEnv.smtpPass,
-  );
+export function isSmtpConfigured(env = serverEnv): boolean {
+  return Boolean(env.smtpHost && env.smtpUser && env.smtpPass);
 }

@@ -437,14 +437,18 @@ describe('FinanceView', () => {
     expect(bookingsLink.getAttribute('data-margin')).toBe('false');
 
     const seasonSelect = screen.getByLabelText('Seizoen');
-    expect((seasonSelect as HTMLSelectElement).value).toBe('11');
+    if (!(seasonSelect instanceof HTMLSelectElement)) {
+      throw new Error('Expected season filter to be a select element');
+    }
+    const seasonSelectElement = seasonSelect;
+    expect(seasonSelectElement.value).toBe('11');
     expect(seasonSelect.closest('form')?.getAttribute('method')).toBe('get');
-    (seasonSelect as HTMLSelectElement).focus();
+    seasonSelectElement.focus();
     expect(document.activeElement).toBe(seasonSelect);
     expect(
-      within(seasonSelect)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
+      Array.from(seasonSelectElement.options).map(
+        (option) => option.textContent,
+      ),
     ).toEqual(['Alle seizoenen', '2025-2026', '2026-2027']);
     expect(screen.queryByRole('button', { name: 'Toepassen' })).toBeNull();
 
@@ -463,7 +467,7 @@ describe('FinanceView', () => {
     });
     seasonForm.addEventListener('submit', submitSpy);
     fireEvent.change(seasonSelect, { target: { value: 'all' } });
-    expect((seasonSelect as HTMLSelectElement).value).toBe('all');
+    expect(seasonSelectElement.value).toBe('all');
     expect(submitSpy).toHaveBeenCalledTimes(1);
     expect(submitSpy).toHaveReturnedWith('all');
     expect(screen.getByRole('status').textContent).toBe('Laden…');

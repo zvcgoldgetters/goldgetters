@@ -24,7 +24,9 @@ vi.mock('payload', () => ({
   getPayload: vi.fn(() => ({ find: findCachedRoster })),
 }));
 
-vi.mock('@/payload.config', () => ({ default: {} }));
+vi.mock('@/payload/config/requestPayloadConfig', () => ({
+  getRequestPayloadConfig: () => Promise.resolve({}),
+}));
 
 const EXPECTED_FIND_CALLS_WITH_RETRY = 2;
 

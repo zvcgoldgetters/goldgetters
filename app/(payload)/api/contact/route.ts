@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { validateContactPayload } from '@/features/contact/schema';
 import { verifyTurnstileToken } from '@/features/contact/server/turnstile';
 import { sendContactEmail } from '@/features/contact/server/mailer';
-import { serverEnv } from '@/lib/env/server';
+import { getRequestServerEnv } from '@/lib/env/request';
 
 async function post(request: Request) {
   try {
@@ -13,7 +13,8 @@ async function post(request: Request) {
       return NextResponse.json({ error }, { status: 400 });
     }
 
-    if (serverEnv.turnstileSecretKey) {
+    const runtimeEnv = await getRequestServerEnv();
+    if (runtimeEnv.turnstileSecretKey) {
       if (!data.turnstileToken) {
         return NextResponse.json(
           { error: 'Turnstile verificatie is verplicht' },
@@ -21,7 +22,12 @@ async function post(request: Request) {
         );
       }
 
-      if (!(await verifyTurnstileToken(data.turnstileToken))) {
+      if (
+        !(await verifyTurnstileToken(
+          data.turnstileToken,
+          runtimeEnv.turnstileSecretKey,
+        ))
+      ) {
         return NextResponse.json(
           { error: 'Ongeldige Turnstile verificatie' },
           { status: 400 },
@@ -29,7 +35,7 @@ async function post(request: Request) {
       }
     }
 
-    const isSent = await sendContactEmail(data);
+    const isSent = await sendContactEmail(data, runtimeEnv);
 
     if (!isSent) {
       return NextResponse.json(

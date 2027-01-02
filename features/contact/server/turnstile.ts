@@ -1,7 +1,10 @@
 import { serverEnv } from '@/lib/env/server';
 
-export async function verifyTurnstileToken(token: string): Promise<boolean> {
-  if (!serverEnv.turnstileSecretKey) {
+export async function verifyTurnstileToken(
+  token: string,
+  secretKey = serverEnv.turnstileSecretKey,
+): Promise<boolean> {
+  if (!secretKey) {
     return false;
   }
 
@@ -14,7 +17,7 @@ export async function verifyTurnstileToken(token: string): Promise<boolean> {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          secret: serverEnv.turnstileSecretKey,
+          secret: secretKey,
           response: token,
         }),
       },

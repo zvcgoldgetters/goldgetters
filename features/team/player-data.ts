@@ -1,5 +1,6 @@
 import { unstable_cache } from 'next/cache';
 import { getPayload, type Payload } from 'payload';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 import type { Player } from '@/payload-types';
 import { getUtcYear } from '@/lib/date-formatting';
 import { normalizePublicImage } from '@/payload/media-formatting';
@@ -61,7 +62,7 @@ async function getPayloadClient(
   if (payload !== undefined) {
     return payload;
   }
-  return getPayload({ config: (await import('@/payload.config')).default });
+  return getPayload({ config: await getRequestPayloadConfig() });
 }
 
 async function findPublicPlayerByIdDirect(

@@ -1,4 +1,4 @@
-import config from '@/payload.config';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 import { NextResponse } from 'next/server';
 import { getPayload } from 'payload';
 
@@ -15,7 +15,9 @@ function noStoreHeaders(): Headers {
 
 async function get() {
   try {
-    const payload = await getPayload({ config });
+    const payload = await getPayload({
+      config: await getRequestPayloadConfig(),
+    });
     await payload.count({
       collection: 'seasons',
       overrideAccess: true,

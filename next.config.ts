@@ -2,6 +2,14 @@ import type { NextConfig } from 'next';
 import { withPayload } from '@payloadcms/next/withPayload';
 
 const nextConfig: NextConfig = {
+  // Keep jSquash's conditional package exports intact until OpenNext's
+  // workerd bundler resolves their Worker-specific WASM modules.
+  serverExternalPackages: [
+    '@jsquash/jpeg',
+    '@jsquash/png',
+    '@jsquash/resize',
+    '@jsquash/webp',
+  ],
   redirects() {
     return [
       {

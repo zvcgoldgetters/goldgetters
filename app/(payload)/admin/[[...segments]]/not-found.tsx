@@ -1,6 +1,6 @@
 /* THIS FILE WAS GENERATED AUTOMATICALLY BY PAYLOAD. */
 /* DO NOT MODIFY IT BECAUSE IT COULD BE REWRITTEN AT ANY TIME. */
-import config from '@payload-config';
+import { getRequestPayloadConfig } from '@/payload/config/requestPayloadConfig';
 import { NotFoundPage, generatePageMetadata } from '@payloadcms/next/views';
 import { importMap } from '../importMap';
 
@@ -13,10 +13,19 @@ type Args = {
   }>;
 };
 
-export const generateMetadata = ({ params, searchParams }: Args) =>
-  generatePageMetadata({ config, params, searchParams });
+export const generateMetadata = async ({ params, searchParams }: Args) =>
+  generatePageMetadata({
+    config: getRequestPayloadConfig(),
+    params,
+    searchParams,
+  });
 
-const NotFound = ({ params, searchParams }: Args) =>
-  NotFoundPage({ config, params, searchParams, importMap });
+const NotFound = async ({ params, searchParams }: Args) =>
+  NotFoundPage({
+    config: getRequestPayloadConfig(),
+    params,
+    searchParams,
+    importMap,
+  });
 
 export default NotFound;
